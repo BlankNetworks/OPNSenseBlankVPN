@@ -1,10 +1,10 @@
 # Release readiness audit — 2026-11-28
 
-This audit covers the 0.8.80 package on one amd64 OPNsense 26.7 router, the repository source, and the [release checks](https://github.com/BlankNetworks/OPNSenseBlankVPN/actions/runs/46170221746). It does not certify every client, provider, router, or proxy server. Release 0.8.81 removes the misleading dashboard-name controls.
+This audit covers the 0.8.81 package on one amd64 OPNsense 26.7 router, the repository source, and the [release checks](https://github.com/BlankNetworks/OPNSenseBlankVPN/actions/runs/46173688957). It does not certify every client, provider, router, or proxy server. The router's WebGUI shows only the LAN, Tailscale, and MagicDNS links; the unpublished home-name link is gone.
 
 | Area | Evidence | Result |
 | --- | --- | --- |
-| Package and updates | `pkg check -s os-blank-vpn` passed on the router. The installed CLI and WebGUI checked the signed repository and reported installed 0.8.80, up to date. Both architecture packages passed their FreeBSD package checks. | Passed for this installation. |
+| Package and updates | `pkg check -s os-blank-vpn` passed on the router. The installed CLI checked the signed repository and the WebGUI showed installed 0.8.81, up to date. Both architecture packages passed their FreeBSD package checks. | Passed for this installation. |
 | Protected DNS | The router had 12 Blank VPN DNS redirects, a protected loopback DNS listener answered `example.com`, and the selected resolver configuration has no general WAN upstream. PHP fixtures check DNS plans and guards. | Configuration and one router lookup passed. A fresh DNS leak check from each routed client and policy is still needed. |
 | Kill Switch | The router had Blank VPN firewall block rules and guards. The isolated FreeBSD forwarding job passed the kill-switch tests, including tunnel loss and IPv6 blocking. | Automated checks passed. A current physical client outage test and WAN capture are still needed. |
 | WebRTC | Blank VPN routes matching packets; it does not control ICE candidate exposure in a client's browser. [WebRTC ICE candidates can expose interface addresses](https://developer.mozilla.org/en-US/docs/Web/API/RTCIceCandidate/address). | Requires testing each browser and device while assigned to a tunnel. No universal WebRTC leak claim is supported. |
