@@ -63,6 +63,8 @@ The iPhone's WebRTC browser test showed only the VPN public IP `143.244.47.99`, 
 
 The 0.8.83 guide update installed without disconnecting Tailscale; `pkg check -s os-blank-vpn` passed, and the signed update check reported installed 0.8.83 and up to date. OPNsense's saved Tailscale setting initially still had `acceptDNS=1`. A shell-based attempt to save it was rejected before SSH connected. With the user's authorization, **Accept DNS** was unchecked and **Apply** was used in OPNsense Tailscale settings. The WebGUI reported “Service tailscale failed to start,” but `configctl tailscale status` reported it running, Tailscale peers were active, the router still advertised its exit node, `NoSNAT` remained true, and the saved setting and live preference were both off. PF showed fresh iPhone VPN and protected DNS states. The user repeated the DNS leak test after the restart and reported only `143.244.47.91` as the DNS IP.
 
+The 0.8.84 package and setup guide were published after the general, FreeBSD forwarding, amd64, ARM64, release, and package-repository jobs passed. The router installed the checksum-verified amd64 package. `pkg query %v os-blank-vpn` reported 0.8.84, `pkg check -s os-blank-vpn` passed, and the signed package update check reported 0.8.84 up to date. Tailscale and the iPhone remained connected, `wg1` stayed up, OPNsense still saved `acceptDNS=0`, the live preference remained off, and PF showed protected DNS states to `10.64.0.1` through the VPN.
+
 ## Required OPNsense lab checks
 
 A passing lab should confirm all of the following on the exact CE 26.7 build. Use controlled WireGuard peers when Mullvad credentials are unavailable. Record the two sets of results independently.
