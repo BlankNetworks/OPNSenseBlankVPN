@@ -156,7 +156,7 @@ namespace {
     }
     verify(VpnProviders::$reads === 0, 'Retarget rejection must not depend on the catalog.');
     $legacy = array_replace($initial, ['peerKey' => 'jp-key', 'port' => 51820, 'endpoint' => '192.0.2.2',
-        'protonOriginalPeer' => $original, 'providerLocation' => 'jp', 'providerServer' => 'JP-FREE#1'];
+        'protonOriginalPeer' => $original, 'providerLocation' => 'jp', 'providerServer' => 'JP-FREE#1']);
     Policy::$profile = $legacy;
     WireGuard::$owned = false;
     verify(!choose('original')['ok'] && Policy::$profile === $legacy,
