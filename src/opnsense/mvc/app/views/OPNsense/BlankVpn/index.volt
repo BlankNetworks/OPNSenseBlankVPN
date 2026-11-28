@@ -111,8 +111,8 @@
                 <p><a id="bv-provider-guide" target="_blank" rel="noopener noreferrer">Provider setup guide</a></p>
                 <p id="bv-provider-status" role="status"></p>
                 <div id="bv-proton-downloads" hidden>
-                    <p><a href="https://account.protonvpn.com/downloads" target="_blank" rel="noopener noreferrer" class="btn btn-default">Sign in to Proton</a></p>
-                    <p class="text-muted">In Proton, generate one WireGuard configuration per tunnel. Proton enforces your connection limit across all devices. Free allows one active connection and VPN Plus allows up to ten.</p>
+                    <p><a href="https://account.protonvpn.com/" target="_blank" rel="noopener noreferrer" class="btn btn-default">Sign in to Proton VPN</a></p>
+                    <p class="text-muted">After signing in, open Downloads → WireGuard configuration and generate one configuration per tunnel. Import it below, then choose a server here. Blank VPN saves the tunnel credential on this router until you remove or replace the tunnel; an expired account or offline server will not delete it.</p>
                 </div>
                 <form id="bv-proton-form" hidden>
                     <div class="bv-fields">

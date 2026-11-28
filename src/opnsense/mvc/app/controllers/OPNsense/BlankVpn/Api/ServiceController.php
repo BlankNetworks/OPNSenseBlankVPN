@@ -327,8 +327,8 @@ class ServiceController extends ApiControllerBase
             $discovery['warnings'] = $warnings;
             $username = $this->getUserName();
             $acl = new ACL();
-            $canManage = self::nativeWritesAvailable() && is_string($username) &&
-                $acl->isPageAccessible($username, '/api/blankvpn/service/assign');
+            $canManage = self::safeAccess(static fn (): bool => self::nativeWritesAvailable() &&
+                is_string($username) && $acl->isPageAccessible($username, '/api/blankvpn/service/assign'));
             $systemUser = self::nativeWritesAvailable() ? $this->accountUser() : null;
             $accountUser = $canManage ? $systemUser : null;
             $providers = new VpnProviders();
@@ -365,11 +365,11 @@ class ServiceController extends ApiControllerBase
                 'profiles' => array_values($profiles),
                 'groups' => array_values(RouteGroups::all($model)),
                 'proxyCores' => ProxyRuntime::capabilities(),
-                'canManageCores' => self::nativeWritesAvailable() && is_string($username) &&
-                    $acl->isPageAccessible($username, '/api/blankvpn/core/status'),
-                'canManageBackups' => $systemUser !== null &&
+                'canManageCores' => self::safeAccess(static fn (): bool => self::nativeWritesAvailable() &&
+                    is_string($username) && $acl->isPageAccessible($username, '/api/blankvpn/core/status')),
+                'canManageBackups' => self::safeAccess(static fn (): bool => $systemUser !== null &&
                     $acl->isPageAccessible($username, '/api/blankvpn/backup/export') &&
-                    !$acl->hasPrivilege($username, 'user-config-readonly'),
+                    !$acl->hasPrivilege($username, 'user-config-readonly')),
                 'mullvadSignedIn' => $this->mullvadToken() !== null,
                 'mullvadLoginSaved' => $accountUser !== null && (new Mullvad())->hasSavedAccount($accountUser),
                 'vpnProviders' => VpnProviders::CATALOG,
@@ -398,13 +398,26 @@ class ServiceController extends ApiControllerBase
 
     private static function updateAccess(?string $systemUser, ACL $acl): array
     {
-        $canRead = $systemUser !== null && !ProxyCores::usesSystemPackages() &&
-            $acl->isPageAccessible($systemUser, '/api/blankvpn/update/status');
+        $canRead = self::safeAccess(static fn (): bool => $systemUser !== null &&
+            !ProxyCores::usesSystemPackages() &&
+            $acl->isPageAccessible($systemUser, '/api/blankvpn/update/status'));
         return [
             'canManageUpdates' => $canRead,
-            'canWriteUpdates' => $canRead && $acl->hasPrivilege($systemUser, 'page-all') &&
-                !$acl->hasPrivilege($systemUser, 'user-config-readonly'),
+            'canWriteUpdates' => $canRead && self::safeAccess(static fn (): bool =>
+                $acl->hasPrivilege($systemUser, 'page-all') &&
+                !$acl->hasPrivilege($systemUser, 'user-config-readonly')),
         ];
+    }
+
+    private static function safeAccess(callable $check): bool
+    {
+        try {
+            return $check();
+        } catch (\Throwable $error) {
+            syslog(LOG_ERR, 'Blank VPN access check failed: ' . $error::class . ' at ' .
+                basename($error->getFile()) . ':' . $error->getLine());
+            return false;
+        }
     }
 
     public function discoverDevicesAction()

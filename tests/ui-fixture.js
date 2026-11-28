@@ -1867,8 +1867,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('proton-profile').options.length === 2 && bv('proton-tier').value === 'free' &&
         bv('proton-country').options.length === 3 && bv('proton-switch').disabled,
         'The imported Proton profile must open the Free picker and exclude native exits.');
-    assert(!bv('proton-downloads').hidden && bv('proton-downloads').querySelector('a').textContent === 'Sign in to Proton' &&
-        bv('proton-downloads').querySelector('a').href === 'https://account.protonvpn.com/downloads',
+    assert(!bv('proton-downloads').hidden && bv('proton-downloads').querySelector('a').textContent === 'Sign in to Proton VPN' &&
+        bv('proton-downloads').querySelector('a').href === 'https://account.protonvpn.com/',
         'The official Proton sign-in must remain available after import without implying a router account session.');
     bv('proton-tier').value = 'plus';
     bv('proton-tier').dispatchEvent(new Event('change'));

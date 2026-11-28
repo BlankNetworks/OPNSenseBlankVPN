@@ -98,17 +98,17 @@ ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubuser
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.74** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.75** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.74.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.74/scripts/install.sh && sha256 -c 6205a3099c30057c6121d3dc791dd58f44f4850929be1c81c0f8a3c08b48e73c /tmp/blankvpn-install-0.8.74.sh && sh /tmp/blankvpn-install-0.8.74.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.75.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.75/scripts/install.sh && sha256 -c 3098efd84b57a35105fa88fc3ffee1a778ef7c2f240007b0a7ed07c4f624e3aa /tmp/blankvpn-install-0.8.75.sh && sh /tmp/blankvpn-install-0.8.75.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.74 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.74), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.75 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.75), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -207,11 +207,11 @@ Under **Devices and Routing Rules**, choose a saved server in a Local or Tailsca
 ### Switch Proton VPN servers
 
 1. Open **VPN Login** in the HTTPS WebGUI. Choose **Proton VPN**, select **Apply**, and choose your **Saved Proton WireGuard tunnel**. An existing profile imported under Proton VPN is ready to use.
-2. For a first tunnel, select **Sign in to Proton**. This opens Proton’s account website in your browser. In **Downloads → WireGuard configuration**, generate and download a configuration for your router. Back in Blank VPN & Proxy, open **Add a Proton tunnel**, give it a name, select the file, and choose **Add a Proton tunnel**. [Proton WireGuard configuration guide](https://protonvpn.com/support/wireguard-configurations)
+2. For a first tunnel, select **Sign in to Proton VPN**. This opens Proton’s account website in your browser. In **Downloads → WireGuard configuration**, generate and download a configuration for your router. Back in Blank VPN & Proxy, open **Add a Proton tunnel**, give it a name, select the file, and choose **Add a Proton tunnel**. [Proton WireGuard configuration guide](https://protonvpn.com/support/wireguard-configurations)
 3. Choose **Free servers** or **Plus servers (paid plan)**, then pick a country, optionally filter by city, and select a gateway. Select **Switch server** to move the chosen tunnel and its assigned devices and services to that location. You can switch it again from this menu without downloading another file.
 4. Under **Saved VPN servers**, use **Test** to check the connection. To return to the gateway from the tunnel’s current configuration file, select **Restore imported gateway**. Restore also works when the directory is unavailable.
 
-**Change accounts on an existing tunnel.** Select the tunnel, use **Sign in to Proton** to open the desired account, and generate a new WireGuard configuration. Open **Change Proton account or tunnel credentials** and load the file. Under **Gateway for this tunnel**, keep **Gateway from the configuration** or choose the gateway you selected in the menu. Select **Replace tunnel credentials**. The tunnel keeps its name and routing assignments while connecting with the new account through the chosen gateway.
+**Change accounts on an existing tunnel.** Select the tunnel, use **Sign in to Proton VPN** to open the desired account, and generate a new WireGuard configuration. Open **Change Proton account or tunnel credentials** and load the file. Under **Gateway for this tunnel**, keep **Gateway from the configuration** or choose the gateway you selected in the menu. Select **Replace tunnel credentials**. The tunnel keeps its name and routing assignments while connecting with the new account through the chosen gateway. Blank VPN keeps saved tunnel credentials if the account expires or a gateway goes offline. They change only when you explicitly replace or remove the tunnel.
 
 **Use two locations at the same time.** Generate a separate configuration in Proton for each simultaneous tunnel, give each tunnel a distinct name when importing it, and choose a gateway for each. Assign them separately under **Network Settings**. When Proton files specify the same IPv4 tunnel address, Blank VPN & Proxy selects an available address and adjusts the corresponding Proton DNS address. For example, a second tunnel can use `10.3.0.2/32` and DNS `10.3.0.1`. If a second file also duplicates an existing tunnel’s IPv6 address, select **Use IPv4 only for this tunnel** or supply a file with a distinct IPv6 address. [Proton’s multiple-tunnel guidance](https://protonvpn.com/support/wireguard-configurations)
 

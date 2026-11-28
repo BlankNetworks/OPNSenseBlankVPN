@@ -16,6 +16,7 @@ use OPNsense\BlankVpn\Policy;
 use OPNsense\BlankVpn\ProxyCatalog;
 use OPNsense\BlankVpn\ProxyCores;
 use OPNsense\BlankVpn\ProxyRuntime;
+use OPNsense\BlankVpn\RouteGroups;
 use OPNsense\BlankVpn\Resolver;
 use OPNsense\BlankVpn\SmartRouting;
 use OPNsense\BlankVpn\WireGuard;

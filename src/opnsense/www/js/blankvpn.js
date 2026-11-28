@@ -418,8 +418,7 @@
         }
 
         function protonProfiles() {
-            return state.profiles.filter((profile) => profile.provider === 'proton' && !profile.kind &&
-                profile.status !== 'Native configuration changed');
+            return state.profiles.filter((profile) => profile.provider === 'proton' && !profile.kind);
         }
 
         function renderProton() {
@@ -2431,6 +2430,8 @@
                     ![data.profiles, data.assignments, data.services].every(Array.isArray)) {
                     throw new Error('The router returned an incomplete dashboard.');
                 }
+                state.settings = data.settings;
+                state.dashboardReady = true;
                 applyLanguage(data.language);
                 state.profiles = array(data.profiles);
                 state.groups = array(data.groups);
@@ -2475,7 +2476,6 @@
                     .sort((a, b) => serviceOrder.compare(a.label, b.label));
                 options(byId('provider'), providers, 'Choose a VPN service', byId('provider').value || state.provider);
                 renderProvider();
-                state.settings = data.settings;
                 state.canManage = data.canManage !== false;
                 state.activeSmartInterfaces = list(data.activeSmartInterfaces || data.settings?.smartInterfaces);
                 if (!state.signingIn && loginRevision === state.loginRevision) {
@@ -2519,7 +2519,6 @@
                 renderTailscale();
                 if (state.section === 'groups') renderGroups();
                 renderWarnings(array(data.warnings));
-                state.dashboardReady = true;
                 renderPanels();
                 renderSystem();
                 byId('dashboard-status').hidden = true;
@@ -2528,7 +2527,7 @@
                 }
                 if (!state.signingIn && loginRevision === state.loginRevision) restoreSavedLogin();
                 if (state.canManage && !state.proxyCatalogLoaded) {
-                    await refreshProxyCatalog();
+                    void refreshProxyCatalog();
                 }
             } catch (error) {
                 byId('observed').textContent = 'Devices and rules could not be refreshed.';

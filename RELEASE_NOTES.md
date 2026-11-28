@@ -1,3 +1,9 @@
+## 0.8.75
+
+- Keep saved dashboard settings available when a permission check or optional proxy catalog fails, and start Proton server loading only after the saved settings are ready.
+- Restore the minute-by-minute maintenance task by importing its route-group class.
+- Provide Proton account sign-in through Proton’s website, then import a WireGuard configuration and choose Free or Plus gateways in Blank VPN. Keep saved tunnel credentials when the account or server becomes unavailable; only explicit removal or replacement changes them.
+
 ## 0.8.74
 
 - Fix a dashboard error that prevented saved VPN profiles, device rules, Multi-Path settings and the package updater from appearing.
