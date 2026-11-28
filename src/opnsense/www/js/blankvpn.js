@@ -100,6 +100,8 @@
             networkDevice: null,
             busy: false,
             dashboardRequest: null,
+            dashboardReady: false,
+            updateAccessRequest: null,
             deviceAvailabilityRequest: null,
             deviceAvailabilityRevision: 0,
             deviceRefreshRunning: false,
@@ -166,6 +168,9 @@
 
         async function api(action, payload, path = '', controller = 'service') {
             const method = payload === undefined ? 'GET' : 'POST';
+            if (method === 'POST' && controller !== 'update' && !state.dashboardReady) {
+                throw new Error('Reload the saved settings before making changes.');
+            }
             if (insecureWebGui && ['addProxyNode', 'addSubscription', 'importProxies', 'providerLogin', 'ivpnLogin', 'importProfile', 'replaceProtonProfile'].includes(action)) {
                 throw new Error('Open the OPNsense WebGUI over HTTPS before submitting credentials or configuration files.');
             }
@@ -662,10 +667,42 @@
             }
         }
 
+        function setUpdateAccess(data) {
+            state.canManageUpdates = data.canManageUpdates === true && !insecureWebGui;
+            state.canWriteUpdates = data.canWriteUpdates === true && state.canManageUpdates;
+        }
+
+        async function recoverUpdateAccess() {
+            if (insecureWebGui || state.updateAccessRequest) return;
+            state.updateAccessRequest = api('dashboardUpdateAccess');
+            try {
+                const access = await state.updateAccessRequest;
+                if (state.dashboardReady) return;
+                setUpdateAccess(access);
+                renderSystem();
+                if (state.section === 'system' && state.canManageUpdates) await refreshUpdate();
+            } catch {
+                if (!state.dashboardReady) {
+                    setUpdateAccess({});
+                    renderSystem();
+                }
+            } finally {
+                state.updateAccessRequest = null;
+            }
+        }
+
         function renderSystem() {
             byId('system-updates').hidden = !state.canManageUpdates;
-            byId('system-backups').hidden = !state.canManageBackups;
+            byId('system-backups').hidden = !state.canManageBackups || !state.dashboardReady;
             restoreAvailability();
+        }
+
+        function renderPanels() {
+            for (const panel of root.querySelectorAll('[data-bv-panel]')) {
+                const system = panel.dataset.bvPanel === 'system';
+                panel.hidden = panel.dataset.bvPanel !== state.section || (!system && !state.settings);
+                panel.inert = !system && !state.dashboardReady;
+            }
         }
 
         function showSection(section) {
@@ -677,9 +714,8 @@
                 const active = button.dataset.bvSection === section;
                 button.setAttribute('aria-pressed', String(active));
             }
-            for (const panel of root.querySelectorAll('[data-bv-panel]')) {
-                panel.hidden = panel.dataset.bvPanel !== section;
-            }
+            renderPanels();
+            if (!state.dashboardReady && section !== 'system') return;
             if (section === 'proxies' && state.canManage && !state.proxyCatalogLoaded) {
                 void refreshProxyCatalog();
             }
@@ -700,7 +736,9 @@
             }
             if (section === 'system') {
                 renderSystem();
-                if (state.canManageUpdates) {
+                if (!state.dashboardReady) {
+                    void recoverUpdateAccess();
+                } else if (state.canManageUpdates) {
                     void refreshUpdate();
                 }
             }
@@ -2386,8 +2424,13 @@
             const refresh = byId('refresh');
             const loginRevision = state.loginRevision;
             refresh.disabled = true;
+            byId('dashboard-retry').disabled = true;
             try {
                 const data = await api('dashboard');
+                if (typeof data.settings?.enabled !== 'boolean' ||
+                    ![data.profiles, data.assignments, data.services].every(Array.isArray)) {
+                    throw new Error('The router returned an incomplete dashboard.');
+                }
                 applyLanguage(data.language);
                 state.profiles = array(data.profiles);
                 state.groups = array(data.groups);
@@ -2416,8 +2459,7 @@
                 }
                 state.proxyCores = data.proxyCores || {};
                 state.canManageCores = data.canManageCores === true;
-                state.canManageUpdates = data.canManageUpdates === true && !insecureWebGui;
-                state.canWriteUpdates = data.canWriteUpdates === true && state.canManageUpdates;
+                setUpdateAccess(data);
                 state.canManageBackups = data.canManageBackups === true && !insecureWebGui;
                 byId('core-manager').hidden = !state.canManageCores;
                 if (state.section === 'proxies' && state.canManageCores && !state.coreStatusAttempted) {
@@ -2434,7 +2476,6 @@
                 options(byId('provider'), providers, 'Choose a VPN service', byId('provider').value || state.provider);
                 renderProvider();
                 state.settings = data.settings;
-                renderSystem();
                 state.canManage = data.canManage !== false;
                 state.activeSmartInterfaces = list(data.activeSmartInterfaces || data.settings?.smartInterfaces);
                 if (!state.signingIn && loginRevision === state.loginRevision) {
@@ -2454,7 +2495,6 @@
                         byId('account-status').textContent = 'Signed in to Mullvad.';
                         refreshMullvadAccount();
                     }
-                    restoreSavedLogin();
                 }
                 if (!state.canManage && state.section === 'proxies') {
                     showSection('network');
@@ -2479,16 +2519,30 @@
                 renderTailscale();
                 if (state.section === 'groups') renderGroups();
                 renderWarnings(array(data.warnings));
+                state.dashboardReady = true;
+                renderPanels();
+                renderSystem();
+                byId('dashboard-status').hidden = true;
+                if (state.section === 'system' && state.canManageUpdates && !state.update) {
+                    void refreshUpdate();
+                }
+                if (!state.signingIn && loginRevision === state.loginRevision) restoreSavedLogin();
                 if (state.canManage && !state.proxyCatalogLoaded) {
                     await refreshProxyCatalog();
                 }
             } catch (error) {
                 byId('observed').textContent = 'Devices and rules could not be refreshed.';
-                notice(errorMessage(error, 'Network settings are unavailable.'), 'danger');
-                if (!byId('device-list').children.length) {
-                    empty(byId('device-list'), 'Saved rules are unavailable.');
-                }
+                state.dashboardReady = false;
+                renderPanels();
+                renderSystem();
+                byId('dashboard-detail').textContent = (state.settings
+                    ? 'Showing the last loaded settings. Changes are paused. '
+                    : 'Saved settings could not be loaded. ') + errorMessage(error, 'The dashboard is unavailable.');
+                byId('dashboard-status').hidden = false;
+                byId('dashboard-retry').hidden = false;
+                if (state.section === 'system') void recoverUpdateAccess();
             } finally {
+                byId('dashboard-retry').disabled = false;
                 refresh.disabled = state.deviceRefreshRunning;
             }
         }
@@ -4241,6 +4295,7 @@
                 // The current theme still applies when browser storage is unavailable.
             }
         });
+        byId('dashboard-retry').addEventListener('click', () => void refreshDashboard());
         void refreshDashboard();
         window.setInterval(() => {
             if (document.hidden || state.busy) {

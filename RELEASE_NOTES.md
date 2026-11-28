@@ -1,3 +1,8 @@
+## 0.8.74
+
+- Fix a dashboard error that prevented saved VPN profiles, device rules, Multi-Path settings and the package updater from appearing.
+- Keep package updates accessible to authorized users when dashboard data cannot load. Protect routing settings from edits until they load successfully.
+
 ## 0.8.73
 
 - Open Proton’s official sign-in from VPN Login and import a WireGuard configuration for the first tunnel, or use an existing Proton profile. Choose Free or Plus gateways by country, city, and server without downloading a file for each location.

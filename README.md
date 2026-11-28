@@ -98,17 +98,17 @@ ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubuser
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.73** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.74** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.73.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.73/scripts/install.sh && sha256 -c 9f9f135f30e53a0618db0df9d9f36b343bf5a7fe8734d5b921f75387d70209a2 /tmp/blankvpn-install-0.8.73.sh && sh /tmp/blankvpn-install-0.8.73.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.74.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.74/scripts/install.sh && sha256 -c 6205a3099c30057c6121d3dc791dd58f44f4850929be1c81c0f8a3c08b48e73c /tmp/blankvpn-install-0.8.74.sh && sh /tmp/blankvpn-install-0.8.74.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.73 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.73), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.74 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.74), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 

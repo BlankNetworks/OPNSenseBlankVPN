@@ -22,6 +22,7 @@ use OPNsense\BlankVpn\Policy;
 use OPNsense\BlankVpn\ProtonTunnels;
 use OPNsense\BlankVpn\RouteGroups;
 use OPNsense\BlankVpn\ProxyCatalog;
+use OPNsense\BlankVpn\ProxyCores;
 use OPNsense\BlankVpn\ProxyImport;
 use OPNsense\BlankVpn\ProxyRuntime;
 use OPNsense\BlankVpn\Resolver;
@@ -359,17 +360,13 @@ class ServiceController extends ApiControllerBase
                 }
                 return $service;
             }, array_values($services));
-            return $discovery + [
+            return $discovery + self::updateAccess($systemUser, $acl) + [
                 'language' => Language::dashboard(),
                 'profiles' => array_values($profiles),
                 'groups' => array_values(RouteGroups::all($model)),
                 'proxyCores' => ProxyRuntime::capabilities(),
                 'canManageCores' => self::nativeWritesAvailable() && is_string($username) &&
                     $acl->isPageAccessible($username, '/api/blankvpn/core/status'),
-                'canManageUpdates' => !ProxyCores::usesSystemPackages() && $systemUser !== null &&
-                    $acl->isPageAccessible($username, '/api/blankvpn/update/status'),
-                'canWriteUpdates' => !ProxyCores::usesSystemPackages() && $systemUser !== null && $acl->hasPrivilege($username, 'page-all') &&
-                    !$acl->hasPrivilege($username, 'user-config-readonly'),
                 'canManageBackups' => $systemUser !== null &&
                     $acl->isPageAccessible($username, '/api/blankvpn/backup/export') &&
                     !$acl->hasPrivilege($username, 'user-config-readonly'),
@@ -389,6 +386,25 @@ class ServiceController extends ApiControllerBase
                 'canManage' => $canManage
             ];
         });
+    }
+
+    public function dashboardUpdateAccessAction()
+    {
+        return $this->respond(function () {
+            $systemUser = self::nativeWritesAvailable() ? $this->accountUser() : null;
+            return self::updateAccess($systemUser, new ACL());
+        });
+    }
+
+    private static function updateAccess(?string $systemUser, ACL $acl): array
+    {
+        $canRead = $systemUser !== null && !ProxyCores::usesSystemPackages() &&
+            $acl->isPageAccessible($systemUser, '/api/blankvpn/update/status');
+        return [
+            'canManageUpdates' => $canRead,
+            'canWriteUpdates' => $canRead && $acl->hasPrivilege($systemUser, 'page-all') &&
+                !$acl->hasPrivilege($systemUser, 'user-config-readonly'),
+        ];
     }
 
     public function discoverDevicesAction()

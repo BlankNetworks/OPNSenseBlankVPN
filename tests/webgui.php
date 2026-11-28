@@ -102,6 +102,23 @@ namespace OPNsense\Base {
 }
 
 namespace OPNsense\Core {
+    final class ACL
+    {
+        public function isPageAccessible(string $user, string $path): bool
+        {
+            return $path === '/api/blankvpn/update/status' && in_array($user, ['admin', 'readonly'], true);
+        }
+
+        public function hasPrivilege(string $user, string $privilege): bool
+        {
+            return match ($privilege) {
+                'page-all' => in_array($user, ['admin', 'readonly'], true),
+                'user-config-readonly' => $user === 'readonly',
+                default => false,
+            };
+        }
+    }
+
     final class Backend
     {
         public static array $calls = [];
@@ -212,8 +229,10 @@ namespace {
     use OPNsense\BlankVpn\Api\ServiceController;
     use OPNsense\BlankVpn\Api\UpdateController;
     use OPNsense\BlankVpn\Mullvad;
+    use OPNsense\BlankVpn\ProxyCores;
     use OPNsense\Core\Backend;
 
+    require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/ProxyCores.php';
     require __DIR__ . '/../src/opnsense/mvc/app/controllers/OPNsense/BlankVpn/Api/ServiceController.php';
     require __DIR__ . '/../src/opnsense/mvc/app/controllers/OPNsense/BlankVpn/Api/UpdateController.php';
 
@@ -272,6 +291,19 @@ namespace {
     $unexpected = (new ServiceController('https', ['id' => 'unexpected']))->testProxyNodeAction();
     checkWebGui($unexpected['ok'] === false && str_contains($unexpected['error'], 'Log reference') &&
         !str_contains($unexpected['error'], 'Fixture detail'), 'Unexpected proxy errors must return a reference without crashing.');
+
+    $releaseUpdates = !ProxyCores::usesSystemPackages();
+    foreach ([
+        ['https', 'admin', $releaseUpdates, $releaseUpdates],
+        ['https', 'readonly', $releaseUpdates, false],
+        ['https', 'test-operator', false, false],
+        ['http', 'admin', false, false],
+    ] as [$scheme, $user, $canManage, $canWrite]) {
+        $access = (new ServiceController($scheme, [], $user, false))->dashboardUpdateAccessAction();
+        checkWebGui(($access['ok'] ?? false) && $access['canManageUpdates'] === $canManage &&
+            $access['canWriteUpdates'] === $canWrite && Backend::$calls === [],
+            'Dashboard update access must resolve the packaged core class and preserve WebGUI permissions.');
+    }
 
     $updateStatus = (new UpdateController('https', [], 'admin', false))->statusAction();
     checkWebGui($updateStatus === ['installed' => '0.8.15', 'enabled' => false, 'ok' => true] && Backend::$calls === [],

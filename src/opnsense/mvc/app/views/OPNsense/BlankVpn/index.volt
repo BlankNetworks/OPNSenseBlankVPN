@@ -29,9 +29,13 @@
         </div>
         <button id="bv-message-dismiss" type="button" aria-label="Dismiss error" hidden>×</button>
     </div>
+    <div id="bv-dashboard-status" class="alert alert-warning">
+        <span id="bv-dashboard-detail" role="status">Loading saved settings…</span>
+        <button id="bv-dashboard-retry" type="button" class="btn btn-default" hidden>Retry</button>
+    </div>
     <ul id="bv-warnings" class="alert alert-warning bv-warnings" hidden></ul>
 
-    <section id="bv-tunnels" data-bv-panel="vpns" aria-label="VPN Login">
+    <section id="bv-tunnels" data-bv-panel="vpns" aria-label="VPN Login" hidden>
         <section class="bv-panel" aria-labelledby="bv-vpn-page-title" data-manage-only>
             <h2 id="bv-vpn-page-title">VPN Service</h2>
             <form id="bv-provider-picker" class="bv-inline-form">

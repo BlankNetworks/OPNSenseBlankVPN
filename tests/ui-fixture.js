@@ -1,5 +1,7 @@
 const requests = [];
 let settingsError = null;
+let dashboardFailure = {ok:false, error:'Log reference fixture.'};
+const recoveryAccess = {canManageUpdates:true, canWriteUpdates:false};
 let exitTestError = null;
 let bulkRemoveError = null;
 let registerError = null;
@@ -90,6 +92,8 @@ window.jQuery.ajax = async (request) => {
     const [, , , controller, action] = request.url.split('/');
     const data = request.data ? JSON.parse(request.data) : null;
     requests.push({controller, action, method:request.method, data});
+    if (action === 'dashboard' && dashboardFailure) return dashboardFailure;
+    if (action === 'dashboardUpdateAccess') return {ok:true, ...recoveryAccess};
     if (controller === 'core' && action === 'status' && coreStatusError) {
         coreStatusError = false;
         return {ok:false, error:'Core status temporarily unavailable.'};
@@ -392,6 +396,40 @@ const assert = (value, message) => { if (!value) throw Error(message); };
 document.addEventListener('DOMContentLoaded', async () => {
   try {
     await wait();
+    assert(!bv('dashboard-status').hidden && bv('dashboard-detail').textContent.includes('Log reference fixture.') &&
+        !bv('dashboard-retry').hidden && bv('tunnels').hidden, 'Failed first load must hide default forms and show the error.');
+    const sectionButton = section => document.querySelector('[data-bv-section="' + section + '"]');
+    sectionButton('network').click();
+    assert(bv('network-page').hidden, 'Navigation must never expose empty settings before a successful load.');
+    sectionButton('system').click();
+    await wait();
+    assert(!bv('system-page').hidden && !bv('system-updates').hidden && bv('update-check').hidden &&
+        bv('system-backups').hidden, 'Update status should remain available to an authorized read-only user.');
+    recoveryAccess.canWriteUpdates = true;
+    sectionButton('system').click();
+    await wait();
+    assert(!bv('update-check').hidden && !bv('update-check').disabled, 'Recovery must expose the authorized updater.');
+    recoveryAccess.canManageUpdates = false;
+    sectionButton('system').click();
+    await wait();
+    assert(bv('system-updates').hidden && !requests.some(row => row.method === 'POST'),
+        'Recovery must hide unprivileged updates and opening the page must never write settings.');
+    sectionButton('vpns').click();
+    dashboardFailure = null;
+    bv('dashboard-retry').click();
+    await wait();
+    assert(bv('dashboard-status').hidden && !bv('tunnels').hidden && !bv('tunnels').inert,
+        'Retry must restore the selected page after a successful configuration read.');
+    dashboardFailure = {ok:true};
+    window.blankvpnAvailabilityTick();
+    await wait();
+    assert(!bv('dashboard-status').hidden && bv('dashboard-detail').textContent.includes('incomplete dashboard') &&
+        bv('tunnels').inert && bv('device-list').textContent.includes('<b>Device rule</b>'),
+        'An incomplete refresh must preserve the last loaded settings and pause changes.');
+    dashboardFailure = null;
+    bv('dashboard-retry').click();
+    await wait();
+    requests.length = 0;
     assert(bv('system-page').contains(bv('appearance')) &&
         !document.querySelector('.bv-hero').contains(bv('appearance')) && bv('system-page').hidden,
         'Appearance must be located in System Settings.');
