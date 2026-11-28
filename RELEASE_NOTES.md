@@ -1,3 +1,7 @@
+## 0.8.83
+
+- Explain the DNS setting required for protected Tailscale exit-node clients. The Tailscale guide now calls out the tailnet-wide override and the router-side DNS preference. Document the live DNS leak and its verified repair on the test iPhone.
+
 ## 0.8.82
 
 - Make Tailscale Guide read-only: show the connection guide and direct OPNsense WebGUI addresses without a save form or separate gateway controls. Tailscale routing policies remain under Network Settings.

@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.82" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.82" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.83" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.83" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -582,7 +582,7 @@
             <section id="bv-tailnet-devices" hidden aria-label="Tailscale devices">
                 <p id="bv-tailnet-count" class="text-muted"></p>
                 <p id="bv-tailnet-snat-note" class="text-muted">Exit-node clients need <strong>Disable SNAT</strong> enabled in OPNsense Tailscale settings.
-                    For domain-based Multi-Path, use the OPNsense Tailscale IP as a nameserver with <strong>Use with exit node</strong> enabled.</p>
+                    To route their DNS through the assigned VPN or proxy, add the OPNsense Tailscale IP as a nameserver in the Tailscale admin console, enable <strong>Use with exit node</strong>, and enable <strong>Override DNS servers</strong>. The override affects every tailnet device. Without it, Tailscale may send DNS through the router's WAN connection.</p>
                 <p id="bv-tailnet-routing-hint" class="text-muted"></p>
                 <button type="button" id="bv-add-tailnet-peer" class="btn btn-default" data-manage-only hidden>Add by Tailscale IP</button>
                 <div class="bv-scroll">
@@ -760,6 +760,7 @@
                 <a href="https://tailscale.com/docs/install/opnsense" target="_blank" rel="noopener noreferrer">Tailscale setup guide</a>
             </div>
             <p>To reach your home network while away, advertise the home subnets in OPNsense Tailscale settings and approve the routes in Tailscale. Enable and approve the exit node there to send internet traffic through home.</p>
+            <p>For a protected exit-node client, add this router's Tailscale IP as a global nameserver in the Tailscale admin console, enable <strong>Use with exit node</strong> and <strong>Override DNS servers</strong>, then test DNS from the client. The override sends DNS from every tailnet device to this router. On the router, turn off <strong>Use Tailscale DNS</strong> to avoid a DNS loop.</p>
         </section>
         <section class="bv-panel" aria-labelledby="bv-dashboard-title">
             <h2 id="bv-dashboard-title">Dashboard address</h2>

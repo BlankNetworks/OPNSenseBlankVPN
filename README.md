@@ -39,17 +39,17 @@ Tailscale SSH may periodically require a fresh approval if its rule uses **check
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.82** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.83** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.82.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.82/scripts/install.sh && sha256 -c bf15d6b60ee9c7adf6d69b9110653e14dfa5006253d6a7c624ea9c140edf5b8b /tmp/blankvpn-install-0.8.82.sh && sh /tmp/blankvpn-install-0.8.82.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.83.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.83/scripts/install.sh && sha256 -c 045216eb399698f15c023a0c38fe5730e35d12a83e148005e3d095e4bc20f152 /tmp/blankvpn-install-0.8.83.sh && sh /tmp/blankvpn-install-0.8.83.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.82 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.82), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.83 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.83), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -302,7 +302,11 @@ In Blank VPN & Proxy, open **Tailscale Guide** for connection details. After con
 
 With **Only Devices I choose**, a peer without an active rule uses the local ISP through the exit node, subject to ordinary OPNsense firewall rules. A paused peer rule has the same default. Other peers' Full, Multi-Path, and Kill Switch settings do not apply to it. The router source-NATs that peer's IPv4 traffic on the WAN. If the WAN has no IPv6 gateway, public IPv6 is unavailable; clients should use IPv4. In a live iPhone test on 0.8.44, pausing its Full rule produced an ISP exit address and successfully loaded both a numeric-IP page and `example.com`; restoring the rule reinstated its VPN route. The FreeBSD PF regression test covers a Full peer, a Multi-Path peer, and an unassigned peer together.
 
-For a domain-based test, configure the peer to send ordinary UDP/TCP port 53 DNS directly to the OPNsense Tailscale IP. To do this in the Tailscale admin console, add that IP as a nameserver and enable **Use with exit node**. A restricted nameserver for a test suffix limits the change to that suffix. For a single client, you can instead set DNS on the client and turn off **Use Tailscale DNS settings** there. Disable browser Secure DNS for the test. Tailscale's default exit-node DNS may use its internal proxy, which hides the peer DNS request from the Blank VPN firewall redirect. Use **Test base route** to check the selected server and look for bidirectional peer traffic under its loaded PF rule. If the test names an offline peer, reconnect Tailscale on that device, confirm OPNsense is selected as its exit node, open a new page, and retry. An offline peer has sent no packets to the router; the server's own WireGuard handshake cannot establish client forwarding. Use **Ping** beside a Multi-Path list to check its server, then make a fresh request on the peer to verify actual egress. IP and CIDR lists work without DNS. [Tailscale nameservers with exit nodes](https://tailscale.com/docs/reference/dns-in-tailscale#nameservers-and-exit-nodes)
+To protect DNS for an exit-node client, add the OPNsense Tailscale IP as a global nameserver in the Tailscale admin console. Enable **Use with exit node** and **Override DNS servers**. On OPNsense, run `tailscale set --accept-dns=false` to prevent a DNS loop. This override makes every tailnet device depend on this router for DNS while Tailscale is connected. [Tailscale nameservers with exit nodes](https://tailscale.com/docs/reference/dns-in-tailscale#nameservers-and-exit-nodes)
+
+Run a DNS leak test on an assigned client. Confirm its DNS server belongs to the selected VPN or proxy, as well as checking its public web IP. Tailscale's default exit-node DNS can use the router's WAN resolver without passing through Blank VPN's per-device DNS redirect. Browser Secure DNS can also bypass ordinary port 53 DNS; turn it off while testing.
+
+Use **Test base route** to check the selected server, then make a fresh request on the peer and look for bidirectional traffic under its loaded PF rule. If the test names an offline peer, reconnect that device to Tailscale, confirm OPNsense is selected as its exit node, open a new page, and retry. **Ping** beside a Multi-Path list checks the server, while the client request verifies actual egress. IP and CIDR lists work without DNS.
 
 ## Route Netflix or another service
 

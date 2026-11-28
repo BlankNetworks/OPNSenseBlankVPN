@@ -53,6 +53,12 @@ The 0.8.32 route-test message reports offline peers when no completed client con
 
 In 0.8.34, the Multi-Path route-test popup is removed from the dashboard. The row Ping checks its selected server and shows the result inline; it does not claim that client DNS, PF classification, or forwarding passed.
 
+## Live Tailscale DNS repair — 2026-11-28
+
+On the amd64 OPNsense router, 0.8.82 was installed from a checksum-verified release. Tailscale stayed connected. The assigned `justin-iphone` sent web traffic through the New York WireGuard tunnel: the client reported public IP `143.244.47.99`, and PF showed translated peer HTTPS states on `wg1`. Its first DNS leak test reported the router WAN IP `70.29.169.217` as the DNS IP. The phone's protected DNS rule had counted zero packets, confirming that Tailscale's default exit-node DNS path bypassed the per-peer redirect.
+
+The router's Tailscale IP `100.109.125.31` was added as a global tailnet nameserver with **Use with exit node** and **Override DNS servers** enabled. On the router, `tailscale set --accept-dns=false` kept the router from referring DNS back to itself. The phone's protected DNS rule then counted 142 packets, and its listener sent queries from the VPN address `10.141.89.206` to the tunnel resolver `10.64.0.1`. The repeated client test reported DNS IP `143.244.47.91`, the New York VPN server endpoint. This validates one protected Tailscale iPhone DNS path. The tailnet-wide override means other Tailscale devices depend on this router for DNS; their behavior still needs testing.
+
 ## Required OPNsense lab checks
 
 A passing lab should confirm all of the following on the exact CE 26.7 build. Use controlled WireGuard peers when Mullvad credentials are unavailable. Record the two sets of results independently.
