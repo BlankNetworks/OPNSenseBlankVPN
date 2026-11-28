@@ -116,7 +116,6 @@
             signingIn: false,
             mullvadLoginSaved: false,
             restoreAttempted: false,
-            tailscaleDirty: false,
             loginRevision: 0,
             activeSmartInterfaces: [],
             language: {locale: 'en_US', translations: {}}
@@ -1108,7 +1107,7 @@
             const online = state.tailnetDevices.filter(device => device.online).length;
             byId('tailnet-count').textContent = state.tailnetDevices.length ? online + ' online' : '';
             byId('tailnet-routing-hint').textContent = nativeTailnet || transit.length ? ''
-                : state.settings?.tailscaleSetup?.reason || 'Check Tailscale Settings for exit node setup.';
+                : state.settings?.tailscaleSetup?.reason || 'Open OPNsense Tailscale settings to finish exit node setup.';
             const tailnetSelected = byId('routing-scope').value === 'tailscale';
             const count = (tailnetSelected ? state.tailnetDevices : state.devices).length;
             const rules = state.assignments.filter((row) => (row.kind === 'tailnet') === tailnetSelected).length;
@@ -1754,21 +1753,6 @@
                 : settings.tailscaleInstalled ? 'Tailscale installed. Connect OPNsense to your tailnet.'
                     : 'Install the OPNsense Tailscale plugin to connect this router.';
             byId('native-tailscale').hidden = !settings.tailscaleInstalled;
-            const selected = list(settings.tailscaleInterfaces);
-            byId('add-tailnet-device').hidden = settings.tailnetCoverage === 'network' || selected.length === 0;
-            byId('native-tailnet-status').textContent = settings.tailscaleSetup?.ready
-                ? 'Ready. Choose Tailscale under Network Settings → Routing coverage.'
-                : settings.tailscaleSetup?.reason || '';
-            const snat = byId('native-snat-status');
-            snat.textContent = settings.tailscaleSetup?.disableSnat ? '✓ Disable SNAT checked' : 'Disable SNAT unchecked';
-            snat.classList.toggle('bv-setting-checked', settings.tailscaleSetup?.disableSnat === true);
-            snat.hidden = !settings.tailscaleInstalled;
-            if (!state.tailscaleDirty) {
-                const eligible = availablePorts().filter((port) => port.id.startsWith('opt')
-                    && !list(settings.strictInterfaces).includes(port.id));
-                renderInterfaceChoices('tailnet-interfaces', eligible, selected,
-                    'No dedicated Ethernet or VLAN links are available.');
-            }
             renderDashboardAddress();
         }
 
@@ -2561,7 +2545,7 @@
             if (tailnet) {
                 notes.push(automatic ? (state.settings?.tailscaleSetup?.ready
                     ? 'Traffic uses this rule when the device selects OPNsense as its exit node.'
-                    : state.settings?.tailscaleSetup?.reason || 'Check Tailscale Settings for exit node setup.')
+                    : state.settings?.tailscaleSetup?.reason || 'Open OPNsense Tailscale settings to finish exit node setup.')
                     : 'Use the peer addresses seen on the configured gateway link.');
             }
             if (mode === 'multi' || combined) {
@@ -4026,26 +4010,6 @@
                 event.target.reset();
                 void reloadProxyCatalog();
             });
-        });
-        byId('tailscale-form').addEventListener('input', () => {
-            state.tailscaleDirty = true;
-            renderDashboardAddress();
-        });
-        byId('tailscale-form').addEventListener('submit', (event) => {
-            event.preventDefault();
-            const payload = {
-                hostname: state.settings?.hostname || 'blankvpn.local',
-                dashboardBind: state.settings?.dashboardBind || 'lan',
-                tailscaleInterfaces: checkedInterfaces('tailnet-interfaces')
-            };
-            void mutate(event.submitter, () => api('tailscaleSettings', payload), 'Tailscale settings saved.', () => {
-                state.tailscaleDirty = false;
-            });
-        });
-        byId('add-tailnet-device').addEventListener('click', () => {
-            showSection('network');
-            selectRoutingScope('tailscale');
-            openAssignment(null, 'tailnet');
         });
         byId('toggle-routing').addEventListener('click', (event) => {
             if (state.settings?.enabled && window.confirm('Disable Local routing and its Kill Switch?')) {

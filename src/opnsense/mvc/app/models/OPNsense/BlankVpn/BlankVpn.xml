@@ -22,8 +22,6 @@
             <smartAssignedOnly type="BooleanField"><Default>0</Default></smartAssignedOnly>
             <tailscaleInterfaces type="TextField"/>
             <localNetworks type="TextField"/>
-            <dashboardBind type="TextField"><Default>lan</Default></dashboardBind>
-            <hostname type="TextField"><Default>blankvpn.local</Default></hostname>
         </settings>
         <mullvadCatalog>
             <worldwide type="BooleanField"><Default>0</Default></worldwide>

@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.81" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.81" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.82" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.82" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -18,7 +18,7 @@
         <button type="button" data-bv-section="groups" aria-controls="bv-groups-page" aria-pressed="false" data-manage-only>Group Lists</button>
         <button type="button" data-bv-section="network" aria-controls="bv-network-page" aria-pressed="false">Network Settings</button>
         <button type="button" data-bv-section="smart" aria-controls="bv-smart-page" aria-pressed="false">Multi-Path Settings</button>
-        <button type="button" data-bv-section="tailscale" aria-controls="bv-tailscale-page" aria-pressed="false">Tailscale Settings</button>
+        <button type="button" data-bv-section="tailscale" aria-controls="bv-tailscale-page" aria-pressed="false">Tailscale Guide</button>
         <button type="button" data-bv-section="system" aria-controls="bv-system-page" aria-pressed="false">System Settings</button>
     </nav>
 
@@ -767,27 +767,7 @@
             <p id="bv-address-row" hidden>Home network: <a id="bv-address-link"></a></p>
             <p id="bv-tailnet-address-row" hidden>Tailscale: <a id="bv-tailnet-address-link"></a></p>
             <p id="bv-tailnet-magic-row" hidden>Tailscale MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
-            <p class="text-muted">Use the home address on your LAN, and the Tailscale address or MagicDNS name when away. OPNsense serves the same page and login at each address. Blank VPN does not publish a <code>blankvpn.local</code> name.</p>
-            <form id="bv-tailscale-form" data-manage-only>
-                <section class="bv-advanced" aria-labelledby="bv-tailnet-routing-title">
-                    <h3 id="bv-tailnet-routing-title">Route Tailscale devices through Blank VPN &amp; Proxy</h3>
-                    <p id="bv-native-snat-status" hidden></p>
-                    <p id="bv-native-tailnet-status" role="status"></p>
-                    <p>In OPNsense Tailscale settings, enable <strong>Advertise Exit Node</strong> and the advanced <strong>Disable SNAT</strong> option. Apply from a local connection because Tailscale will restart. Approve the exit node in Tailscale, then select OPNsense as the exit node on each device.</p>
-                    <details class="bv-advanced" id="bv-tailnet-routing">
-                        <summary>Use a separate Tailscale gateway</summary>
-                        <p>For an existing source-preserving gateway, select its dedicated Ethernet or VLAN link here.</p>
-                        <fieldset class="bv-interface-group">
-                            <legend>Interfaces carrying Tailscale device traffic</legend>
-                            <div id="bv-tailnet-interfaces" class="bv-interface-list"></div>
-                        </fieldset>
-                    </details>
-                </section>
-                <div class="bv-actions">
-                    <button type="submit" class="btn btn-primary">Save Tailscale settings</button>
-                    <button type="button" id="bv-add-tailnet-device" class="btn btn-default" hidden>Add Tailscale device rule</button>
-                </div>
-            </form>
+            <p class="text-muted">Use the home address on your LAN and the Tailscale address or MagicDNS name when away. Each opens the same OPNsense WebGUI and login.</p>
         </section>
     </div>
     <section id="bv-system-page" data-bv-panel="system" aria-labelledby="bv-system-title" hidden>

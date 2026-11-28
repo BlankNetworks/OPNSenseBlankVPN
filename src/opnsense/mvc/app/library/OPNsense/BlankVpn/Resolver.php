@@ -6,6 +6,7 @@ use OPNsense\Core\Config;
 
 final class Resolver
 {
+    private const INTERNAL_DNS_NAME = 'blankvpn.invalid';
     public const LOCAL_PORT = 46650;
     public const FALLBACK_PORT = 46657;
     public const BYPASS_PORT = 46658;
@@ -136,12 +137,8 @@ final class Resolver
         $wanted = [];
         $matcherConfig = ['version' => 1, 'mode' => ChinaRules::matcherMode(), 'listeners' => []];
         if ($settings['enabled']) {
-            $hostname = $settings['hostname'];
-            $bind = $hostname === 'blankvpn.local' ? 'lan' : $settings['dashboardBind'];
-            $host = self::dashboardAddresses()[$bind];
-            if (!self::validHostname($hostname)) {
-                throw new \DomainException('Set a valid local dashboard hostname.');
-            }
+            $hostname = self::INTERNAL_DNS_NAME;
+            $host = self::dashboardAddresses()['lan'];
             $profiles = Policy::routes($model);
             $assignments = Policy::assignments($model, true);
             $services = SmartRouting::services($model);
@@ -711,11 +708,6 @@ final class Resolver
         }
         $webgui->althostnames = trim($current . ' ' . $hostname);
         return true;
-    }
-
-    public static function validHostname(string $host): bool
-    {
-        return $host === 'blankvpn.local' || (strlen($host) <= 120 && preg_match('/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+home\.arpa$/D', $host) === 1);
     }
 
     private static function checkNativeDns(string $hostname): void

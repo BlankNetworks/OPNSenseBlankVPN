@@ -1156,18 +1156,9 @@ namespace {
         'Per-device Multi-Path does not classify or redirect unassigned devices.');
     checkRouting(Policy::tailnetAddress('100.101.102.103') && Policy::tailnetAddress('fd7a:115c:a1e0::23', true) &&
         !Policy::tailnetAddress('192.0.2.23'), 'Validate both Tailscale peer address families.');
-    checkRouting(\OPNsense\BlankVpn\Resolver::validHostname('blankvpn.local') &&
-        !\OPNsense\BlankVpn\Resolver::validHostname('other.local'), 'Permit the internal local label.');
-    $legacyDashboard = new BlankVpn();
-    $legacyDashboard->settings = new class {
-        public function getNodeContent(): array
-        {
-            return ['enabled' => '0', 'coverage' => 'network', 'hostname' => 'blankvpn.home.arpa'];
-        }
-    };
-    checkRouting(Policy::settings($legacyDashboard)['hostname'] === 'blankvpn.local' &&
-        Policy::settings(new BlankVpn())['hostname'] === 'blankvpn.local',
-        'Use the internal local label for the old default and new installations.');
+    checkRouting(!array_key_exists('hostname', Policy::settings(new BlankVpn())) &&
+        !array_key_exists('dashboardBind', Policy::settings(new BlankVpn())),
+        'Dashboard access must not depend on a saved alias or selected bind address.');
     $magic = ['BackendState' => 'Running', 'Self' => ['DNSName' => 'opnsense.tailnet.ts.net.'],
         'CurrentTailnet' => ['MagicDNSEnabled' => true]];
     checkRouting(\OPNsense\BlankVpn\Resolver::magicDnsFromStatus($magic) === 'opnsense.tailnet.ts.net' &&

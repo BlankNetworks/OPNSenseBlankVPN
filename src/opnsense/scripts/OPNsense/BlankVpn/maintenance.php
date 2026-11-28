@@ -99,18 +99,16 @@ try {
                 });
                 $model = new BlankVpn();
                 $settings = Policy::settings($model);
-                if ($settings['dashboardBind'] === 'tailnet') {
-                    $hostname = Resolver::magicDnsName();
-                    if ($hostname !== '') {
-                        $config = \OPNsense\Core\Config::getInstance();
-                        $config->lock();
-                        try {
-                            if (Resolver::allowDashboardHostname($config->object(), $hostname)) {
-                                $config->save(['description' => 'Allow the Blank VPN & Proxy Tailscale dashboard hostname']);
-                            }
-                        } finally {
-                            $config->unlock();
+                $hostname = Resolver::magicDnsName();
+                if ($hostname !== '') {
+                    $config = \OPNsense\Core\Config::getInstance();
+                    $config->lock();
+                    try {
+                        if (Resolver::allowDashboardHostname($config->object(), $hostname)) {
+                            $config->save(['description' => 'Allow the Blank VPN & Proxy Tailscale dashboard hostname']);
                         }
+                    } finally {
+                        $config->unlock();
                     }
                 }
                 $tunnels = Policy::profiles($model) + NativeVpn::routes($model);

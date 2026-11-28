@@ -1,13 +1,18 @@
+## 0.8.82
+
+- Make Tailscale Guide read-only: show the connection guide and direct OPNsense WebGUI addresses without a save form or separate gateway controls. Tailscale routing policies remain under Network Settings.
+- Remove the unused dashboard alias from current package settings, API, resolver behavior, and documentation. The resolver uses a private reserved probe name; dashboard access remains through the OPNsense WebGUI.
+
 ## 0.8.81
 
-- Remove the unpublished `blankvpn.home.arpa` dashboard link and home-name setting. Show only the LAN, Tailscale, and available MagicDNS addresses that reach the OPNsense WebGUI. Preserve custom saved names internally and use `blankvpn.local` as the internal DNS label for new settings without claiming that it is advertised to clients.
+- Remove the unpublished home-name link and setting. Show only the LAN, Tailscale, and available MagicDNS addresses that reach the OPNsense WebGUI.
 - Put the install command before screenshots, shorten the first-install steps, and document the current DNS, Kill Switch, WebRTC, and MAC-reservation audit evidence and remaining 1.0 release checks.
 
 ## 0.8.80
 
 - Load the proxy core class in the package update command so Check for update can reach the signed Blank VPN repository and report the installed version, available update, or up-to-date result.
 - Make Proton's router configuration upload control visibly underlined. Test two proxies at once in Ping All even when a proxy already has a saved route, while keeping each test isolated from the active route.
-- Show the Blank VPN dashboard's home and Tailscale WebGUI addresses together with the Tailscale MagicDNS link when available. Explain that both use OPNsense login and that a custom home name needs DNS; `blankvpn.local` discovery does not cross Tailscale.
+- Show the Blank VPN dashboard's home and Tailscale WebGUI addresses together with the Tailscale MagicDNS link when available. Explain that both use OPNsense login and that a custom home name needs DNS.
 
 ## 0.8.79
 

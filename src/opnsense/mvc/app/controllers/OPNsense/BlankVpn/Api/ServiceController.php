@@ -1570,8 +1570,6 @@ class ServiceController extends ApiControllerBase
                 ? $this->listInput('tailscaleInterfaces') : $current['tailscaleInterfaces'];
             $assignedOnly = $this->flag('smartAssignedOnly');
             $local = $this->listInput('localNetworks');
-            $hostname = strtolower(trim($this->input('hostname', 120, $current['hostname'])));
-            $bind = $this->input('dashboardBind', 12, $current['dashboardBind']);
             $coverage = $this->input('coverage', 12, $current['coverage']);
             $networkMode = $this->input('networkMode', 12, $current['networkMode']);
             $networkProfile = $this->input('networkProfile', 80, $current['networkProfile']);
@@ -1586,7 +1584,6 @@ class ServiceController extends ApiControllerBase
                 $networkProfile = '';
                 $networkBackupProfile = '';
             }
-            $this->validateDashboardBinding($hostname, $bind);
             $interfaces = array_values(array_unique([...$interfaces, ...$tailscale]));
             if (array_diff($interfaces, array_keys(Policy::availableInterfaces())) ||
                 array_diff($strict, $interfaces) || array_diff($smart, $interfaces)) {
@@ -1615,7 +1612,7 @@ class ServiceController extends ApiControllerBase
             }
             Operations::change(function (BlankVpn $model) use (
                 $enabled, $interfaces, $strict, $smart, $tailscale, $assignedOnly, $networks,
-                $hostname, $bind, $coverage, $networkMode, $networkProfile, $networkBackupProfile, $networkKillSwitch
+                $coverage, $networkMode, $networkProfile, $networkBackupProfile, $networkKillSwitch
             ) {
                 $before = Policy::settings($model);
                 $route = [];
@@ -1686,8 +1683,6 @@ class ServiceController extends ApiControllerBase
                 $model->settings->smartAssignedOnly = $assignedOnly ? '1' : '0';
                 $model->settings->tailscaleInterfaces = implode(',', $tailscale);
                 $model->settings->localNetworks = implode(',', array_unique($networks));
-                $model->settings->hostname = $hostname;
-                $model->settings->dashboardBind = $bind;
                 $after = Policy::settings($model);
                 $oldRouting = Policy::routingSettings($before);
                 $newRouting = Policy::routingSettings($after);
@@ -1816,70 +1811,11 @@ class ServiceController extends ApiControllerBase
         }), true, true);
     }
 
-    public function tailscaleSettingsAction()
-    {
-        return $this->respond(fn () => Operations::exclusive(function () {
-            $hostname = strtolower(trim($this->input('hostname', 120)));
-            $bind = $this->input('dashboardBind', 12);
-            $tailscale = $this->listInput('tailscaleInterfaces');
-            $this->validateDashboardBinding($hostname, $bind);
-            $dashboardName = $bind === 'tailnet' ? Resolver::magicDnsName() : $hostname;
-            Operations::change(function (BlankVpn $model) use ($hostname, $bind, $tailscale, $dashboardName) {
-                $before = Policy::settings($model);
-                $local = array_diff($before['interfaces'], $before['tailscaleInterfaces']);
-                $interfaces = array_values(array_unique([...$local, ...$tailscale]));
-                $this->validateTransitInterfaces($tailscale, $interfaces, $before['strictInterfaces']);
-                foreach (Policy::assignments($model) as $row) {
-                    if (($row['kind'] ?? '') === 'tailnet' && $row['interface'] !== Policy::TAILSCALE_DEVICE &&
-                        !in_array($row['interface'], $tailscale, true)) {
-                        throw new \DomainException('Remove the saved Tailscale device rules before unchecking their interface.');
-                    }
-                }
-                $model->settings->interfaces = implode(',', $interfaces);
-                $model->settings->tailscaleInterfaces = implode(',', $tailscale);
-                $model->settings->hostname = $hostname;
-                $model->settings->dashboardBind = $bind;
-                Resolver::allowDashboardHostname(Config::getInstance()->object(), $dashboardName);
-                $after = Policy::settings($model);
-                $reset = [];
-                if ($after['enabled'] && $after['coverage'] === 'network' && $after['networkMode'] !== 'disabled') {
-                    $old = Policy::routingSettings($before)['interfaces'];
-                    $new = Policy::routingSettings($after)['interfaces'];
-                    if ($new === []) {
-                        throw new \DomainException('Leave at least one interface for Whole-Network coverage.');
-                    }
-                    $reset = [...array_diff($old, $new), ...array_diff($new, $old)];
-                }
-                return [
-                    'reload' => Policy::anyEnabled($after),
-                    'killSwitchReset' => [
-                        ...Policy::segmentNetworks($reset),
-                        ...($after['tailnetEnabled'] && $after['tailnetCoverage'] === 'network' &&
-                            $after['tailnetNetworkMode'] !== 'disabled' && $before['tailscaleInterfaces'] !== $tailscale
-                            ? [Policy::TAILSCALE_V4, Policy::TAILSCALE_V6] : []),
-                    ],
-                    'settings' => $after
-                ];
-            });
-            return [];
-        }), true, true);
-    }
-
     private function validateTransitInterfaces(array $tailscale, array $interfaces, array $strict): void
     {
         if (array_diff($tailscale, $interfaces) || array_intersect($tailscale, $strict) ||
             array_filter($tailscale, static fn (string $interface): bool => !Policy::tailnetInterface($interface))) {
             throw new \DomainException('Choose a dedicated interface enabled in Network for Tailscale traffic.');
-        }
-    }
-
-    private function validateDashboardBinding(string $hostname, string $bind): void
-    {
-        if (!in_array($bind, ['lan', 'tailnet'], true)) {
-            throw new \DomainException('Choose the home or Tailscale address for the dashboard.');
-        }
-        if (!Resolver::validHostname($hostname)) {
-            throw new \DomainException('Enter blankvpn.local or a valid dashboard hostname under home.arpa.');
         }
     }
 

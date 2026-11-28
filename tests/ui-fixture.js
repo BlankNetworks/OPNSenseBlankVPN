@@ -50,9 +50,9 @@ const reply = {
         providerAccounts: {pia:false,azire:true},
         proxyCores: {mihomo:true,tun2socks:true,xray:true,"sing-box":true},
         servicePresets: {Netflix:['netflix.com','nflxvideo.net']},
-        settings: {dashboardBind:'lan',dashboardAddresses:{lan:'10.0.0.1',tailnet:'100.101.102.103'},dashboardMagicDns:'opnsense.tailnet.ts.net',enabled:false, interfaces:['lan','opt2'], availableInterfaces:[{id:'opt1', name:'VLAN 2', device:'vlan02'},
+        settings: {dashboardAddresses:{lan:'10.0.0.1',tailnet:'100.101.102.103'},dashboardMagicDns:'opnsense.tailnet.ts.net',enabled:false, interfaces:['lan','opt2'], availableInterfaces:[{id:'opt1', name:'VLAN 2', device:'vlan02'},
             {id:'opt2', name:'LAN 6', device:'igc5'}, {id:'lan', name:'LAN 1', device:'igc0'}],
-            tailscaleInterfaces:['opt2'], tailscaleInstalled:true, tailscaleExitAdvertised:true, strictInterfaces:[], localNetworks:[], hostname:'blankvpn.local'},
+            tailscaleInterfaces:['opt2'], tailscaleInstalled:true, tailscaleExitAdvertised:true, strictInterfaces:[], localNetworks:[]},
         warnings: []
     },
     relays: {relays:[{id:'ca-test-wg-001',country:'Canada',countryCode:'ca',cityCode:'yyz',city:'Test',hostname:'ca-test-wg-001',active:true},{id:'ca-test-wg-002',country:'Canada',countryCode:'ca',cityCode:'yyz',city:'Test',hostname:'ca-test-wg-002',active:false},
@@ -352,7 +352,7 @@ window.jQuery.ajax = async (request) => {
     if (action === 'settings' && settingsError) {
         return {ok:false, error:settingsError};
     }
-    if (action === 'settings' || action === 'tailscaleSettings') {
+    if (action === 'settings') {
         Object.assign(reply.dashboard.settings, data);
     }
     if (action === 'setSubscriptionAuto') reply.proxyCatalog.feeds[0].auto = data.auto;
@@ -1110,17 +1110,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('tailnet-magic-link').hostname === 'opnsense.tailnet.ts.net' &&
         !bv('address-row').hidden && !bv('tailnet-address-row').hidden &&
         !bv('tailnet-magic-row').hidden && !document.getElementById('bv-dashboard-link') &&
-        !document.getElementById('bv-hostname') && !bv('tailscale-page').textContent.includes('home.arpa'),
-        'Dashboard must show working OPNsense addresses without an unpublished home name.');
-    bv('tailscale-form').requestSubmit(bv('tailscale-form').querySelector('button[type=submit]'));
-    await wait();
-    assert(requests.some(x => x.action === 'tailscaleSettings' && x.data.dashboardBind === 'lan' &&
-        x.data.hostname === 'blankvpn.local' &&
-        x.data.tailscaleInterfaces.includes('opt2') && !Object.hasOwn(x.data, 'interfaces')), 'Tailscale save was not scoped');
-    bv('add-tailnet-device').click();
-    assert(!bv('assignment').hidden && bv('device-kind').value === 'tailnet' &&
-        bv('interface').value === 'opt2', 'Tailscale device rule did not use the selected link');
-    bv('close-assignment').click();
+        !document.getElementById('bv-tailscale-form') &&
+        !bv('tailscale-page').textContent.includes('home.arpa'),
+        'Tailscale page must show only the guide and working OPNsense addresses.');
     document.querySelector('[data-bv-section="network"]').click();
     bv('routing-scope').value = 'local';
     bv('routing-scope').dispatchEvent(new Event('change'));
@@ -1361,8 +1353,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     reply.dashboard.tailnetDevices = [];
     bv('refresh').click();
     await wait();
-    assert(!bv('add-tailnet-peer').hidden && bv('native-snat-status').classList.contains('bv-setting-checked'),
-        'A missing peer needs a manual IP fallback and a checked SNAT indicator.');
+    assert(!bv('add-tailnet-peer').hidden,
+        'A missing peer needs a manual IP fallback in Network Settings.');
     bv('add-tailnet-peer').click();
     bv('ip').value = '100.101.102.104';
     bv('profile').value = 'vpn1';
