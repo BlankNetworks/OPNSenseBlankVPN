@@ -619,6 +619,8 @@ final class ProxyRuntime
                 : ($connected > 0 ? 'The local SOCKS listener connected. The upstream connection or TLS handshake timed out.'
                     : 'The connection to the local SOCKS listener timed out.'),
             CURLE_SSL_CACERT => 'The HTTPS test certificate could not be verified.',
+            CURLE_SSL_CONNECT_ERROR => 'The HTTPS TLS handshake failed through the proxy or the remote site closed the connection.',
+            CURLE_RECV_ERROR => 'The HTTPS connection ended before a response. Check the proxy server and retry.',
             CURLE_COULDNT_CONNECT => 'The local SOCKS listener could not be reached.',
             CURLE_PROXY => 'The local SOCKS listener rejected the upstream connection'
                 . ($proxyError > 0 ? ' (SOCKS code ' . $proxyError . ')' : '') . '.',

@@ -307,6 +307,7 @@ assertProxy($xrayReality['core'] === 'xray' &&
 
 $probeFailure = new ReflectionMethod(ProxyRuntime::class, 'probeFailure');
 assertProxy(str_contains($probeFailure->invoke(null, CURLE_SSL_CACERT, 0), 'certificate') &&
+    str_contains($probeFailure->invoke(null, CURLE_SSL_CONNECT_ERROR, 0), 'TLS handshake') &&
     str_contains($probeFailure->invoke(null, CURLE_RECV_ERROR, 0), 'ended') &&
     str_contains($probeFailure->invoke(null, CURLE_OK, 403), 'HTTP 403') &&
     str_contains($probeFailure->invoke(null, CURLE_OPERATION_TIMEDOUT, 0, 0.001), 'upstream') &&

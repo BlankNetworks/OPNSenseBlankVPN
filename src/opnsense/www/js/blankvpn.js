@@ -3998,6 +3998,9 @@
             }
             kind === 'vpns' ? renderProfiles() : renderProxyCatalog();
             let checked = 0;
+            let passed = 0;
+            let failed = 0;
+            let unverified = 0;
             try {
                 const isFastVpnRoute = (item) => {
                     const exit = kind === 'vpns' ? item : state.profiles.find((profile) => profile.node === item.id);
@@ -4022,9 +4025,13 @@
                         const fast = kind === 'vpns' && parallel > 1;
                         const action = fast ? 'pingExit' : (!exit || dormant ? 'testProxyNode' : 'testExit');
                         const id = action === 'testProxyNode' ? item.node || item.id : exit.id;
-                    const key = kind === 'proxies' || item.node ? 'proxy:' + (item.node || item.id) : 'exit:' + item.id;
+                        const key = kind === 'proxies' || item.node ? 'proxy:' + (item.node || item.id) : 'exit:' + item.id;
                         await testConnection(action, id, key, kind === 'proxies' || Boolean(item.node));
                         checked++;
+                        const outcome = state.tests.get(key)?.kind;
+                        if (outcome === 'pass') passed++;
+                        else if (outcome === 'fail') failed++;
+                        else unverified++;
                     }
                 };
                 await Promise.all(Array.from({length: Math.min(parallel, items.length)}, runWorker));
@@ -4042,6 +4049,8 @@
                 }
                 status.textContent = (stopped ? 'Stopped after ' : sort ? 'Sorted ' : 'Tested ') +
                     checked + ' of ' + items.length + ' servers.' +
+                    (checked ? ' ' + passed + ' passed · ' + failed + ' failed' +
+                        (unverified ? ' · ' + unverified + ' unverified' : '') + '.' : '') +
                     (stopped ? '' : sort ? ' Lowest HTTPS latency first; failed tests last.' : ' Order unchanged.');
                 if (sort && !stopped) {
                     if (kind === 'vpns') {

@@ -1079,7 +1079,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const proxyOrder = [...bv('proxy-list').rows].map(row => row.cells[1].textContent);
     bv('proxy-ping-all').click();
     await wait();
-    assert(bv('proxy-ping-status').textContent.includes('Tested 2 of 2') &&
+    assert(bv('proxy-ping-status').textContent.includes('Tested 2 of 2 servers. 1 passed · 1 failed.') &&
         peakProxyPingRequests === 2 &&
         JSON.stringify([...bv('proxy-list').rows].map(row => row.cells[1].textContent)) === JSON.stringify(proxyOrder),
         'Proxy Ping All must use bounded concurrent tests and preserve the current server order.');

@@ -98,17 +98,17 @@ ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubuser
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.77** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.78** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.77.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.77/scripts/install.sh && sha256 -c ab076e3331fde391a17814b82c8b9d8fb96f4b3eb79b7a57932b474a9ad78ffe /tmp/blankvpn-install-0.8.77.sh && sh /tmp/blankvpn-install-0.8.77.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.78.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.78/scripts/install.sh && sha256 -c 943e571fc2ffd072044ec78c450513345bbe133ca5c612d4c97faf3df7e7ca83 /tmp/blankvpn-install-0.8.78.sh && sh /tmp/blankvpn-install-0.8.78.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.77 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.77), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.78 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.78), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -245,7 +245,7 @@ The GitHub release includes Mihomo, tun2socks, Xray, sing-box, and the Clash YAM
 
 1. Open **Proxy Login** over HTTPS. Add a single server with **Add a proxy manually**, paste its share link with an optional server name, or import a base64 list, Clash YAML, Xray JSON, or sing-box JSON.
 2. For a provider feed, add its direct HTTPS subscription URL. The router follows public HTTPS redirects after validating each destination and reports DNS, TLS, HTTP, timeout, or format errors. The list shows reported traffic allowance, usage, and expiry when the provider sends those fields. New subscriptions enable automatic refresh every six hours. Change the setting per saved subscription. An enabled exit retains its server if a later refresh removes it.
-3. Choose **Test** to check HTTPS through a proxy. The **Ping** column shows the result. Manual tests allow a few seconds for a fresh proxy listener and upstream TLS connection. **Ping & Sort** tests up to two proxies at a time and orders successful results from lowest to highest HTTPS latency, with failures last. Press **Stop Ping & Sort** to stop after the active tests. A failed result reports the connection stage; retry it to distinguish a transient timeout from a persistent upstream problem. Imported servers are enabled by default and appear in the server picker. Assign a server in **Network Settings** or **Multi-Path Settings** to start its tunnel once routing is enabled. **Disable** hides an unused server from the picker. Each subscription supports up to 2,048 entries and 4 MiB.
+3. Choose **Test** to check HTTPS through a proxy. The **Ping** column shows the result. Manual tests allow a few seconds for a fresh proxy listener and upstream TLS connection. **Ping All** reports passed and failed counts. **Ping & Sort** tests up to two proxies at a time and orders successful results from lowest to highest HTTPS latency, with failures last. Press **Stop Ping & Sort** to stop after the active tests. A failed result reports the connection stage; retry it to distinguish a transient timeout from a persistent upstream problem. An HTTPS TLS error means the upstream proxy or target closed the secure connection; it does not indicate that Blank VPN removed the server. Imported servers are enabled by default and appear in the server picker. Assign a server in **Network Settings** or **Multi-Path Settings** to start its tunnel once routing is enabled. **Disable** hides an unused server from the picker. Each subscription supports up to 2,048 entries and 4 MiB.
 
 Use **Edit** beside a saved VPN exit or proxy server. Proxy names default to the imported server name and can be changed independently. In **Name / Group**, subscription servers show their saved group name above the server's display name; manual servers show their own name. The **Server** column keeps the original server name and endpoint visible; renaming keeps the protocol, credentials, core, and connection options. Custom names also appear in routing choices and survive subscription refreshes when the same server configuration returns. Saved VPN servers show their configured **Port** between Status and Ping when that information is available.
 

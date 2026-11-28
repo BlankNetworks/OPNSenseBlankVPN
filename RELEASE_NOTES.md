@@ -1,3 +1,8 @@
+## 0.8.78
+
+- Report passed, failed, and unverified counts after VPN and proxy bulk pings, including a stopped run, so a completed test cannot hide failures behind its progress count.
+- Explain TLS handshake and early HTTPS response failures in proxy test results. Live testing after 0.8.77 showed four of fourteen saved proxies passing; the remaining failures occurred at their upstream connections or HTTPS handshakes and stay visible per server.
+
 ## 0.8.77
 
 - Put Proton sign-in, router configuration upload, replacement, and manual removal ahead of server switching. Explain Free and paid account use, private WireGuard keys, and the separate website session. Keep OpenVPN gateways available through OPNsense's native tunnel attachment.
