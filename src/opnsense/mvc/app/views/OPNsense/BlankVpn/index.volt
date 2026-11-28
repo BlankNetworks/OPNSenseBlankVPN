@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.79" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.79" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.80" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.80" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -207,7 +207,7 @@
                     <p id="bv-provider-server-status" class="text-muted" role="status"></p>
                 </form>
                 <details id="bv-provider-manual">
-                    <summary id="bv-provider-manual-label">Add from a VPN configuration</summary>
+                    <summary id="bv-provider-manual-label" class="bv-disclosure-link">Add from a VPN configuration</summary>
                     <form id="bv-provider-import">
                         <p id="bv-proton-add-help" class="text-muted" hidden>Give the new tunnel its own name and upload a freshly generated Proton configuration for its server. Assign each tunnel in Network Settings.</p>
                         <div class="bv-fields">
@@ -763,31 +763,21 @@
         </section>
         <section class="bv-panel" aria-labelledby="bv-dashboard-title">
             <h2 id="bv-dashboard-title">Dashboard address</h2>
-            <p><a id="bv-dashboard-link" href="https://blankvpn.home.arpa/ui/blankvpn/index">https://blankvpn.home.arpa/ui/blankvpn/index</a></p>
-            <p id="bv-address-row" hidden>Direct IP address <a id="bv-address-link"></a></p>
-            <p class="text-muted">Saving adds the dashboard name to OPNsense’s allowed hostnames. A trusted WebGUI certificate must cover the name for browsers to verify HTTPS.</p>
+            <p>Blank VPN has its own dashboard page inside the OPNsense WebGUI. Both addresses use your OPNsense login.</p>
+            <p id="bv-address-row" hidden>Home network: <a id="bv-address-link"></a></p>
+            <p id="bv-tailnet-address-row" hidden>Tailscale: <a id="bv-tailnet-address-link"></a></p>
+            <p id="bv-tailnet-magic-row" hidden>Tailscale MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
+            <p id="bv-dashboard-name-row" hidden>Optional home name: <a id="bv-dashboard-link"></a></p>
+            <p class="text-muted">The WebGUI already answers on both addresses. A custom name also needs a DNS record or local discovery, and your trusted WebGUI certificate must cover that name.</p>
             <form id="bv-tailscale-form" data-manage-only>
                 <div class="bv-fields">
                     <label id="bv-dashboard-hostname-field">Home dashboard name
                         <input id="bv-hostname" type="text" class="form-control" placeholder="blankvpn.home.arpa" autocomplete="off"
                             spellcheck="false" maxlength="120" required>
                     </label>
-                    <label>Open the dashboard on
-                        <select id="bv-dashboard-bind" class="form-control">
-                            <option value="lan">Home Ethernet address</option>
-                            <option value="tailnet">Tailscale address</option>
-                        </select>
-                    </label>
-                </div>
-                <div class="bv-actions">
-                    <button type="button" id="bv-use-local-name" class="btn btn-default">Use blankvpn.local</button>
                 </div>
                 <p id="bv-bind-address" class="text-muted" aria-live="polite"></p>
-                <details id="bv-bonjour" class="bv-advanced" hidden>
-                    <summary>Publish blankvpn.local on your home network</summary>
-                    <p>Run this in Terminal on a Mac on the same home network. Keep it running to make the name available to Bonjour clients.</p>
-                    <p><code id="bv-bonjour-command"></code></p>
-                </details>
+                <p class="text-muted">For a home name under <code>home.arpa</code>, add an <a href="https://docs.opnsense.org/manual/unbound.html#host-override-settings" target="_blank" rel="noopener noreferrer">Unbound host override</a> pointing to the home address. <code>blankvpn.local</code> uses local multicast discovery and does not travel across Tailscale; use the Tailscale link above when away.</p>
                 <section class="bv-advanced" aria-labelledby="bv-tailnet-routing-title">
                     <h3 id="bv-tailnet-routing-title">Route Tailscale devices through Blank VPN &amp; Proxy</h3>
                     <p id="bv-native-snat-status" hidden></p>

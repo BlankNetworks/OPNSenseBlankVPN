@@ -1060,6 +1060,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('proxy-body').value === '' && bv('proxy-import-name').value === '', 'proxy import was not submitted and cleared');
     reply.proxyCatalog.nodes.push({id:'sort-fast', name:'Fast proxy', host:'192.0.2.7', port:1080,
         protocol:'socks5', core:'mihomo'});
+    reply.dashboard.profiles.push({id:'proxy-route', node:'proxy-1', kind:'proxy', name:'Example proxy',
+        provider:'', status:'Ready', interface:'', dns:[]});
+    bv('refresh').click();
+    await wait();
     buttonByText('subscription-list', 'Refresh').click();
     await wait();
     const proxyOrder = [...bv('proxy-list').rows].map(row => row.cells[1].textContent);
@@ -1068,7 +1072,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('proxy-ping-status').textContent.includes('Tested 2 of 2 servers. 1 passed · 1 failed.') &&
         peakProxyPingRequests === 2 &&
         JSON.stringify([...bv('proxy-list').rows].map(row => row.cells[1].textContent)) === JSON.stringify(proxyOrder),
-        'Proxy Ping All must use bounded concurrent tests and preserve the current server order.');
+        'Proxy Ping All must test two at once even when a proxy has a saved route.');
     bv('proxy-ping-sort').click();
     await wait();
     assert(requests.some(x => x.action === 'testProxyNode' && x.data.id === 'sort-fast') &&
@@ -1093,31 +1097,35 @@ document.addEventListener('DOMContentLoaded', async () => {
         'Stopping proxy Ping & Sort must finish at most two active tests and start no additional tests.');
     reply.proxyCatalog.nodes.pop();
     reply.proxyCatalog.nodes.pop();
+    reply.dashboard.profiles = reply.dashboard.profiles.filter(profile => profile.id !== 'proxy-route');
+    bv('refresh').click();
+    await wait();
     buttonByText('subscription-list', 'Refresh').click();
     await wait();
     document.querySelector('[data-bv-section="tailscale"]').click();
     assert(!bv('tailscale-page').hidden && bv('tailscale-status').textContent.includes('Exit node advertised') &&
         !bv('native-tailscale').hidden, 'Tailscale page or native status missing');
-    assert(bv('dashboard-link').href === 'https://opnsense.home.arpa/ui/blankvpn/index',
-        'standalone dashboard address missing');
-    bv('dashboard-bind').value = 'tailnet';
-    bv('dashboard-bind').dispatchEvent(new Event('input', {bubbles:true}));
-    assert(bv('dashboard-link').hostname === 'opnsense.tailnet.ts.net' &&
-        bv('address-link').hostname === '100.101.102.103' && bv('dashboard-hostname-field').hidden,
-        'Tailscale dashboard must show MagicDNS and its direct IP.');
+    assert(bv('dashboard-link').href === 'https://opnsense.home.arpa/ui/blankvpn/index' &&
+        bv('address-link').hostname === '10.0.0.1' &&
+        bv('tailnet-address-link').hostname === '100.101.102.103' &&
+        bv('tailnet-magic-link').hostname === 'opnsense.tailnet.ts.net' &&
+        !bv('address-row').hidden && !bv('tailnet-address-row').hidden &&
+        !bv('tailnet-magic-row').hidden && !document.getElementById('bv-dashboard-bind'),
+        'Dashboard must show both OPNsense login addresses and the Tailscale MagicDNS name.');
     bv('tailscale-form').requestSubmit(bv('tailscale-form').querySelector('button[type=submit]'));
     await wait();
-    assert(requests.some(x => x.action === 'tailscaleSettings' && x.data.dashboardBind === 'tailnet' &&
+    assert(requests.some(x => x.action === 'tailscaleSettings' && x.data.dashboardBind === 'lan' &&
         x.data.tailscaleInterfaces.includes('opt2') && !Object.hasOwn(x.data, 'interfaces')), 'Tailscale save was not scoped');
     bv('add-tailnet-device').click();
     assert(!bv('assignment').hidden && bv('device-kind').value === 'tailnet' &&
         bv('interface').value === 'opt2', 'Tailscale device rule did not use the selected link');
     bv('close-assignment').click();
     document.querySelector('[data-bv-section="tailscale"]').click();
-    bv('use-local-name').click();
-    assert(bv('hostname').value === 'blankvpn.local' && bv('dashboard-bind').value === 'lan' &&
-        bv('bonjour').open && bv('bonjour-command').textContent.endsWith('blankvpn.local 10.0.0.1'),
-        'Local name preset did not select the home address and show the Bonjour command.');
+    bv('hostname').value = 'blankvpn.local';
+    bv('hostname').dispatchEvent(new Event('input', {bubbles:true}));
+    assert(bv('bind-address').textContent.includes('cannot be advertised as one name across Tailscale') &&
+        bv('tailnet-address-link').hostname === '100.101.102.103',
+        'The local-only name must not hide the working Tailscale address.');
     bv('tailscale-form').requestSubmit(bv('tailscale-form').querySelector('button[type=submit]'));
     await wait();
     assert(bv('dashboard-link').hostname === 'blankvpn.local' && bv('address-link').hostname === '10.0.0.1',
@@ -1871,6 +1879,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(!bv('proton-downloads').hidden &&
         bv('proton-downloads').querySelector('a').href === 'https://account.protonvpn.com/' &&
         bv('proton-downloads').textContent.includes('new config for that server') &&
+        getComputedStyle(bv('provider-manual-label')).textDecorationLine.includes('underline') &&
         !document.getElementById('bv-proton-switch') && !document.getElementById('bv-proton-import-gateway') &&
         !document.getElementById('bv-proton-replace-gateway'),
         'Proton location changes must require a new configuration, without endpoint override controls.');

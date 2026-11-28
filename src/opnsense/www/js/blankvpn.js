@@ -1765,7 +1765,6 @@
             snat.hidden = !settings.tailscaleInstalled;
             if (!state.tailscaleDirty) {
                 byId('hostname').value = settings.hostname || 'blankvpn.home.arpa';
-                byId('dashboard-bind').value = settings.dashboardBind || 'lan';
                 const eligible = availablePorts().filter((port) => port.id.startsWith('opt')
                     && !list(settings.strictInterfaces).includes(port.id));
                 renderInterfaceChoices('tailnet-interfaces', eligible, selected,
@@ -1776,37 +1775,28 @@
 
         function renderDashboardAddress() {
             const settings = state.settings;
-            const home = byId('dashboard-bind').value === 'lan';
-            const address = settings?.dashboardAddresses?.[home ? 'lan' : 'tailnet'];
             const port = settings?.dashboardPort || 443;
             const suffix = (port === 443 ? '' : ':' + port) + '/ui/blankvpn/index';
             const hostname = byId('hostname').value.trim().toLowerCase();
-            const localName = hostname === 'blankvpn.local';
-            const magicDns = settings?.dashboardMagicDns;
-            const validLocalName = localName || /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+home\.arpa$/.test(hostname);
-            const host = home && validLocalName ? hostname : (home ? address : magicDns || address);
-            const link = byId('dashboard-link');
-            link.hidden = !host;
-            if (host) {
-                link.href = 'https://' + host + suffix;
-                link.textContent = link.href;
-            }
-            const direct = byId('address-link');
-            byId('address-row').hidden = !address || host === address;
-            if (address) {
-                direct.href = 'https://' + address + suffix;
-                direct.textContent = direct.href;
-            }
-            byId('dashboard-hostname-field').hidden = !home;
-            byId('use-local-name').hidden = !home;
-            byId('bind-address').textContent = !address ? 'The selected interface has no IPv4 address yet.'
-                : home ? (localName ? 'Publish this name with Bonjour on your home network.'
-                    : 'Point this name at ' + address + ' in the DNS your home devices use.')
-                    : magicDns ? 'Tailscale uses your router’s MagicDNS name. Use the IP link if MagicDNS is unavailable on your device.'
-                        : 'MagicDNS is unavailable. Open the dashboard using its Tailscale IP.';
-            byId('bonjour').hidden = !localName || !home || !address;
-            byId('bonjour-command').textContent = byId('bonjour').hidden ? ''
-                : 'dns-sd -P "Blank VPN & Proxy" _https._tcp local ' + port + ' blankvpn.local ' + address;
+            const link = (row, id, host) => {
+                byId(row).hidden = !host;
+                if (host) {
+                    byId(id).href = 'https://' + host + suffix;
+                    byId(id).textContent = byId(id).href;
+                }
+            };
+            const lan = settings?.dashboardAddresses?.lan;
+            const tailnet = settings?.dashboardAddresses?.tailnet;
+            const validName = hostname === 'blankvpn.local' ||
+                /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+home\.arpa$/.test(hostname);
+            link('address-row', 'address-link', lan);
+            link('tailnet-address-row', 'tailnet-address-link', tailnet);
+            link('tailnet-magic-row', 'tailnet-magic-link', tailnet ? settings?.dashboardMagicDns : '');
+            link('dashboard-name-row', 'dashboard-link', validName && lan ? hostname : '');
+            byId('bind-address').textContent = !lan ? 'The home interface has no IPv4 address yet.'
+                : hostname === 'blankvpn.local'
+                    ? 'blankvpn.local requires a multicast DNS responder on the home network. It cannot be advertised as one name across Tailscale; use the Tailscale address or MagicDNS link above.'
+                    : 'Add a home DNS record for ' + hostname + ' pointing to ' + lan + '. The name is not published by saving this form.';
         }
 
         function domainDestinations() {
@@ -3962,10 +3952,8 @@
                     return kind === 'vpns' && !item.node && Boolean(exit) &&
                         (exit.kind === 'native' || /^wg[0-9]+$/.test(exit.interface || ''));
                 };
-                const proxyTestsOnly = kind === 'proxies' && items.every((item) =>
-                    !state.profiles.some((profile) => profile.node === item.id));
-                const parallel = kind === 'vpns' && items.every(isFastVpnRoute) ? bulkVpnPingConcurrency
-                    : proxyTestsOnly ? bulkProxyPingConcurrency : 1;
+                const parallel = kind === 'proxies' ? bulkProxyPingConcurrency
+                    : items.every(isFastVpnRoute) ? bulkVpnPingConcurrency : 1;
                 let nextIndex = 0;
                 const runWorker = async () => {
                     while (!state.bulkPing.stop) {
@@ -3978,7 +3966,8 @@
                         const exit = kind === 'vpns' ? item : state.profiles.find((profile) => profile.node === item.id);
                         const dormant = kind === 'vpns' && item.node && item.id.startsWith('proxy-');
                         const fast = kind === 'vpns' && parallel > 1;
-                        const action = fast ? 'pingExit' : (!exit || dormant ? 'testProxyNode' : 'testExit');
+                        const action = kind === 'proxies' ? 'testProxyNode'
+                            : fast ? 'pingExit' : (!exit || dormant ? 'testProxyNode' : 'testExit');
                         const id = action === 'testProxyNode' ? item.node || item.id : exit.id;
                         const key = kind === 'proxies' || item.node ? 'proxy:' + (item.node || item.id) : 'exit:' + item.id;
                         await testConnection(action, id, key, kind === 'proxies' || Boolean(item.node));
@@ -4047,13 +4036,6 @@
                 void reloadProxyCatalog();
             });
         });
-        byId('use-local-name').addEventListener('click', () => {
-            byId('hostname').value = 'blankvpn.local';
-            byId('dashboard-bind').value = 'lan';
-            state.tailscaleDirty = true;
-            renderDashboardAddress();
-            byId('bonjour').open = true;
-        });
         byId('tailscale-form').addEventListener('input', () => {
             state.tailscaleDirty = true;
             renderDashboardAddress();
@@ -4062,7 +4044,7 @@
             event.preventDefault();
             const payload = {
                 hostname: byId('hostname').value.trim(),
-                dashboardBind: byId('dashboard-bind').value,
+                dashboardBind: state.settings?.dashboardBind || 'lan',
                 tailscaleInterfaces: checkedInterfaces('tailnet-interfaces')
             };
             void mutate(event.submitter, () => api('tailscaleSettings', payload), 'Tailscale settings saved.', () => {

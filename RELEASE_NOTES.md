@@ -1,3 +1,9 @@
+## 0.8.80
+
+- Load the proxy core class in the package update command so Check for update can reach the signed Blank VPN repository and report the installed version, available update, or up-to-date result.
+- Make Proton's router configuration upload control visibly underlined. Test two proxies at once in Ping All even when a proxy already has a saved route, while keeping each test isolated from the active route.
+- Show the Blank VPN dashboard's home and Tailscale WebGUI addresses together with the Tailscale MagicDNS link when available. Explain that both use OPNsense login and that a custom home name needs DNS; `blankvpn.local` discovery does not cross Tailscale.
+
 ## 0.8.79
 
 - Remember the last selected VPN service in the browser and reopen it after a dashboard reload. Remove the initial “Loading saved settings…” splash while retaining an error and Retry control when settings cannot be fetched.

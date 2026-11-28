@@ -7,6 +7,7 @@ use OPNsense\BlankVpn\PackageUpdate;
 use OPNsense\BlankVpn\Policy;
 
 require_once '/usr/local/opnsense/mvc/app/library/OPNsense/BlankVpn/Policy.php';
+require_once '/usr/local/opnsense/mvc/app/library/OPNsense/BlankVpn/ProxyCores.php';
 require_once '/usr/local/opnsense/mvc/app/library/OPNsense/BlankVpn/PackageUpdate.php';
 
 if (!PackageUpdate::runningAsRoot()) {
