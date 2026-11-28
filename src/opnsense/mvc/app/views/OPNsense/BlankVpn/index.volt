@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.80" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.80" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.81" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.81" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -767,17 +767,8 @@
             <p id="bv-address-row" hidden>Home network: <a id="bv-address-link"></a></p>
             <p id="bv-tailnet-address-row" hidden>Tailscale: <a id="bv-tailnet-address-link"></a></p>
             <p id="bv-tailnet-magic-row" hidden>Tailscale MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
-            <p id="bv-dashboard-name-row" hidden>Optional home name: <a id="bv-dashboard-link"></a></p>
-            <p class="text-muted">The WebGUI already answers on both addresses. A custom name also needs a DNS record or local discovery, and your trusted WebGUI certificate must cover that name.</p>
+            <p class="text-muted">Use the home address on your LAN, and the Tailscale address or MagicDNS name when away. OPNsense serves the same page and login at each address. Blank VPN does not publish a <code>blankvpn.local</code> name.</p>
             <form id="bv-tailscale-form" data-manage-only>
-                <div class="bv-fields">
-                    <label id="bv-dashboard-hostname-field">Home dashboard name
-                        <input id="bv-hostname" type="text" class="form-control" placeholder="blankvpn.home.arpa" autocomplete="off"
-                            spellcheck="false" maxlength="120" required>
-                    </label>
-                </div>
-                <p id="bv-bind-address" class="text-muted" aria-live="polite"></p>
-                <p class="text-muted">For a home name under <code>home.arpa</code>, add an <a href="https://docs.opnsense.org/manual/unbound.html#host-override-settings" target="_blank" rel="noopener noreferrer">Unbound host override</a> pointing to the home address. <code>blankvpn.local</code> uses local multicast discovery and does not travel across Tailscale; use the Tailscale link above when away.</p>
                 <section class="bv-advanced" aria-labelledby="bv-tailnet-routing-title">
                     <h3 id="bv-tailnet-routing-title">Route Tailscale devices through Blank VPN &amp; Proxy</h3>
                     <p id="bv-native-snat-status" hidden></p>

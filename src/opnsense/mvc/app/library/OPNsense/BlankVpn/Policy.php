@@ -57,7 +57,8 @@ final class Policy
         $result['tailnetNetworkKillSwitch'] = $tailnetKillSwitch === '1' ||
             ($tailnetKillSwitch === '' && $result['tailnetNetworkMode'] !== 'multi');
         $result['dashboardBind'] = ($stored['dashboardBind'] ?? '') === 'tailnet' ? 'tailnet' : 'lan';
-        $result['hostname'] = $stored['hostname'] ?? 'blankvpn.home.arpa';
+        $result['hostname'] = ($stored['hostname'] ?? '') === 'blankvpn.home.arpa'
+            ? 'blankvpn.local' : ($stored['hostname'] ?? 'blankvpn.local');
         return $result;
     }
 

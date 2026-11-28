@@ -1,3 +1,8 @@
+## 0.8.81
+
+- Remove the unpublished `blankvpn.home.arpa` dashboard link and home-name setting. Show only the LAN, Tailscale, and available MagicDNS addresses that reach the OPNsense WebGUI. Preserve custom saved names internally and use `blankvpn.local` as the internal DNS label for new settings without claiming that it is advertised to clients.
+- Put the install command before screenshots, shorten the first-install steps, and document the current DNS, Kill Switch, WebRTC, and MAC-reservation audit evidence and remaining 1.0 release checks.
+
 ## 0.8.80
 
 - Load the proxy core class in the package update command so Check for update can reach the signed Blank VPN repository and report the installed version, available update, or up-to-date result.

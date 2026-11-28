@@ -1764,7 +1764,6 @@
             snat.classList.toggle('bv-setting-checked', settings.tailscaleSetup?.disableSnat === true);
             snat.hidden = !settings.tailscaleInstalled;
             if (!state.tailscaleDirty) {
-                byId('hostname').value = settings.hostname || 'blankvpn.home.arpa';
                 const eligible = availablePorts().filter((port) => port.id.startsWith('opt')
                     && !list(settings.strictInterfaces).includes(port.id));
                 renderInterfaceChoices('tailnet-interfaces', eligible, selected,
@@ -1777,7 +1776,6 @@
             const settings = state.settings;
             const port = settings?.dashboardPort || 443;
             const suffix = (port === 443 ? '' : ':' + port) + '/ui/blankvpn/index';
-            const hostname = byId('hostname').value.trim().toLowerCase();
             const link = (row, id, host) => {
                 byId(row).hidden = !host;
                 if (host) {
@@ -1787,16 +1785,9 @@
             };
             const lan = settings?.dashboardAddresses?.lan;
             const tailnet = settings?.dashboardAddresses?.tailnet;
-            const validName = hostname === 'blankvpn.local' ||
-                /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+home\.arpa$/.test(hostname);
             link('address-row', 'address-link', lan);
             link('tailnet-address-row', 'tailnet-address-link', tailnet);
             link('tailnet-magic-row', 'tailnet-magic-link', tailnet ? settings?.dashboardMagicDns : '');
-            link('dashboard-name-row', 'dashboard-link', validName && lan ? hostname : '');
-            byId('bind-address').textContent = !lan ? 'The home interface has no IPv4 address yet.'
-                : hostname === 'blankvpn.local'
-                    ? 'blankvpn.local requires a multicast DNS responder on the home network. It cannot be advertised as one name across Tailscale; use the Tailscale address or MagicDNS link above.'
-                    : 'Add a home DNS record for ' + hostname + ' pointing to ' + lan + '. The name is not published by saving this form.';
         }
 
         function domainDestinations() {
@@ -4043,7 +4034,7 @@
         byId('tailscale-form').addEventListener('submit', (event) => {
             event.preventDefault();
             const payload = {
-                hostname: byId('hostname').value.trim(),
+                hostname: state.settings?.hostname || 'blankvpn.local',
                 dashboardBind: state.settings?.dashboardBind || 'lan',
                 tailscaleInterfaces: checkedInterfaces('tailnet-interfaces')
             };

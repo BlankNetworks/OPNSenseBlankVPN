@@ -1,5 +1,7 @@
 # Blank VPN & Proxy validation
 
+The [2026-11-28 release readiness audit](docs/RELEASE_READINESS.md) records current evidence and the checks still needed before a 1.0 release.
+
 ## Completed
 
 | Check | Result |

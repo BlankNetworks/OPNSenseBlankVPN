@@ -12,6 +12,8 @@ Blank VPN & Proxy controls traffic that reaches the OPNsense router and matches 
 
 These controls apply only when clients use OPNsense as their gateway and the matching policy is enabled. An unassigned device under **Only devices I choose**, **Off**, **Bypass**, and a selected WAN-fallback policy intentionally allow local ISP traffic. Those modes cannot support a no-ISP-egress claim.
 
+**Follow DHCP reservation by MAC** tracks a device's current reserved IPv4 address on its assigned LAN or VLAN. Firewall rules still match IP addresses. A DHCP reservation does not authenticate the client or prevent MAC spoofing; use Whole-Network coverage when protection must not depend on one client's current address.
+
 ## DNS behavior and limits
 
 Port 53 DNS redirection does not identify DNS carried inside HTTPS or TLS. Under Full routing, such encrypted DNS is ordinary client traffic and follows the selected tunnel. Under Multi-Path, the router cannot learn domain-to-address mappings from encrypted DNS, so the connection stays on the applicable base route or policy default. With an ISP fallback, bypass, or no route, the ISP path can carry that encrypted DNS connection.

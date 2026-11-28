@@ -52,7 +52,7 @@ const reply = {
         servicePresets: {Netflix:['netflix.com','nflxvideo.net']},
         settings: {dashboardBind:'lan',dashboardAddresses:{lan:'10.0.0.1',tailnet:'100.101.102.103'},dashboardMagicDns:'opnsense.tailnet.ts.net',enabled:false, interfaces:['lan','opt2'], availableInterfaces:[{id:'opt1', name:'VLAN 2', device:'vlan02'},
             {id:'opt2', name:'LAN 6', device:'igc5'}, {id:'lan', name:'LAN 1', device:'igc0'}],
-            tailscaleInterfaces:['opt2'], tailscaleInstalled:true, tailscaleExitAdvertised:true, strictInterfaces:[], localNetworks:[], hostname:'opnsense.home.arpa'},
+            tailscaleInterfaces:['opt2'], tailscaleInstalled:true, tailscaleExitAdvertised:true, strictInterfaces:[], localNetworks:[], hostname:'blankvpn.local'},
         warnings: []
     },
     relays: {relays:[{id:'ca-test-wg-001',country:'Canada',countryCode:'ca',cityCode:'yyz',city:'Test',hostname:'ca-test-wg-001',active:true},{id:'ca-test-wg-002',country:'Canada',countryCode:'ca',cityCode:'yyz',city:'Test',hostname:'ca-test-wg-002',active:false},
@@ -1105,31 +1105,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelector('[data-bv-section="tailscale"]').click();
     assert(!bv('tailscale-page').hidden && bv('tailscale-status').textContent.includes('Exit node advertised') &&
         !bv('native-tailscale').hidden, 'Tailscale page or native status missing');
-    assert(bv('dashboard-link').href === 'https://opnsense.home.arpa/ui/blankvpn/index' &&
-        bv('address-link').hostname === '10.0.0.1' &&
+    assert(bv('address-link').hostname === '10.0.0.1' &&
         bv('tailnet-address-link').hostname === '100.101.102.103' &&
         bv('tailnet-magic-link').hostname === 'opnsense.tailnet.ts.net' &&
         !bv('address-row').hidden && !bv('tailnet-address-row').hidden &&
-        !bv('tailnet-magic-row').hidden && !document.getElementById('bv-dashboard-bind'),
-        'Dashboard must show both OPNsense login addresses and the Tailscale MagicDNS name.');
+        !bv('tailnet-magic-row').hidden && !document.getElementById('bv-dashboard-link') &&
+        !document.getElementById('bv-hostname') && !bv('tailscale-page').textContent.includes('home.arpa'),
+        'Dashboard must show working OPNsense addresses without an unpublished home name.');
     bv('tailscale-form').requestSubmit(bv('tailscale-form').querySelector('button[type=submit]'));
     await wait();
     assert(requests.some(x => x.action === 'tailscaleSettings' && x.data.dashboardBind === 'lan' &&
+        x.data.hostname === 'blankvpn.local' &&
         x.data.tailscaleInterfaces.includes('opt2') && !Object.hasOwn(x.data, 'interfaces')), 'Tailscale save was not scoped');
     bv('add-tailnet-device').click();
     assert(!bv('assignment').hidden && bv('device-kind').value === 'tailnet' &&
         bv('interface').value === 'opt2', 'Tailscale device rule did not use the selected link');
     bv('close-assignment').click();
-    document.querySelector('[data-bv-section="tailscale"]').click();
-    bv('hostname').value = 'blankvpn.local';
-    bv('hostname').dispatchEvent(new Event('input', {bubbles:true}));
-    assert(bv('bind-address').textContent.includes('cannot be advertised as one name across Tailscale') &&
-        bv('tailnet-address-link').hostname === '100.101.102.103',
-        'The local-only name must not hide the working Tailscale address.');
-    bv('tailscale-form').requestSubmit(bv('tailscale-form').querySelector('button[type=submit]'));
-    await wait();
-    assert(bv('dashboard-link').hostname === 'blankvpn.local' && bv('address-link').hostname === '10.0.0.1',
-        'Saved hostname and direct address did not update.');
     document.querySelector('[data-bv-section="network"]').click();
     bv('routing-scope').value = 'local';
     bv('routing-scope').dispatchEvent(new Event('change'));

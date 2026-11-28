@@ -1,8 +1,8 @@
 # Blank VPN & Proxy
 
-Blank VPN & Proxy is an OPNsense plug-in for assigning Mullvad, other WireGuard and OpenVPN providers, and individually selected proxy exits to services and IPv4 addresses. Multi-Path keeps normal internet as the default on selected LANs and routes destinations learned from service DNS through the configured exit. Several services and clients can share an exit. The dashboard uses OPNsense WebGUI login and permissions.
+Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, or proxy servers. Choose a VPN or proxy, assign it in Network Settings, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
 
-[Screenshots](#screenshots) · [Install or upgrade](#install-or-upgrade)
+[Install or upgrade](#install-or-upgrade) · [Screenshots](#screenshots) · [Routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md) · [Release readiness audit](docs/RELEASE_READINESS.md)
 
 ## Compatibility
 
@@ -15,9 +15,82 @@ Blank VPN & Proxy targets OPNsense Community Edition 26.7.x with the FreeBSD 15 
 
 OPNsense officially distributes x86-64 images. For NanoPi R4S/R4SE and R5S, start with a board-compatible community OPNsense 26.7 image and check its device notes. Other ARM64 boards need their own working OPNsense image. OpenWrt, Linux firmware, and 32-bit ARM require a different package and runtime. Live OPNsense routing still needs lab verification. [Official hardware support](https://docs.opnsense.org/manual/hardware.html) · [Community NanoPi images](https://github.com/matheusber/opnsense/releases) · [Validation](VALIDATION.md)
 
+<a id="lab-installation"></a>
+
+## Install or upgrade
+
+Already installed? Open **VPN → Blank VPN & Proxy → Dashboard → System Settings → Package updates** and follow [Update from the WebGUI](#update-from-the-webgui).
+
+For a first install or an SSH upgrade:
+
+1. Save an OPNsense backup under **System → Configuration → Backups**.
+2. Replace `root@ROUTER` below with your router's SSH address and run the command **on your computer**.
+3. Sign in to the OPNsense WebGUI and open **VPN → Blank VPN & Proxy → Dashboard**.
+
+```sh
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'
+```
+
+The [installer](scripts/install-latest.sh) selects the router's architecture, verifies its package checksum, and saves a protected configuration backup. It requires OPNsense Community Edition 26.7 and a supported ABI. Keep console access available when testing routing. For manual installation from the local console, use **8) Shell** and check `opnsense-version -n`, `opnsense-version -a`, and `pkg config ABI` against [Compatibility](#compatibility). [OPNsense console and SSH](https://docs.opnsense.org/manual/install.html)
+
+Tailscale SSH may periodically require a fresh approval if its rule uses **check** mode. A tailnet administrator can change that rule to **accept** if appropriate. [Tailscale SSH check mode](https://tailscale.com/docs/features/tailscale-ssh#check-mode)
+
+### Pin a version
+
+To pin this release instead, use the following command. It also checks the installer digest before running it.
+
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.81** on a supported amd64 or aarch64 OPNsense router.
+
+```sh
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.81.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.81/scripts/install.sh && sha256 -c e9c8e86dab3d0796e0965c33cb3a7a6e60ebc84c4a5136beeeb0c7aef6cf89e6 /tmp/blankvpn-install-0.8.81.sh && sh /tmp/blankvpn-install-0.8.81.sh'
+```
+
+The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
+
+### Download on your computer
+
+1. Open the [0.8.81 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.81), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
+3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
+
+### Download from the router over SSH or console
+
+1. Open the same release and find **Download and install on the router** for your architecture.
+2. Run its commands **one line at a time** in the router's root shell. They fetch the package from the pinned release URL, verify its SHA-256, and install it. The commands work in the OPNsense default shell.
+
+For an upgrade, follow either path over the existing installation. Verify with `pkg info os-blank-vpn` and open **VPN → Blank VPN & Proxy → Dashboard** in your existing HTTPS WebGUI. New installations start with routing disabled and do not need Tailscale. The package does not start a proxy tunnel or load its TUN driver until a selected routing policy needs one. Tailscale integration is available only when Tailscale is separately installed, configured as an exit node, and enabled in Blank VPN's Tailscale routing scope. This standalone release package includes the proxy runtimes and Clash YAML parser. It declares its OPNsense, Dnsmasq, PHP cURL, and Python dependencies.
+
+### Proxy cores in OPNsense plugin builds
+
+The standalone release above downloads its pinned, verified core builds from
+Blank Networks. A separately staged upstream OPNsense plugin build can instead
+use optional core packages installed and updated through **System → Firmware →
+Plugins**. In that mode, Blank VPN shows which core packages are installed and
+which are present in the router's package catalog; it does not download core
+binaries itself. Install only the packages required by the proxy protocols you
+use. Availability depends on the OPNsense release and architecture. In the CE
+26.7 amd64 catalog checked on 2026-11-22, Xray is published but Mihomo and
+tun2socks are not, and those two are required for the proxy tunnel path. The CE
+26.7 aarch64 catalog is not available. These catalog limitations must be
+resolved before the upstream package-managed build can offer its full proxy
+functionality on those targets.
+The upstream plugin build is not yet available from Firmware; see the
+[contribution readiness plan](docs/OPNSENSE_PLUGIN_PR_READINESS.md).
+
+For delegated access, assign **VPN: Blank VPN & Proxy: View devices and connections** or **VPN: Blank VPN & Proxy: Manage tunnels and policy routing** in the OPNsense user manager.
+
+### Update from the WebGUI
+
+1. Sign in as a WebGUI administrator over HTTPS. Open **VPN → Blank VPN & Proxy → Dashboard → System Settings** and click **Check for update**. The first successful check sets up the signed package source automatically.
+2. Click **Update** when a newer version is shown. The WebGUI and VPN connections may briefly reconnect. Reload the dashboard after the update finishes.
+
+Once the first check succeeds, **System → Firmware → Updates** can also find Blank VPN & Proxy releases. Version 0.8.15 has a separate **Enable signed updates** button. Click it once if you start from that release's WebGUI.
+
+The in-plugin update installs the signed Blank VPN & Proxy package for OPNsense Community Edition 26.7.x. The OPNsense Firmware page manages system updates. [OPNsense firmware management](https://docs.opnsense.org/manual/firmware.html)
+
 ## Screenshots
 
-Preview the dashboard before installing. These screenshots show **version 0.8.44**. Click an image to view it full size.
+Preview the dashboard before installing. These images illustrate an earlier dashboard build; controls may differ in the current release. Click an image to view it full size.
 
 <table>
   <tr>
@@ -70,83 +143,6 @@ Preview the dashboard before installing. These screenshots show **version 0.8.44
   </tr>
 </table>
 
-<a id="lab-installation"></a>
-
-## Install or upgrade
-
-If Blank VPN & Proxy already has **System Settings → Package updates**, follow [Update from the WebGUI](#update-from-the-webgui). For a first install or to bootstrap WebGUI updates from 0.8.14 or earlier, install one release package. You can upgrade over your existing Blank VPN & Proxy installation.
-
-Use an existing SSH connection or choose **8) Shell** on the local console. For SSH, use your configured credentials and a router address reachable from your computer. The simple SSH command below checks the edition, version series, and package ABI for you. For a manual install, check them in a root shell on the router first. [OPNsense console and SSH](https://docs.opnsense.org/manual/install.html)
-
-```sh
-opnsense-version -n
-opnsense-version -a
-pkg config ABI
-```
-
-Choose a release that matches the edition, series, and ABI shown above under [Compatibility](#compatibility). Save an OPNsense configuration backup under **System → Configuration → Backups** before installing or upgrading. Keep console access available when testing routing.
-
-### Simple SSH install
-
-To install the newest published release on a supported router, run this from your computer with your existing SSH credentials. The latest-release helper selects the package for the router's architecture, checks the selected release's published installer SHA-256, and then the installer checks the package checksum and saves a protected configuration backup. Review the [helper source](scripts/install-latest.sh) before running it if desired.
-
-If you connect through Tailscale SSH and its access policy uses **check** mode, Tailscale may ask you to approve a fresh SSH connection periodically (12 hours by default). The installer cannot change that tailnet access policy. To stop repeated approval prompts, a tailnet administrator can change the specific SSH rule from `check` to `accept`; this removes the periodic identity check for that rule while retaining Tailscale access control. Review the rule's source, destination, and allowed users before changing it. [Tailscale SSH check mode](https://tailscale.com/docs/features/tailscale-ssh#check-mode)
-
-```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'
-```
-
-To pin this release instead, use the following command. It also checks the installer digest before running it.
-
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.80** on a supported amd64 or aarch64 OPNsense router.
-
-```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.80.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.80/scripts/install.sh && sha256 -c 1cdc79fbd6f69235bf3bfca6a3d38fe7163a0c5b69c82d5d6ab2f726c9dbfc8b /tmp/blankvpn-install-0.8.80.sh && sh /tmp/blankvpn-install-0.8.80.sh'
-```
-
-The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
-
-### Download on your computer
-
-1. Open the [0.8.80 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.80), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
-2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
-3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
-
-### Download from the router over SSH or console
-
-1. Open the same release and find **Download and install on the router** for your architecture.
-2. Run its commands **one line at a time** in the router's root shell. They fetch the package from the pinned release URL, verify its SHA-256, and install it. The commands work in the OPNsense default shell.
-
-For an upgrade, follow either path over the existing installation. Verify with `pkg info os-blank-vpn` and open **VPN → Blank VPN & Proxy → Dashboard** in your existing HTTPS WebGUI. New installations start with routing disabled and do not need Tailscale. The package does not start a proxy tunnel or load its TUN driver until a selected routing policy needs one. Tailscale integration is available only when Tailscale is separately installed, configured as an exit node, and enabled in Blank VPN's Tailscale routing scope. This standalone release package includes the proxy runtimes and Clash YAML parser. It declares its OPNsense, Dnsmasq, PHP cURL, and Python dependencies.
-
-### Proxy cores in OPNsense plugin builds
-
-The standalone release above downloads its pinned, verified core builds from
-Blank Networks. A separately staged upstream OPNsense plugin build can instead
-use optional core packages installed and updated through **System → Firmware →
-Plugins**. In that mode, Blank VPN shows which core packages are installed and
-which are present in the router's package catalog; it does not download core
-binaries itself. Install only the packages required by the proxy protocols you
-use. Availability depends on the OPNsense release and architecture. In the CE
-26.7 amd64 catalog checked on 2026-11-22, Xray is published but Mihomo and
-tun2socks are not, and those two are required for the proxy tunnel path. The CE
-26.7 aarch64 catalog is not available. These catalog limitations must be
-resolved before the upstream package-managed build can offer its full proxy
-functionality on those targets.
-The upstream plugin build is not yet available from Firmware; see the
-[contribution readiness plan](docs/OPNSENSE_PLUGIN_PR_READINESS.md).
-
-For delegated access, assign **VPN: Blank VPN & Proxy: View devices and connections** or **VPN: Blank VPN & Proxy: Manage tunnels and policy routing** in the OPNsense user manager.
-
-### Update from the WebGUI
-
-1. Sign in as a WebGUI administrator over HTTPS. Open **VPN → Blank VPN & Proxy → Dashboard → System Settings** and click **Check for update**. The first successful check sets up the signed package source automatically.
-2. Click **Update** when a newer version is shown. The WebGUI and VPN connections may briefly reconnect. Reload the dashboard after the update finishes.
-
-Once the first check succeeds, **System → Firmware → Updates** can also find Blank VPN & Proxy releases. Version 0.8.15 has a separate **Enable signed updates** button. Click it once if you start from that release's WebGUI.
-
-The in-plugin update installs the signed Blank VPN & Proxy package for OPNsense Community Edition 26.7.x. The OPNsense Firmware page manages system updates. [OPNsense firmware management](https://docs.opnsense.org/manual/firmware.html)
-
 ## Build
 
 Run the following from the source directory on a matching OPNsense lab host to build with FreeBSD `pkg create` and verify with `pkg info -F`.
@@ -170,9 +166,7 @@ To publish a new version, update `VERSION` in [build/package.py](build/package.p
 
 From a client on your LAN, open your existing OPNsense HTTPS address and select **VPN → Blank VPN & Proxy → Dashboard**. The direct path is `https://<router-ip>/ui/blankvpn/index`. Include your WebGUI port if it differs from 443. Blank VPN has a dedicated page in the OPNsense WebGUI, using the same OPNsense login. Its **Dashboard address** section shows both the home and Tailscale URLs when available.
 
-For ordinary LAN DNS, set up `blankvpn.home.arpa` as a host override pointing to the router’s LAN IP. In OPNsense Unbound, use **Services → Unbound DNS → Overrides**. Add the hostname under **System → Settings → Administration → Alternate Hostnames** and use a trusted HTTPS certificate covering it. To open Blank VPN & Proxy immediately after login, set the OPNsense user’s preferred landing page to `ui/blankvpn/index`.
-
-`blankvpn.local` needs a multicast DNS responder on the home network and is limited to that local link. Saving the name allows it as a WebGUI hostname but does not publish a DNS record. It cannot be one automatically advertised name for both the home network and Tailscale. Use the direct Tailscale URL or the router's Tailscale MagicDNS name when away.
+Use the displayed home IP on your LAN and the Tailscale IP or MagicDNS link when away. Blank VPN does not publish `blankvpn.local`; multicast `.local` names work only on the local link and cannot provide one dependable name across Tailscale. Use an HTTPS certificate trusted for the address or name you open. To open Blank VPN & Proxy immediately after login, set the OPNsense user’s preferred landing page to `ui/blankvpn/index`.
 
 ### Open from Tailscale
 
@@ -278,7 +272,7 @@ In **Network Settings**, press **Refresh** to see LAN devices and Tailscale peer
 
 **On Demand** is available for individual LAN rules that use one server. A dedicated WireGuard tunnel with a Kill Switch can idle between uses. Whole-Network rules, Tailscale device rules, and base and override exits selected by active Multi-Path rules stay ready. Managed WireGuard exits in those policies use persistent keepalive. Attached OpenVPN and WireGuard services use their OPNsense service settings.
 
-Check **Follow DHCP reservation by MAC** on a LAN rule to use the device’s unique IPv4 reservation on that Ethernet port or VLAN. If you change the reservation, renew the device’s lease. Blank VPN & Proxy follows the new address during its next maintenance check and resets affected connections. With the Kill Switch on, a missing or conflicting reservation blocks public IPv4 on the interface until the identity is confirmed. The device row still shows the last available IPv4 address with a saved or observed label. Keep the client on OPNsense-managed DHCP with a stable MAC address. For protection independent of a device’s IPv4 address, use Whole-Network coverage on its LAN or VLAN.
+Check **Follow DHCP reservation by MAC** on a LAN rule to follow that device’s unique IPv4 reservation on its Ethernet port or VLAN. If you change the reservation, renew the lease. Blank VPN follows the new address during maintenance and resets affected connections. With Kill Switch on, a missing or conflicting reservation blocks public IPv4 on that interface until the identity is confirmed. PF still matches IP addresses; a DHCP MAC reservation does not authenticate the sender or prevent MAC spoofing. Keep the client on OPNsense-managed DHCP with a stable MAC. For protection independent of the client’s IPv4 address, use Whole-Network coverage on its LAN or VLAN.
 
 You can run multiple provider exits together, with up to 32 VPN profiles and eight active proxy exits. A phone can use Mullvad, a TV ExpressVPN, a tablet a proxy, and a Mac NordVPN. With Multi-Path, select a different exit for each service, such as a Japan exit for Netflix, a USA exit for Hulu, and a China exit for WeChat. Each service uses the domains you enter. Presets are starting lists that you can edit.
 
