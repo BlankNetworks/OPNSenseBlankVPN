@@ -1,3 +1,8 @@
+## 0.8.76
+
+- Keep an existing saved Mullvad login when signing in without selecting Save login. Only the explicit sign-out action forgets that login. Continue restoring saved logins after WebGUI sessions expire.
+- Proton WireGuard tunnel credentials remain saved until the tunnel is explicitly removed or its credentials are replaced; temporary account or server failures do not remove them. Explain that Proton's website session is separate and a revoked configuration must be replaced from Proton's account portal.
+
 ## 0.8.75
 
 - Keep saved dashboard settings available when a permission check or optional proxy catalog fails, and start Proton server loading only after the saved settings are ready.

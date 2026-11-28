@@ -98,17 +98,17 @@ ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubuser
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.75** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.76** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.75.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.75/scripts/install.sh && sha256 -c 3098efd84b57a35105fa88fc3ffee1a778ef7c2f240007b0a7ed07c4f624e3aa /tmp/blankvpn-install-0.8.75.sh && sh /tmp/blankvpn-install-0.8.75.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.76.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.76/scripts/install.sh && sha256 -c 3b4f9d35acd6f518460f2838cc4faa265ed1ea18d137251b75429bc38f5956cc /tmp/blankvpn-install-0.8.76.sh && sh /tmp/blankvpn-install-0.8.76.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.75 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.75), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.76 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.76), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -184,7 +184,7 @@ Choose **Tailscale address** and save to use the router’s MagicDNS hostname an
 
 Choose a service in **VPN Service** and select **Apply**. Sign in or add a compatible configuration, select a server and choose **Add server**. The server appears in **Saved VPN servers**. Select **Test** to check it or **Remove** to delete it once it is clear of routing rules. Open **Network Settings** to assign a saved server to LAN or Tailscale devices, or to enable Whole-Network coverage.
 
-Account-based setup requires the HTTPS WebGUI. Saved logins belong to your WebGUI user and persist across provider changes and plug-in upgrades. Blank VPN & Proxy keeps login credentials in private router files outside the OPNsense configuration export. Provider credentials and sessions can expire or be revoked.
+Account-based setup requires the HTTPS WebGUI. Saved logins belong to your WebGUI user and persist across provider changes and plug-in upgrades. Blank VPN & Proxy keeps login credentials in private router files outside the OPNsense configuration export. Provider credentials and sessions can expire or be revoked. Mullvad's **Save login on this router** checkbox is selected by default; once saved, the login remains available for automatic reconnection until you choose **Sign out and forget login**. Signing in with the box cleared does not erase an earlier saved login.
 
 The dashboard reads the router's selected language and supports all 20 OPNsense 26.7 WebGUI locales. Sign-in controls, dates, and server sorting follow that locale; the backend passes available OPNsense gettext translations to the browser. Plugin-specific text without a catalog translation remains in English. Change the WebGUI language in OPNsense settings, then reload the dashboard.
 
@@ -210,6 +210,8 @@ Under **Devices and Routing Rules**, choose a saved server in a Local or Tailsca
 2. For a first tunnel, select **Sign in to Proton VPN**. This opens Proton’s account website in your browser. In **Downloads → WireGuard configuration**, generate and download a configuration for your router. Back in Blank VPN & Proxy, open **Add a Proton tunnel**, give it a name, select the file, and choose **Add a Proton tunnel**. [Proton WireGuard configuration guide](https://protonvpn.com/support/wireguard-configurations)
 3. Choose **Free servers** or **Plus servers (paid plan)**, then pick a country, optionally filter by city, and select a gateway. Select **Switch server** to move the chosen tunnel and its assigned devices and services to that location. You can switch it again from this menu without downloading another file.
 4. Under **Saved VPN servers**, use **Test** to check the connection. To return to the gateway from the tunnel’s current configuration file, select **Restore imported gateway**. Restore also works when the directory is unavailable.
+
+The Proton website login is separate from the router's WireGuard tunnel. Blank VPN keeps the imported tunnel credential until you remove or replace that tunnel, even if the website session expires or a server is offline. WireGuard refreshes its traffic session keys automatically; there is no Proton website session to keep alive on the router. If Proton revokes the imported configuration, generate a new one on Proton's website and replace that tunnel's credentials. [Proton WireGuard key rotation](https://protonvpn.com/support/wireguard-key-rotation)
 
 **Change accounts on an existing tunnel.** Select the tunnel, use **Sign in to Proton VPN** to open the desired account, and generate a new WireGuard configuration. Open **Change Proton account or tunnel credentials** and load the file. Under **Gateway for this tunnel**, keep **Gateway from the configuration** or choose the gateway you selected in the menu. Select **Replace tunnel credentials**. The tunnel keeps its name and routing assignments while connecting with the new account through the chosen gateway. Blank VPN keeps saved tunnel credentials if the account expires or a gateway goes offline. They change only when you explicitly replace or remove the tunnel.
 

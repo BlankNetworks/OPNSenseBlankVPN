@@ -262,6 +262,10 @@ namespace {
     $nextSession = new ServiceController('https');
     checkWebGui($nextSession->restoreMullvadAction()['saved'] === true && $token->invoke($nextSession) === 'test-provider-token',
         'A new WebGUI session must restore and reauthenticate its saved login.');
+    $withoutSave = new ServiceController('https');
+    checkWebGui($withoutSave->accountAction()['saved'] === true &&
+        (new Mullvad())->savedAccount('test-operator') === '0000000000000000',
+        'Signing in without Save login must not erase an existing saved credential.');
     $otherUser = new ServiceController('https', [], 'another-operator');
     checkWebGui(!$otherUser->restoreMullvadAction()['ok'], 'Another user must not inherit a saved credential.');
     $nextSession->logoutMullvadAction();

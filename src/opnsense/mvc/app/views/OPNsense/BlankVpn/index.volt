@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.75" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.75" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.76" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.76" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -112,7 +112,7 @@
                 <p id="bv-provider-status" role="status"></p>
                 <div id="bv-proton-downloads" hidden>
                     <p><a href="https://account.protonvpn.com/" target="_blank" rel="noopener noreferrer" class="btn btn-default">Sign in to Proton VPN</a></p>
-                    <p class="text-muted">After signing in, open Downloads → WireGuard configuration and generate one configuration per tunnel. Import it below, then choose a server here. Blank VPN saves the tunnel credential on this router until you remove or replace the tunnel; an expired account or offline server will not delete it.</p>
+                    <p class="text-muted">After signing in, open Downloads → WireGuard configuration and generate one configuration per tunnel. Import it below, then choose a server here. Blank VPN saves the tunnel credential on this router until you remove or replace the tunnel; an expired account or offline server will not delete it. Your Proton website session is separate from this tunnel. If Proton revokes its configuration, download a new one and use Change Proton account or tunnel credentials below.</p>
                 </div>
                 <form id="bv-proton-form" hidden>
                     <div class="bv-fields">

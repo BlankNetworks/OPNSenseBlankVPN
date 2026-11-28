@@ -656,14 +656,16 @@ class ServiceController extends ApiControllerBase
             if ($save && $user === null) {
                 throw new \DomainException('Use a WebGUI login to save a Mullvad account.');
             }
-            $account = $this->input('account', 64);
+            $account = preg_replace('/[ \t\r\n-]+/', '', $this->input('account', 64));
             $mullvad = new Mullvad();
             $login = $mullvad->authenticate($account);
             if ($user !== null) {
-                $mullvad->saveAccount($user, $save ? $account : null);
+                if ($save) {
+                    $mullvad->saveAccount($user, $account);
+                }
                 $this->storeMullvadSession($user, $login);
             }
-            return $login['account'] + ['saved' => $save];
+            return $login['account'] + ['saved' => $user !== null && $mullvad->savedAccount($user) === $account];
         }), true, true, true);
     }
 
