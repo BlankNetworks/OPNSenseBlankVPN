@@ -59,6 +59,10 @@ On the amd64 OPNsense router, 0.8.82 was installed from a checksum-verified rele
 
 The router's Tailscale IP `100.109.125.31` was added as a global tailnet nameserver with **Use with exit node** and **Override DNS servers** enabled. On the router, `tailscale set --accept-dns=false` kept the router from referring DNS back to itself. The phone's protected DNS rule then counted 142 packets, and its listener sent queries from the VPN address `10.141.89.206` to the tunnel resolver `10.64.0.1`. The repeated client test reported DNS IP `143.244.47.91`, the New York VPN server endpoint. This validates one protected Tailscale iPhone DNS path. The tailnet-wide override means other Tailscale devices depend on this router for DNS; their behavior still needs testing.
 
+The iPhone's WebRTC browser test showed only the VPN public IP `143.244.47.99`, but remained on “testing.” No other address was observed; this is not a completed WebRTC test. A planned physical `wg1` outage test did not start because the SSH command was rejected before reaching the router. A read-only check confirmed `wg1` stayed up and Tailscale remained connected.
+
+The 0.8.83 guide update installed without disconnecting Tailscale; `pkg check -s os-blank-vpn` passed, and the signed update check reported installed 0.8.83 and up to date. The live Tailscale preference remains `accept-dns=false`, but OPNsense's saved Tailscale setting is still `acceptDNS=1`. A later Tailscale settings apply can restore that saved value, so this is a remaining persistence task. The shell-based attempt to save the model setting was rejected before SSH connected; it did not change the router.
+
 ## Required OPNsense lab checks
 
 A passing lab should confirm all of the following on the exact CE 26.7 build. Use controlled WireGuard peers when Mullvad credentials are unavailable. Record the two sets of results independently.
