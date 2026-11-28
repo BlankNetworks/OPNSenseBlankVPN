@@ -1,3 +1,9 @@
+## 0.8.77
+
+- Put Proton sign-in, router configuration upload, replacement, and manual removal ahead of server switching. Explain Free and paid account use, private WireGuard keys, and the separate website session. Keep OpenVPN gateways available through OPNsense's native tunnel attachment.
+- Fix approved proxy core status and update checks on standard OPNsense WebGUI installations where PHP does not provide the optional POSIX extension. Show installed core versions and an explicit update result, or retain the versions with a clear error.
+- Allow more time for a newly started proxy test listener to complete upstream TLS, while preserving failed results and their connection details when the proxy remains unreachable.
+
 ## 0.8.76
 
 - Keep an existing saved Mullvad login when signing in without selecting Save login. Only the explicit sign-out action forgets that login. Continue restoring saved logins after WebGUI sessions expire.

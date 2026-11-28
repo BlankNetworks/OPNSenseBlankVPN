@@ -537,7 +537,8 @@ final class ProxyRuntime
         $expectedStatuses = [];
         try {
             foreach (self::PROBE_TARGETS as $url => [$expectedStatus, $backgroundTimeout]) {
-                $timeout = $manual ? 3500 : $backgroundTimeout;
+                // Fresh test listeners can accept SOCKS before the upstream TLS path is warm.
+                $timeout = $manual ? 6000 : $backgroundTimeout;
                 $curl = curl_init($url);
                 if ($curl === false) {
                     throw new RuntimeException('OPNsense could not configure the proxy connection test.');
@@ -547,7 +548,7 @@ final class ProxyRuntime
                     CURLOPT_NOPROXY => '', CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_FOLLOWLOCATION => false,
                     CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
                     CURLOPT_HTTPHEADER => ['Accept: application/dns-json'],
-                    CURLOPT_CONNECTTIMEOUT_MS => $manual ? 2500 : $timeout, CURLOPT_TIMEOUT_MS => $timeout,
+                    CURLOPT_CONNECTTIMEOUT_MS => $manual ? 5000 : $timeout, CURLOPT_TIMEOUT_MS => $timeout,
                     CURLOPT_WRITEFUNCTION => static fn ($handle, string $body) => strlen($body)
                 ])) {
                     curl_close($curl);

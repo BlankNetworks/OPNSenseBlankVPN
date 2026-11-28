@@ -6,6 +6,7 @@ let exitTestError = null;
 let bulkRemoveError = null;
 let registerError = null;
 let coreStatusError = false;
+let coreCheckError = false;
 let packageCoreMode = false;
 let inlineAssignError = false;
 let tailnetTraffic = 'unseen';
@@ -97,6 +98,10 @@ window.jQuery.ajax = async (request) => {
     if (controller === 'core' && action === 'status' && coreStatusError) {
         coreStatusError = false;
         return {ok:false, error:'Core status temporarily unavailable.'};
+    }
+    if (controller === 'core' && action === 'check' && coreCheckError) {
+        coreCheckError = false;
+        return {ok:false, error:'Core catalog temporarily unavailable.'};
     }
     if (controller === 'core' && action === 'status' && packageCoreMode) {
         return {ok:true, mode:'opnsense-packages', cores:installedCores.map(core => ({...core,
@@ -954,7 +959,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('core-check').click();
     await wait();
     assert(requests.some(x => x.action === 'check' && x.method === 'POST') &&
-        bv('core-list').rows.length === 4, 'approved catalog check must keep installed versions visible');
+        bv('core-list').rows.length === 4 &&
+        bv('core-update-status').textContent.includes('Update available: mihomo 1.19.35'),
+        'approved catalog check must show installed versions and an explicit available update');
+    installedCores[0].update = false;
+    bv('core-check').click();
+    await wait();
+    assert(bv('core-update-status').textContent === 'No update available.' &&
+        bv('core-list').rows.length === 4,
+        'a core check with current versions must explicitly say no update is available.');
+    coreCheckError = true;
+    bv('core-check').click();
+    await wait();
+    assert(bv('core-update-status').textContent.includes('Core catalog temporarily unavailable.') &&
+        bv('core-list').rows.length === 4,
+        'a failed core check must explain the error and keep installed versions visible.');
+    installedCores[0].update = true;
     packageCoreMode = true;
     bv('core-reload').click();
     await wait();
@@ -963,7 +983,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         mihomoCoreRow.textContent.includes('1.19.35 · update in Firmware') &&
         mihomoCoreRow.textContent.includes('1 saved server') &&
         bv('core-check').hidden && bv('core-upload').hidden &&
-        !mihomoCoreRow.querySelector('button'),
+        !mihomoCoreRow.querySelector('button') &&
+        bv('core-update-status').textContent.includes('Update available in Firmware'),
     'OPNsense package mode must show installed/latest versions and core use while routing updates through Firmware');
     packageCoreMode = false;
     bv('core-reload').click();
@@ -1857,8 +1878,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('provider').value = 'proton';
     bv('provider-picker').requestSubmit();
     assert(bv('proton-form').hidden && bv('provider-login').hidden && bv('provider-manual').open &&
-        !bv('provider-import').hidden && bv('provider-status').textContent.includes('Import'),
-        'Proton must guide native-only users to the one-time WireGuard import.');
+        !bv('provider-import').hidden && bv('provider-status').textContent.includes('WireGuard router config') &&
+        bv('provider-status').textContent.includes('OpenVPN'),
+        'Proton must guide users to WireGuard import or an existing OpenVPN gateway.');
     bv('import-name').value = 'Proton router';
     bv('import-config').value = '[Interface]';
     bv('provider-import').requestSubmit();
@@ -1870,6 +1892,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(!bv('proton-downloads').hidden && bv('proton-downloads').querySelector('a').textContent === 'Sign in to Proton VPN' &&
         bv('proton-downloads').querySelector('a').href === 'https://account.protonvpn.com/',
         'The official Proton sign-in must remain available after import without implying a router account session.');
+    assert(bv('proton-downloads').textContent.includes('Router Config key') &&
+        bv('provider-manual').nextElementSibling === bv('proton-manage') &&
+        bv('proton-credentials').nextElementSibling === bv('proton-form') &&
+        bv('provider-manual-label').textContent === 'Upload router config' &&
+        !bv('proton-remove').disabled,
+        'Sign-in, router config upload, replacement, and removal must precede Proton server switching.');
     bv('proton-tier').value = 'plus';
     bv('proton-tier').dispatchEvent(new Event('change'));
     bv('proton-tier').value = 'free';
@@ -1948,6 +1976,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('proton-replace-config').value === '' && bv('proton-profile').value === 'proton-wg' &&
         bv('proton-profile').options.length === 3 && !bv('proton-credentials').open,
         'Replacing credentials must keep both named tunnels, target only the selected one and clear the form.');
+    window.confirm = () => false;
+    bv('proton-remove').click();
+    await wait();
+    assert(!requests.some(x => x.action === 'removeProfile' && x.data.id === 'proton-wg'),
+        'Canceling a Proton router config removal must keep the tunnel.');
+    window.confirm = () => true;
+    bv('proton-remove').click();
+    await wait();
+    assert(requests.some(x => x.action === 'removeProfile' && x.data.id === 'proton-wg') &&
+        bv('proton-profile').value === 'proton-wg2',
+        'Removing a selected Proton router config must keep the other tunnel available: ' +
+        bv('proton-profile').value + ' / ' + JSON.stringify(requests.filter(x => x.action === 'removeProfile').at(-1)));
     reply.dashboard.profiles = reply.dashboard.profiles.filter(profile => profile.provider !== 'proton');
     const nordNode = 'b'.repeat(64);
     reply.dashboard.profiles.push({id:'proxy-' + nordNode, node:nordNode, kind:'proxy', provider:'nord',

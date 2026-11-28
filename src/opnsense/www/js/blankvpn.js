@@ -425,9 +425,10 @@
             const profiles = protonProfiles();
             const form = byId('proton-form');
             form.hidden = insecureWebGui || !profiles.length;
+            byId('proton-manage').hidden = form.hidden;
             byId('provider-status').textContent = insecureWebGui ? 'Open the OPNsense WebGUI over HTTPS to set up Proton VPN.'
                 : profiles.length ? 'Choose a saved tunnel to switch its gateway. Free and Plus filter the list. Your Proton account determines which gateways you can use.'
-                : 'Import a WireGuard configuration from your Proton account to choose locations for this router.';
+                : 'Upload a Proton WireGuard router config to use the server picker, or attach an existing OPNsense OpenVPN gateway below.';
             if (form.hidden) {
                 if (byId('proton-replace').dataset.profile) resetProtonReplacement();
                 options(byId('proton-import-gateway'), [], 'Gateway from the configuration');
@@ -448,6 +449,7 @@
             byId('proton-current').textContent = profile ? 'Current gateway: ' + (profile.providerServer || 'from the imported configuration') : '';
             byId('proton-restore').hidden = profile?.protonCanRestore !== true;
             byId('proton-restore').disabled = state.busy;
+            byId('proton-remove').disabled = state.busy || !profile;
             if (!state.protonCatalog) {
                 void loadProtonServers();
                 return;
@@ -544,11 +546,22 @@
             byId('provider-server-form').hidden = !signedIn || proton;
             byId('proton-form').hidden = !proton;
             byId('proton-downloads').hidden = !proton;
+            byId('proton-manage').hidden = !proton;
             byId('proton-credentials').hidden = true;
             byId('proton-add-help').hidden = !proton;
             byId('proton-import-options').hidden = !proton;
-            byId('provider-manual-label').textContent = proton ? 'Add a Proton tunnel' : 'Add from a VPN configuration';
-            byId('import-save').textContent = proton ? 'Add a Proton tunnel' : 'Import WireGuard';
+            byId('provider-manual-label').textContent = proton ? 'Upload router config' : 'Add from a VPN configuration';
+            byId('import-save').textContent = proton ? 'Upload router config' : 'Import WireGuard';
+            if (proton) {
+                if (byId('provider-manual').nextElementSibling !== byId('proton-manage')) {
+                    nodes.insertBefore(byId('provider-manual'), byId('proton-manage'));
+                }
+                if (byId('proton-credentials').nextElementSibling !== byId('proton-form')) {
+                    nodes.insertBefore(byId('proton-credentials'), byId('proton-form'));
+                }
+            } else if (nodes.lastElementChild !== byId('provider-manual')) {
+                nodes.appendChild(byId('provider-manual'));
+            }
             if (proton) renderProton();
             byId('myst-type-field').hidden = !browserLogin;
             byId('myst-dns-field').hidden = !browserLogin;
@@ -2152,6 +2165,14 @@
             state.proxyCoreMode = data.mode === 'opnsense-packages' ? 'opnsense-packages' : 'blank-release';
             const packageMode = state.proxyCoreMode === 'opnsense-packages';
             state.proxyCorePackages = Object.fromEntries(cores.map((core) => [core.id, core.catalogAvailable]));
+            const updates = cores.filter((core) => packageMode ? core.packageUpdate : core.update);
+            const updateNames = updates.map((core) => core.id + ' ' +
+                (packageMode ? core.packageLatestVersion : core.available?.version)).join(', ');
+            const unavailable = packageMode && cores.some((core) => core.catalogAvailable === false);
+            byId('core-update-status').textContent = data.pending ? 'A core change is in progress.'
+                : updates.length ? 'Update available' + (packageMode ? ' in Firmware' : '') + ': ' + updateNames + '.'
+                : unavailable ? 'Update status is unavailable for some cores. Check System → Firmware.'
+                : 'No update available.';
             byId('core-check').hidden = packageMode;
             byId('core-upload').hidden = packageMode;
             byId('core-available-heading').textContent = packageMode ? 'OPNsense package' : 'Approved release';
@@ -2239,6 +2260,7 @@
             state.coreStatusAttempted = true;
             empty(byId('core-list'), 'Loading installed core versions…', 5);
             byId('core-storage').textContent = 'Reading installed cores and storage…';
+            byId('core-update-status').textContent = 'Checking installed cores…';
             const request = coreApi('status');
             state.coreStatusRequest = request;
             try {
@@ -2246,6 +2268,7 @@
             } catch (error) {
                 const message = errorMessage(error, 'Core status is unavailable.');
                 byId('core-storage').textContent = message;
+                byId('core-update-status').textContent = 'Core update status unavailable.';
                 empty(byId('core-list'), message + ' Use Reload status to retry.', 5);
             } finally {
                 state.coreStatusRequest = null;
@@ -2816,6 +2839,7 @@
             } finally {
                 state.busy = false;
                 control.disabled = false;
+                if (state.provider === 'proton') renderProton();
                 updateServerSelection('vpn');
                 updateServerSelection('proxy');
                 if (control === byId('register')) {
@@ -3581,6 +3605,10 @@
                 }).then(renderProvider);
         }
         byId('proton-restore').addEventListener('click', (event) => switchProton(event.currentTarget, 'original'));
+        byId('proton-remove').addEventListener('click', (event) => {
+            const profile = protonProfiles().find((item) => item.id === byId('proton-profile').value);
+            if (profile && !state.busy) removeProfile(profile, event.currentTarget);
+        });
         byId('proton-form').addEventListener('submit', (event) => {
             event.preventDefault();
             switchProton(byId('proton-switch'), byId('proton-server').value);
@@ -3895,7 +3923,15 @@
         });
         byId('core-reload').addEventListener('click', () => { void refreshCores(); });
         byId('core-check').addEventListener('click', (event) => {
-            void mutate(event.currentTarget, () => coreApi('check', {}), 'Approved core catalog refreshed.', renderCores);
+            byId('core-update-status').textContent = 'Checking for core updates…';
+            void mutate(event.currentTarget, async () => {
+                try {
+                    return await coreApi('check', {});
+                } catch (error) {
+                    byId('core-update-status').textContent = errorMessage(error, 'Core update check failed.');
+                    throw error;
+                }
+            }, 'Approved core catalog refreshed.', renderCores);
         });
         byId('core-upload').addEventListener('submit', (event) => {
             event.preventDefault();

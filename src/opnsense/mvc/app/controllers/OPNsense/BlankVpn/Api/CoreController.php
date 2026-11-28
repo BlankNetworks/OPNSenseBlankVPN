@@ -6,6 +6,7 @@ use OPNsense\Base\ApiControllerBase;
 use OPNsense\BlankVpn\Operations;
 use OPNsense\BlankVpn\Policy;
 use OPNsense\BlankVpn\ProxyCores;
+use OPNsense\Core\Config;
 
 final class CoreController extends ApiControllerBase
 {
@@ -56,15 +57,19 @@ final class CoreController extends ApiControllerBase
         $this->response->setHeader('Cache-Control', 'no-store');
         try {
             if ($this->request->getScheme() !== 'https' || ($post && !$this->request->isPost()) ||
-                !function_exists('posix_geteuid') || posix_geteuid() !== 0) {
+                $this->isExternalClient() || !is_string($this->getUserName()) || $this->getUserName() === '' ||
+                isset(Config::getInstance()->object()->system->webgui->noroot) || is_file('/var/run/www_non_root')) {
                 throw new \DomainException('Open the standard OPNsense WebGUI over HTTPS to manage cores.');
+            }
+            if ($post) {
+                $this->throwReadOnly();
             }
             Policy::stateDirectory();
             if ($post) {
                 Operations::exclusive($operation);
             }
             return ['ok' => true] + ProxyCores::status();
-        } catch (\DomainException $error) {
+        } catch (\DomainException | \OPNsense\Base\UserException $error) {
             return ['ok' => false, 'error' => $error->getMessage()];
         } catch (\Throwable $error) {
             syslog(LOG_ERR, 'Blank VPN core management failed: ' . $error::class);
