@@ -147,79 +147,56 @@ namespace {
         'peerKey' => 'import-key', 'port' => 443, 'endpoint' => '192.0.2.1', 'dns' => ['10.2.0.1'], 'address' => '10.2.0.2/32',
         'interface' => 'wg3', 'instance' => 'instance-id', 'privateFingerprint' => 'existing-identity-fingerprint', 'pskFingerprint' => ''];
     $original = ['ipv4' => '192.0.2.1', 'port' => 443, 'publicKey' => 'import-key'];
-
     verify(!(new ServiceController([], false))->switchProtonServerAction()['ok'] &&
-        !(new ServiceController([], true, 'http'))->switchProtonServerAction()['ok'] && VpnProviders::$reads === 0,
-        'An HTTPS POST is required before looking up or changing any server.');
-    $menu = (new ServiceController([]))->protonServersAction();
-    verify($menu['ok'] && $menu['servers'][0] === ['id' => 'jp', 'name' => 'JP-FREE#1', 'country' => 'Japan', 'city' => 'Tokyo'],
-        'The Free menu exposes only the ID and display fields.');
-    verify(!choose('127.0.0.1')['ok'] && !choose('jp', 'native-gateway')['ok'], 'Accept only catalog IDs and imported profiles.');
-    foreach ([['provider' => 'mullvad'], ['relay' => 'us-test-wg-001'], ['pskFingerprint' => 'custom-psk']] as $change) {
-        Policy::$profile = array_replace($initial, $change);
-        verify(!choose('jp')['ok'] && Policy::$profile === array_replace($initial, $change), 'Reject ineligible profiles.');
+        !(new ServiceController([], true, 'http'))->switchProtonServerAction()['ok'],
+        'Restoration requires HTTPS POST.');
+    foreach (['jp', 'nl', '127.0.0.1', ''] as $server) {
+        verify(!choose($server)['ok'] && Policy::$profile === $initial,
+            'Server retargeting must be rejected without changing the imported key.');
     }
-
-    Policy::$profile = $initial;
+    verify(VpnProviders::$reads === 0, 'Retarget rejection must not depend on the catalog.');
+    $legacy = array_replace($initial, ['peerKey' => 'jp-key', 'port' => 51820, 'endpoint' => '192.0.2.2',
+        'protonOriginalPeer' => $original, 'providerLocation' => 'jp', 'providerServer' => 'JP-FREE#1'];
+    Policy::$profile = $legacy;
     WireGuard::$owned = false;
-    verify(!choose('jp')['ok'] && Policy::$profile === $initial, 'Verify native WireGuard ownership before updating metadata.');
+    verify(!choose('original')['ok'] && Policy::$profile === $legacy,
+        'Restoration must verify ownership of the native tunnel.');
     WireGuard::$owned = true;
-    Firewall::$health = ['existing' => ['reachable' => true, 'probeSucceeded' => true]];
     Operations::$applyFails = true;
-    verify(!choose('jp')['ok'] && Policy::$profile === $initial && isset(Firewall::$health['existing']),
-        'Failed native apply keeps the previous peer and its health record.');
+    verify(!choose('original')['ok'] && Policy::$profile === $legacy,
+        'A failed native apply must preserve the switched peer.');
     Operations::$applyFails = false;
-    $result = choose('jp');
-    verify($result['ok'] && $result['profile'] === 'existing' && count($result) === 3 &&
-        Policy::$profile === array_replace($initial, ['peerKey' => 'jp-key', 'port' => 51820, 'endpoint' => '192.0.2.2',
-            'protonOriginalPeer' => $original, 'providerLocation' => 'jp', 'providerServer' => 'JP-FREE#1']) &&
-        Operations::$lastChange['reload'] && empty(Firewall::$health), 'Replace just the public peer and keep the imported route and identity.');
-    verify(choose('jp')['ok'] && empty(Operations::$lastChange['added']), 'Retrying the same switch never reapplies a native peer.');
-    Policy::$profile['disabled'] = true;
-    Firewall::$health = ['existing' => ['reachable' => false, 'checkedAt' => 1234]];
-    verify(choose('nl')['ok'] && empty(Operations::$lastChange['added']) && empty(Operations::$lastChange['reload']) &&
-        Policy::$profile['disabled'] && Policy::$profile['protonOriginalPeer'] === $original &&
-        Firewall::$health['existing'] === ['reachable' => false, 'failures' => 2],
-        'A disabled tunnel stays disabled, retains its original server, and keeps an outage pending a new test.');
-
-    $reads = VpnProviders::$reads;
     VpnProviders::$available = false;
-    verify(choose('original')['ok'] && Policy::$profile === $initial + ['disabled' => true] &&
-        empty(Operations::$lastChange['added']), 'Restore the original endpoint, key and port without enabling the tunnel.');
-    verify(choose('original')['ok'] && empty(Operations::$lastChange['added']) && VpnProviders::$reads === $reads,
-        'Restore and its retries work while the directory is offline.');
+    verify(choose('original')['ok'] && Policy::$profile === $initial &&
+        Operations::$lastChange['reload'] && VpnProviders::$reads === 0,
+        'Restore the imported server and key even when the catalog is unavailable.');
+    verify(choose('original')['ok'] && empty(Operations::$lastChange['added']),
+        'Repeated restoration must not reapply the same peer.');
     $private = base64_encode(str_repeat('c', 32));
     $peer = base64_encode(str_repeat('p', 32));
-    $text = "[Interface]\nPrivateKey = $private\nAddress = 10.2.0.2/32\nDNS = 10.2.0.1\n" .
+    $config = "[Interface]\nPrivateKey = $private\nAddress = 10.2.0.2/32\nDNS = 10.2.0.1\n" .
         "[Peer]\nPublicKey = $peer\nEndpoint = 192.0.2.40:51820\nAllowedIPs = 0.0.0.0/0\n";
-    $fields = ['profile' => 'existing', 'config' => $text];
-    $replace = new ServiceController($fields);
-    verify(!(new ServiceController($fields, true, 'http'))->replaceProtonProfileAction()['ok'] &&
-        !(new ServiceController($fields, false))->replaceProtonProfileAction()['ok'],
-        'Credential replacement accepts only HTTPS POST.');
+    $fields = ['profile' => 'existing', 'config' => $config];
+    verify(!(new ServiceController($fields, false))->replaceProtonProfileAction()['ok'] &&
+        !(new ServiceController($fields, true, 'http'))->replaceProtonProfileAction()['ok'],
+        'Replacement requires HTTPS POST.');
+    verify(!(new ServiceController($fields + ['server' => 'nl']))->replaceProtonProfileAction()['ok'] &&
+        Policy::$profile === $initial, 'Replacement may use only the server in the downloaded config.');
     verify(!(new ServiceController(array_replace($fields, ['profile' => 'foreign'])))->replaceProtonProfileAction()['ok'],
-        'Credential replacement cannot modify a native gateway.');
-    VpnProviders::$available = true;
-    verify(choose('jp')['ok'], 'Stage a switched profile before changing account.');
-    $before = Policy::$profile;
+        'Replacement cannot modify a different profile.');
     WireGuard::$owned = false;
-    verify(!$replace->replaceProtonProfileAction()['ok'] && Policy::$profile === $before,
-        'Changes to native ownership abort an account replacement.');
+    verify(!(new ServiceController($fields))->replaceProtonProfileAction()['ok'] && Policy::$profile === $initial,
+        'Replacement must verify native ownership.');
     WireGuard::$owned = true;
-    unset(Policy::$profile['disabled']);
-    $before = Policy::$profile;
     Operations::$applyFails = true;
-    verify(!$replace->replaceProtonProfileAction()['ok'] && Policy::$profile === $before, 'Failed apply keeps the preceding credentials.');
+    verify(!(new ServiceController($fields))->replaceProtonProfileAction()['ok'] && Policy::$profile === $initial,
+        'Failed replacement must retain the existing config.');
     Operations::$applyFails = false;
-    $response = $replace->replaceProtonProfileAction();
-    verify($response['ok'] && $response['profile'] === 'existing' && !str_contains(json_encode($response), $private) &&
-        !isset(Policy::$profile['protonOriginalPeer']) && !isset(Policy::$profile['providerLocation']) &&
-        Policy::$profile['endpoint'] === '192.0.2.40' && Policy::$profile['name'] === $initial['name'] &&
-        Operations::$lastChange['reload'], 'Rebinding a tunnel keeps its route and clears previous-account restoration.');
-    $otherGateway = (new ServiceController($fields + ['server' => 'nl']))->replaceProtonProfileAction();
-    verify($otherGateway['ok'] && Policy::$profile['endpoint'] === '192.0.2.3' &&
-        Policy::$profile['protonOriginalPeer'] === ['publicKey' => $peer, 'host' => '192.0.2.40', 'port' => 51820] &&
-        choose('original')['ok'] && Policy::$profile['endpoint'] === '192.0.2.40',
-        'Choosing a different gateway during replacement restores only the new account’s imported peer.');
+    $response = (new ServiceController($fields))->replaceProtonProfileAction();
+    verify($response['ok'] && $response['profile'] === 'existing' &&
+        Policy::$profile['endpoint'] === '192.0.2.40' && Policy::$profile['peerKey'] === $peer &&
+        Policy::$profile['name'] === $initial['name'] && !isset(Policy::$profile['protonOriginalPeer']) &&
+        !str_contains(json_encode($response), $private) && Operations::$lastChange['reload'],
+        'New Proton config must replace both the key and server while keeping the tunnel and routing identity.');
     echo "Proton VPN switch, replacement and restore controller fixtures passed.\n";
 }

@@ -1,3 +1,8 @@
+## 0.8.79
+
+- Remember the last selected VPN service in the browser and reopen it after a dashboard reload. Remove the initial “Loading saved settings…” splash while retaining an error and Retry control when settings cannot be fetched.
+- Require a new Proton WireGuard configuration to change servers. Imports and replacements use the server and peer key in the downloaded file; the API rejects endpoint overrides. Keep restoration available for tunnels switched by older builds. The saved tunnel and routing assignments survive a configuration replacement.
+
 ## 0.8.78
 
 - Report passed, failed, and unverified counts after VPN and proxy bulk pings, including a stopped run, so a completed test cannot hide failures behind its progress count.

@@ -34,6 +34,12 @@
         const bulkVpnPingConcurrency = 4;
         const bulkProxyPingConcurrency = 2;
         const testDisplays = new WeakMap();
+        let savedProvider = 'mullvad';
+        try {
+            savedProvider = localStorage.getItem('blankvpn-last-vpn-provider') || 'mullvad';
+        } catch {
+            // Browser storage can be unavailable; the router remains the source of saved settings.
+        }
         const state = {
             profiles: [],
             groups: [],
@@ -73,13 +79,12 @@
             updateAction: '',
             backup: null,
             section: 'vpns',
-            provider: 'mullvad',
+            provider: savedProvider,
             vpnProviders: {},
             providerAccounts: {},
             mystAuth: {},
             ivpnAuth: {},
             ivpnConfirmationAccount: '',
-            protonCatalog: null,
             nativeGateways: [],
             providerLocations: new Map(),
             serviceDestinations: new Map(),
@@ -427,11 +432,10 @@
             form.hidden = insecureWebGui || !profiles.length;
             byId('proton-manage').hidden = form.hidden;
             byId('provider-status').textContent = insecureWebGui ? 'Open the OPNsense WebGUI over HTTPS to set up Proton VPN.'
-                : profiles.length ? 'Choose a saved tunnel to switch its gateway. Free and Plus filter the list. Your Proton account determines which gateways you can use.'
-                : 'Upload a Proton WireGuard router config to use the server picker, or attach an existing OPNsense OpenVPN gateway below.';
+                : profiles.length ? 'Choose a saved tunnel to replace its router config, or upload a new config for another server.'
+                : 'Upload a Proton WireGuard router config, or attach an existing OPNsense OpenVPN gateway below.';
             if (form.hidden) {
                 if (byId('proton-replace').dataset.profile) resetProtonReplacement();
-                options(byId('proton-import-gateway'), [], 'Gateway from the configuration');
                 return;
             }
             const profileField = byId('proton-profile');
@@ -450,49 +454,6 @@
             byId('proton-restore').hidden = profile?.protonCanRestore !== true;
             byId('proton-restore').disabled = state.busy;
             byId('proton-remove').disabled = state.busy || !profile;
-            if (!state.protonCatalog) {
-                void loadProtonServers();
-                return;
-            }
-            const {servers, loading, message} = state.protonCatalog;
-            const locationChoices = (values) => [...new Set(values.filter(Boolean))].sort(serviceOrder.compare)
-                .map((value) => ({value, label: value}));
-            const country = byId('proton-country');
-            options(country, locationChoices(servers.map((server) => server.country)), 'Choose a country');
-            country.disabled = !servers.length;
-            const inCountry = servers.filter((server) => server.country === country.value);
-            const city = byId('proton-city');
-            options(city, locationChoices(inCountry.map((server) => server.city)), 'All cities');
-            city.disabled = city.options.length < 2;
-            const server = byId('proton-server');
-            options(server, inCountry.filter((entry) => !city.value || entry.city === city.value)
-                .map((entry) => ({value: entry.id, label: entry.name})), 'Choose a server');
-            server.disabled = server.options.length < 2;
-            for (const action of ['import', 'replace']) {
-                const selected = server.selectedOptions[0];
-                const gateway = byId('proton-' + action + '-gateway');
-                options(gateway, server.value ? [{value: server.value, label: selected.text}] : [], 'Gateway from the configuration');
-            }
-            byId('proton-status').textContent = message;
-            byId('proton-reload').disabled = loading;
-            byId('proton-switch').disabled = state.busy || !profile || !server.value || profile.providerLocation === server.value;
-        }
-
-        async function loadProtonServers() {
-            const tier = byId('proton-tier').value;
-            const catalog = {servers: [], loading: true, message: 'Loading the Proton server list…'};
-            state.protonCatalog = catalog;
-            renderProton();
-            try {
-                const result = await api('protonServers', {tier});
-                catalog.servers = array(result.servers);
-                catalog.message = catalog.servers.length ? '' : 'No gateways are available in this list.';
-            } catch (error) {
-                catalog.message = errorMessage(error, 'The Proton server list could not be loaded.');
-            } finally {
-                catalog.loading = false;
-                if (state.provider === 'proton' && state.protonCatalog === catalog) renderProton();
-            }
         }
 
         function renderProvider() {
@@ -2491,13 +2452,14 @@
                 }
                 state.presets = data.servicePresets || {};
                 state.vpnProviders = data.vpnProviders || {mullvad: {name: 'Mullvad'}};
+                if (!state.vpnProviders[state.provider]) state.provider = 'mullvad';
                 state.providerAccounts = data.providerAccounts || {};
                 state.mystAuth = data.mystAuth || {};
                 state.ivpnAuth = data.ivpnAuth || {};
                 state.nativeGateways = array(data.nativeGateways);
                 const providers = Object.entries(state.vpnProviders).map(([value, details]) => ({value, label: details.name}))
                     .sort((a, b) => serviceOrder.compare(a.label, b.label));
-                options(byId('provider'), providers, 'Choose a VPN service', byId('provider').value || state.provider);
+                options(byId('provider'), providers, 'Choose a VPN service', state.provider);
                 renderProvider();
                 state.canManage = data.canManage !== false;
                 state.activeSmartInterfaces = list(data.activeSmartInterfaces || data.settings?.smartInterfaces);
@@ -3439,9 +3401,8 @@
             if (provider !== state.provider) {
                 state.provider = provider;
                 state.ivpnConfirmationAccount = '';
-                state.protonCatalog = null;
                 resetProtonReplacement();
-                for (const id of ['provider-login', 'ivpn-login', 'proton-form', 'provider-server-form', 'provider-import', 'provider-native']) {
+                for (const id of ['provider-login', 'ivpn-login', 'provider-server-form', 'provider-import', 'provider-native']) {
                     byId(id).reset();
                 }
                 const locationFilter = state.providerLocations.get(provider)?.country;
@@ -3451,6 +3412,11 @@
                 byId('provider-manual').open = !state.vpnProviders[provider].login ||
                     (provider === 'proton' && !protonProfiles().length);
                 byId('account').value = '';
+            }
+            try {
+                localStorage.setItem('blankvpn-last-vpn-provider', provider);
+            } catch {
+                // The selected provider still applies for this page visit.
             }
             renderProvider();
             if (provider === 'mullvad') {
@@ -3586,32 +3552,23 @@
             });
         });
         byId('provider-reload').addEventListener('click', () => void loadProviderServers(true));
-        byId('proton-reload').addEventListener('click', () => void loadProtonServers());
-        byId('proton-tier').addEventListener('change', () => void loadProtonServers());
-        for (const id of ['proton-profile', 'proton-country', 'proton-city', 'proton-server']) {
-            byId(id).addEventListener('change', renderProton);
-        }
-        function switchProton(control, server) {
+        byId('proton-profile').addEventListener('change', renderProton);
+        function restoreProton(control) {
             if (state.provider !== 'proton' || control.hidden || control.disabled) return;
-            const payload = {profile: byId('proton-profile').value, server};
-            if (server !== 'original') payload.tier = byId('proton-tier').value;
-            void mutate(control, () => api('switchProtonServer', payload), 'Proton gateway saved.',
+            const payload = {profile: byId('proton-profile').value, server: 'original'};
+            void mutate(control, () => api('switchProtonServer', payload), 'Imported Proton gateway restored.',
                 () => state.tests.delete('exit:' + payload.profile), async () => {
                     await refreshSignInStatus();
                     const saved = protonProfiles().some((profile) => profile.id === payload.profile &&
-                        (server === 'original' ? !profile.providerLocation : profile.providerLocation === server));
+                        !profile.providerLocation);
                     if (saved) state.tests.delete('exit:' + payload.profile);
                     return saved;
                 }).then(renderProvider);
         }
-        byId('proton-restore').addEventListener('click', (event) => switchProton(event.currentTarget, 'original'));
+        byId('proton-restore').addEventListener('click', (event) => restoreProton(event.currentTarget));
         byId('proton-remove').addEventListener('click', (event) => {
             const profile = protonProfiles().find((item) => item.id === byId('proton-profile').value);
             if (profile && !state.busy) removeProfile(profile, event.currentTarget);
-        });
-        byId('proton-form').addEventListener('submit', (event) => {
-            event.preventDefault();
-            switchProton(byId('proton-switch'), byId('proton-server').value);
         });
         function resetProtonReplacement() {
             byId('proton-credentials').open = false;
@@ -3621,9 +3578,7 @@
         }
 
         function protonConfigOptions(action) {
-            const gateway = byId('proton-' + action + '-gateway').value;
             return {
-                ...(gateway ? {server: gateway, tier: byId('proton-tier').value} : {}),
                 ...(byId('proton-' + action + '-ipv4').checked ? {ipv4Only: '1'} : {})
             };
         }

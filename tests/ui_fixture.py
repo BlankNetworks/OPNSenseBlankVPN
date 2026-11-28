@@ -55,7 +55,7 @@ def main():
         for size in ("320,800", "390,844", "900,900", "1280,900"):
             result = subprocess.run(
                 [args.chromium, *sandbox_flags, "--headless", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run",
-                 "--no-default-browser-check", f"--user-data-dir={root / 'profile'}",
+                 "--no-default-browser-check", f"--user-data-dir={root / ('profile-' + size.replace(',', '-'))}",
                  "--virtual-time-budget=5000", f"--window-size={size}", "--dump-dom", path.as_uri()],
                 capture_output=True,
                 text=True,

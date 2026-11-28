@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.78" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.78" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.79" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.79" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -29,8 +29,8 @@
         </div>
         <button id="bv-message-dismiss" type="button" aria-label="Dismiss error" hidden>×</button>
     </div>
-    <div id="bv-dashboard-status" class="alert alert-warning">
-        <span id="bv-dashboard-detail" role="status">Loading saved settings…</span>
+    <div id="bv-dashboard-status" class="alert alert-warning" hidden>
+        <span id="bv-dashboard-detail" role="status"></span>
         <button id="bv-dashboard-retry" type="button" class="btn btn-default" hidden>Retry</button>
     </div>
     <ul id="bv-warnings" class="alert alert-warning bv-warnings" hidden></ul>
@@ -115,10 +115,10 @@
                     <ol>
                         <li><a href="https://account.protonvpn.com/" target="_blank" rel="noopener noreferrer">Sign in to Proton VPN</a> in your browser.</li>
                         <li>Open Downloads → WireGuard configuration. Create a router configuration and download its .conf file. The file contains your private WireGuard key; keep it private.</li>
-                        <li>Open Upload router config below, choose the file, name the tunnel, and add it to Blank VPN.</li>
-                        <li>When Proton revokes a configuration, upload a replacement for the selected tunnel. You can also remove the tunnel manually.</li>
+                        <li>Open Upload router config below, choose the file, name the tunnel, and add it to Blank VPN. The tunnel uses the server specified in the file.</li>
+                        <li>To change location or renew a revoked configuration, generate a new config for that server and upload it as a replacement for the selected tunnel. You can also remove the tunnel manually.</li>
                     </ol>
-                    <p class="text-muted">Free: use one active Proton connection; replace its router config when needed. Paid: keep valid tunnels and add a separate router config for each simultaneous connection. Your website sign-in is separate from the saved router config. Blank VPN keeps saved credentials if an account expires or a server is offline, until you replace or remove them. If you use OpenVPN, configure it in OPNsense and attach its gateway below.</p>
+                    <p class="text-muted">Free: use one active Proton connection; replace its router config when needed. Paid: keep valid tunnels and add a separate router config for each simultaneous connection. Proton router keys are tied to their downloaded configuration, so a new location requires a new file. Your website sign-in is separate from the saved router config. Blank VPN keeps saved credentials if an account expires or a server is offline, until you replace or remove them. If you use OpenVPN, configure it in OPNsense and attach its gateway below.</p>
                 </div>
                 <div id="bv-proton-manage" hidden>
                     <div class="bv-fields">
@@ -130,43 +130,22 @@
                         <button id="bv-proton-remove" type="button" class="btn btn-default">Remove selected tunnel</button>
                     </div>
                 </div>
-                <form id="bv-proton-form" hidden>
-                    <div class="bv-fields">
-                        <label>Server list
-                            <select id="bv-proton-tier" class="form-control">
-                                <option value="free">Free servers</option>
-                                <option value="plus">Plus servers (paid plan)</option>
-                            </select>
-                        </label>
-                    </div>
+                <div id="bv-proton-form" hidden>
                     <div class="bv-actions">
                         <p id="bv-proton-current" class="text-muted"></p>
                         <button id="bv-proton-restore" type="button" class="btn btn-default" hidden>Restore imported gateway</button>
                     </div>
-                    <div class="bv-fields">
-                        <label>Country <select id="bv-proton-country" class="form-control" required></select></label>
-                        <label>City <select id="bv-proton-city" class="form-control"></select></label>
-                        <label>Server <select id="bv-proton-server" class="form-control" required></select></label>
-                    </div>
-                    <div class="bv-actions">
-                        <button id="bv-proton-switch" type="submit" class="btn btn-primary" disabled>Switch server</button>
-                        <button id="bv-proton-reload" type="button" class="btn btn-default">Reload server list</button>
-                    </div>
-                    <p id="bv-proton-status" class="text-muted" role="status"></p>
-                </form>
+                </div>
                 <details id="bv-proton-credentials" hidden>
                     <summary>Upload replacement router config</summary>
                     <form id="bv-proton-replace">
                         <p id="bv-proton-replace-target"></p>
-                        <p class="text-muted">Download a new WireGuard configuration from the Proton account you want to use. The selected tunnel and its assigned devices and services will use those credentials. To override the file’s gateway, first choose a server below.</p>
+                        <p class="text-muted">Download a new WireGuard configuration for the desired server from Proton. Replacing this tunnel keeps its name and routing assignments while using the new file’s key and server.</p>
                         <label>New WireGuard file
                             <input id="bv-proton-replace-file" type="file" accept=".conf,.txt" class="form-control">
                         </label>
                         <label>New WireGuard configuration
                             <textarea id="bv-proton-replace-config" maxlength="16384" rows="5" spellcheck="false" autocomplete="off" class="form-control bv-config-text" required></textarea>
-                        </label>
-                        <label>Gateway for this tunnel
-                            <select id="bv-proton-replace-gateway" class="form-control"><option value="">Gateway from the configuration</option></select>
                         </label>
                         <label class="bv-check"><input id="bv-proton-replace-ipv4" type="checkbox"> Use IPv4 only for this tunnel</label>
                         <button id="bv-proton-replace-save" type="submit" class="btn btn-primary">Upload replacement config</button>
@@ -230,7 +209,7 @@
                 <details id="bv-provider-manual">
                     <summary id="bv-provider-manual-label">Add from a VPN configuration</summary>
                     <form id="bv-provider-import">
-                        <p id="bv-proton-add-help" class="text-muted" hidden>Give the new tunnel its own name and upload a freshly generated Proton configuration. Use the gateway in the file, or choose a gateway from the server list below. Assign each tunnel in Network Settings.</p>
+                        <p id="bv-proton-add-help" class="text-muted" hidden>Give the new tunnel its own name and upload a freshly generated Proton configuration for its server. Assign each tunnel in Network Settings.</p>
                         <div class="bv-fields">
                             <label>Tunnel name
                                 <input id="bv-import-name" type="text" maxlength="64" class="form-control" required>
@@ -246,16 +225,13 @@
                             <textarea id="bv-import-config" maxlength="16384" rows="5" spellcheck="false" class="form-control bv-config-text" required></textarea>
                         </label>
                         <div id="bv-proton-import-options" hidden>
-                            <label>Gateway for this tunnel
-                                <select id="bv-proton-import-gateway" class="form-control"><option value="">Gateway from the configuration</option></select>
-                            </label>
                             <label class="bv-check"><input id="bv-proton-import-ipv4" type="checkbox"> Use IPv4 only for this tunnel</label>
                         </div>
                         <button id="bv-import-save" type="submit" class="btn btn-primary">Import WireGuard</button>
                     </form>
                     <form id="bv-provider-native">
                         <h4>Attach existing OPNsense VPN gateway</h4>
-                        <p class="text-muted">For OpenVPN or an existing WireGuard tunnel, configure it in OPNsense, assign it an IPv4 gateway, then attach it here. Server switching from the Proton list uses an imported WireGuard router config.</p>
+                        <p class="text-muted">For OpenVPN or an existing WireGuard tunnel, configure it in OPNsense, assign it an IPv4 gateway, then attach it here. Change its server using the provider's configuration and OPNsense.</p>
                         <div class="bv-fields">
                             <label>Tunnel name
                                 <input id="bv-native-name" type="text" maxlength="64" class="form-control" required>

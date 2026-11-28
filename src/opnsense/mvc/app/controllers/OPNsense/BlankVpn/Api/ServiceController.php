@@ -947,16 +947,11 @@ class ServiceController extends ApiControllerBase
         }, true, true, true);
     }
 
-    private function selectedProtonRelay(string $location): ?array
+    private function requireImportedProtonGateway(): void
     {
-        if ($location === 'original') {
-            return null;
+        if ($this->input('server', 128, 'original') !== 'original') {
+            throw new \DomainException('Download a WireGuard configuration for the new Proton server and upload it. Proton router keys cannot be moved between servers.');
         }
-        $servers = (new VpnProviders())->protonServers($this->input('tier', 8, 'free'));
-        if (!isset($servers[$location])) {
-            throw new \DomainException('Refresh the Proton VPN server list and choose a listed server.');
-        }
-        return VpnProviders::protonRelay($servers[$location]);
     }
 
     private function allocateProton(BlankVpn $model, array $config, array $previous = []): array
@@ -972,36 +967,24 @@ class ServiceController extends ApiControllerBase
     private function updateProtonProfile(?array $config): array
     {
         $id = $this->input('profile', 64);
-        $location = $this->input('server', 128, $config === null ? '' : 'original');
-        $relay = $this->selectedProtonRelay($location);
-        return Operations::exclusive(function () use ($id, $location, $relay, $config) {
-            $result = Operations::change(function (BlankVpn $model) use ($id, $location, $relay, $config) {
+        $this->requireImportedProtonGateway();
+        return Operations::exclusive(function () use ($id, $config) {
+            $result = Operations::change(function (BlankVpn $model) use ($id, $config) {
                 $profile = Policy::profiles($model)[$id] ?? null;
                 if (($profile['provider'] ?? '') !== 'proton' || $profile['relay'] !== '') {
                     throw new \DomainException('Choose a Proton VPN WireGuard profile imported in Blank VPN & Proxy.');
                 }
                 if ($config === null) {
-                    if (!empty($profile['pskFingerprint'])) {
-                        throw new \DomainException('Switching servers requires a Proton-issued WireGuard profile without a preshared key.');
-                    }
                     $original = $profile['protonOriginalPeer'] ??
                         ['ipv4' => $profile['endpoint'], 'port' => $profile['port'], 'publicKey' => $profile['peerKey']];
-                    $updated = WireGuard::retarget($profile, $relay ?? $original);
+                    $updated = WireGuard::retarget($profile, $original);
                 } else {
                     $config = $this->allocateProton($model, $config, $profile);
                     $original = array_intersect_key($config, array_flip(['host', 'port', 'publicKey']));
-                    $updated = WireGuard::replaceProton($profile, $config, $relay ?? $original);
+                    $updated = WireGuard::replaceProton($profile, $config, $original);
                 }
                 $changed = $profile !== $updated;
-                if ($relay === null) {
-                    unset($updated['protonOriginalPeer'], $updated['providerLocation'], $updated['providerServer']);
-                } else {
-                    if ($changed || $config !== null) {
-                        $updated['protonOriginalPeer'] = $original;
-                    }
-                    $updated['providerLocation'] = $location;
-                    $updated['providerServer'] = $relay['name'];
-                }
+                unset($updated['protonOriginalPeer'], $updated['providerLocation'], $updated['providerServer']);
                 $ownership = array_diff_key($updated, array_flip(['id', 'name', 'relay']));
                 $model->profiles->profile->getChild($id)->ownership = json_encode($ownership, JSON_THROW_ON_ERROR);
                 return $changed && empty($profile['disabled'])
@@ -1012,7 +995,7 @@ class ServiceController extends ApiControllerBase
                 $this->clearPeerProbe($id);
             }
             return ['profile' => $id, 'message' => $config !== null ? 'Proton VPN credentials updated.'
-                : ($relay === null ? 'Original Proton VPN server restored.' : 'Proton VPN server selection saved.')];
+                : 'Original Proton VPN server restored.'];
         });
     }
 
@@ -1197,13 +1180,7 @@ class ServiceController extends ApiControllerBase
             $provider = VpnProviders::validate($this->input('provider', 32, 'other'));
             $location = '';
             if ($provider === 'proton') {
-                $selected = $this->input('server', 128, 'original');
-                $relay = $this->selectedProtonRelay($selected);
-                if ($relay !== null) {
-                    $identity['protonOriginalPeer'] = array_intersect_key($config, array_flip(['host', 'port', 'publicKey']));
-                    $config = array_replace($config, $relay);
-                    $location = $selected;
-                }
+                $this->requireImportedProtonGateway();
             }
             return $this->addProfile($this->name(), '', $identity, $config, $dnsPort, $provider, $location);
         }), true, true, true);
