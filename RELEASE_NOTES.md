@@ -1,3 +1,8 @@
+## 0.8.84
+
+- Add a short post-install checklist for Local, OpenVPN, and Tailscale routing. The in-app Tailscale Guide now lists every nondefault exit-node, DNS, and peer-routing setting needed for protected clients.
+- Record the post-restart DNS leak retest and the saved OPNsense Tailscale DNS setting.
+
 ## 0.8.83
 
 - Explain the DNS setting required for protected Tailscale exit-node clients. The Tailscale guide now calls out the tailnet-wide override and the router-side DNS preference. Document the live DNS leak and its verified repair on the test iPhone.

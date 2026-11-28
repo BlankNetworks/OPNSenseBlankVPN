@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.83" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.83" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.84" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.84" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -759,8 +759,13 @@
                 <a id="bv-native-tailscale" class="btn btn-default" href="/ui/tailscale/settings" hidden>Open OPNsense Tailscale settings</a>
                 <a href="https://tailscale.com/docs/install/opnsense" target="_blank" rel="noopener noreferrer">Tailscale setup guide</a>
             </div>
-            <p>To reach your home network while away, advertise the home subnets in OPNsense Tailscale settings and approve the routes in Tailscale. Enable and approve the exit node there to send internet traffic through home.</p>
-            <p>For a protected exit-node client, add this router's Tailscale IP as a global nameserver in the Tailscale admin console, enable <strong>Use with exit node</strong> and <strong>Override DNS servers</strong>, then test DNS from the client. The override sends DNS from every tailnet device to this router. On the router, turn off <strong>Use Tailscale DNS</strong> to avoid a DNS loop.</p>
+            <ol>
+                <li>In OPNsense Tailscale settings, enable <strong>Advertise Exit Node</strong> and advanced <strong>Disable SNAT</strong>. Turn off <strong>Accept DNS</strong>, then Apply. Applying restarts Tailscale.</li>
+                <li>Approve the exit node in Tailscale admin. Add this router's Tailscale IP as a global nameserver and enable <strong>Use with exit node</strong> and <strong>Override DNS servers</strong>. This sends DNS from every tailnet device to the router.</li>
+                <li>On the client, select this router as its exit node and keep <strong>Use Tailscale DNS settings</strong> on. In Blank VPN Network Settings, choose Tailscale coverage and assign a server.</li>
+                <li>From the client, check both its public IP and DNS resolver. Both should use the chosen VPN or proxy path.</li>
+            </ol>
+            <p>If Blank VPN reports that Tailscale still source-NATs peers, run <code>tailscale set --snat-subnet-routes=false</code> in the router shell, then check again after service restarts. To reach home subnets while away, advertise and approve those routes separately.</p>
         </section>
         <section class="bv-panel" aria-labelledby="bv-dashboard-title">
             <h2 id="bv-dashboard-title">Dashboard address</h2>

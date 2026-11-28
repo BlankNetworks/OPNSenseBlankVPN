@@ -35,21 +35,33 @@ The [installer](scripts/install-latest.sh) selects the router's architecture, ve
 
 Tailscale SSH may periodically require a fresh approval if its rule uses **check** mode. A tailnet administrator can change that rule to **accept** if appropriate. [Tailscale SSH check mode](https://tailscale.com/docs/features/tailscale-ssh#check-mode)
 
+### Required setup after installation
+
+The package starts with routing disabled. Choose the path you use; Tailscale settings are needed only for Tailscale clients.
+
+| Path | Changes to make |
+| --- | --- |
+| Local VPN or proxy | Add a server in **VPN Login** or **Proxy Login**. In **Network Settings**, select **Local**, choose the LAN/VLAN interface and coverage, assign the server, then enable routing. See [Choose routing coverage](#choose-routing-coverage). |
+| Existing OpenVPN tunnel | First configure a working OpenVPN client and gateway in OPNsense, then attach the gateway in **VPN Login** and assign it in **Network Settings**. Blank VPN does not create the OpenVPN client. |
+| Tailscale exit-node client | Install and connect Tailscale separately. In OPNsense Tailscale settings, enable **Advertise Exit Node** and advanced **Disable SNAT**, and turn off **Accept DNS**. Approve the exit node in Tailscale admin and select it on the client. Add the router's Tailscale IP as a global nameserver with **Use with exit node** and **Override DNS servers** enabled. Then choose **Tailscale** coverage and assign a server in Blank VPN. See [Assign a Tailscale peer](#assign-a-tailscale-peer). |
+
+For Tailscale, the DNS override changes DNS for every device in the tailnet, including devices without a Blank VPN routing rule. Those devices must be able to reach this router. Check the selected client's web IP and DNS resolver after setup. If the browser uses Secure DNS or another encrypted resolver, configure that separately; the router's port 53 redirect cannot select its provider.
+
 ### Pin a version
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.83** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.84** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.83.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.83/scripts/install.sh && sha256 -c 045216eb399698f15c023a0c38fe5730e35d12a83e148005e3d095e4bc20f152 /tmp/blankvpn-install-0.8.83.sh && sh /tmp/blankvpn-install-0.8.83.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.84.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.84/scripts/install.sh && sha256 -c 5045333ad1c98acde998bd6d76a473711a35a00bb36b79b2826d256d60199e09 /tmp/blankvpn-install-0.8.84.sh && sh /tmp/blankvpn-install-0.8.84.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.83 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.83), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.84 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.84), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -292,7 +304,7 @@ For YouTube, choose the **YouTube** preset to include the video, image, and API 
 
 ### Assign a Tailscale peer
 
-From the LAN or console, open **VPN → Tailscale → Settings**. Use Tailscale 1.104.2 or newer and enable **Advertise Exit Node**. Applying Tailscale settings restarts its service, so keep an independent management path available. Approve OPNsense as an exit node in Tailscale admin and select it on a test client. Confirm numeric-IP internet access and DNS from that client before enabling a Blank VPN & Proxy Tailscale policy. Tailscale SSH to the router does not prove exit-node internet forwarding. [Tailscale exit node setup](https://tailscale.com/docs/features/exit-nodes/how-to/setup)
+From the LAN or console, open **VPN → Tailscale → Settings**. Use Tailscale 1.104.2 or newer, enable **Advertise Exit Node** and advanced **Disable SNAT**, and turn off **Accept DNS**. Apply the changes; this restarts Tailscale. Approve OPNsense as an exit node in Tailscale admin and select it on a test client. Confirm numeric-IP internet access and DNS from that client before enabling a Blank VPN & Proxy Tailscale policy. Tailscale SSH to the router does not prove exit-node internet forwarding. [Tailscale exit node setup](https://tailscale.com/docs/features/exit-nodes/how-to/setup)
 
 Blank VPN & Proxy can route Tailscale peers only when their decrypted packets reach the FreeBSD kernel and PF on `tailscale0` with the peer's source address. The **Disable SNAT** switch in os-tailscale 1.4 opts into a kernel path, but [an open upstream issue](https://github.com/opnsense/plugins/issues/5878) reports that it does not pass the no-SNAT flag or register the PF anchor required by that path. Blank VPN registers the PF anchor and checks the daemon's live `NoSNAT` preference. After applying **Disable SNAT** from the LAN or console, run `tailscale set --snat-subnet-routes=false` there if Blank VPN reports that Tailscale is still source-NATing peers. [os-tailscale also reapplies `tailscale up` on service starts](https://github.com/opnsense/plugins/issues/5631), so check Blank VPN's Tailscale readiness after a router reboot or Tailscale settings change and repeat the command if needed. Verify actual `tailscale0` ingress, PF rules and states, NAT, and return packets on the installed plugin version before relying on a Tailscale Kill Switch. Leave Tailscale management settings unchanged during initial diagnosis.
 
@@ -302,7 +314,7 @@ In Blank VPN & Proxy, open **Tailscale Guide** for connection details. After con
 
 With **Only Devices I choose**, a peer without an active rule uses the local ISP through the exit node, subject to ordinary OPNsense firewall rules. A paused peer rule has the same default. Other peers' Full, Multi-Path, and Kill Switch settings do not apply to it. The router source-NATs that peer's IPv4 traffic on the WAN. If the WAN has no IPv6 gateway, public IPv6 is unavailable; clients should use IPv4. In a live iPhone test on 0.8.44, pausing its Full rule produced an ISP exit address and successfully loaded both a numeric-IP page and `example.com`; restoring the rule reinstated its VPN route. The FreeBSD PF regression test covers a Full peer, a Multi-Path peer, and an unassigned peer together.
 
-To protect DNS for an exit-node client, add the OPNsense Tailscale IP as a global nameserver in the Tailscale admin console. Enable **Use with exit node** and **Override DNS servers**. On OPNsense, run `tailscale set --accept-dns=false` to prevent a DNS loop. This override makes every tailnet device depend on this router for DNS while Tailscale is connected. [Tailscale nameservers with exit nodes](https://tailscale.com/docs/reference/dns-in-tailscale#nameservers-and-exit-nodes)
+To protect DNS for an exit-node client, add the OPNsense Tailscale IP as a global nameserver in the Tailscale admin console. Enable **Use with exit node** and **Override DNS servers**. Keep **Accept DNS** off in OPNsense Tailscale settings so the router does not refer DNS back to itself. If the live Tailscale preference still reports DNS acceptance, run `tailscale set --accept-dns=false` in the router shell and verify the saved OPNsense setting before a reboot. This override makes every tailnet device depend on this router for DNS while Tailscale is connected. [Tailscale nameservers with exit nodes](https://tailscale.com/docs/reference/dns-in-tailscale#nameservers-and-exit-nodes)
 
 Run a DNS leak test on an assigned client. Confirm its DNS server belongs to the selected VPN or proxy, as well as checking its public web IP. Tailscale's default exit-node DNS can use the router's WAN resolver without passing through Blank VPN's per-device DNS redirect. Browser Secure DNS can also bypass ordinary port 53 DNS; turn it off while testing.
 
