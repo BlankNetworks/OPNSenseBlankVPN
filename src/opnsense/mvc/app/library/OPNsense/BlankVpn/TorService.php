@@ -93,6 +93,7 @@ final class TorService
             $general->socks_listen_port = (string)$port;
         }
         $general->enabled = $enabled || $host ? '1' : '0';
+        self::prepareGeneral($general);
         self::ensureControlKey($general);
         self::saveModels($general);
         self::apply($enabled || $host);
@@ -133,6 +134,7 @@ final class TorService
         $relay->exitenabled = $enabled ? '1' : '0';
         $client = self::clientEnabled();
         $general->enabled = $client || $enabled ? '1' : '0';
+        self::prepareGeneral($general);
         self::ensureControlKey($general);
         self::saveModels($general, $relay, $policy);
         self::apply($client || $enabled);
@@ -222,6 +224,17 @@ final class TorService
         }
         $general->control_port_password = $keys['control_password'];
         $general->control_port_password_hashed = $keys['hashed_control_password'];
+    }
+
+    private static function prepareGeneral(General $general): void
+    {
+        // os-tor 1.10 declares "notifications" as the default for these fields,
+        // but its option list accepts "notice". A fresh model cannot save as-is.
+        foreach (['logfilelevel', 'sysloglevel'] as $field) {
+            if (!in_array((string)$general->$field, ['err', 'warn', 'notice', 'info', 'debug'], true)) {
+                $general->$field = 'notice';
+            }
+        }
     }
 
     private static function restrictedExitPolicy(): ACLExitPolicy
