@@ -769,14 +769,29 @@ final class Firewall
         ], $wan);
     }
 
-    private static function registerTailnetDnsAccess(Plugin $firewall): void
+    private static function registerTailnetDnsAccess(Plugin $firewall, ?string $address = null): void
     {
         // Tailnet DNS clients need to reach the router even when Blank VPN routing is disabled.
         // Protected peers are redirected or blocked by earlier quick rules.
+        if ($address === null) {
+            $address = '';
+            foreach ((net_get_interfaces() ?: [])[Policy::TAILSCALE_DEVICE]['unicast'] ?? [] as $entry) {
+                $candidate = (string)($entry['address'] ?? '');
+                if (filter_var($candidate, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) &&
+                    Policy::tailnetAddress($candidate)) {
+                    $address = $candidate;
+                    break;
+                }
+            }
+        }
+        if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ||
+            !Policy::tailnetAddress($address)) {
+            return;
+        }
         $firewall->registerFilterRule(self::TAILNET_DEFAULT_PRIORITY, [
             'type' => 'pass', 'direction' => 'in', 'interface' => Policy::TAILSCALE_DEVICE,
             'ipprotocol' => 'inet', 'protocol' => 'tcp/udp',
-            'from' => Policy::TAILSCALE_V4, 'to' => Policy::TAILSCALE_DEVICE . 'ip',
+            'from' => Policy::TAILSCALE_V4, 'to' => $address,
             'to_port' => '53', 'quick' => true, 'statetype' => 'keep',
             'disablereplyto' => true, 'state-policy' => 'floating',
             'label' => Policy::marker('tailnet_dns_access', Policy::TAILSCALE_DEVICE)
