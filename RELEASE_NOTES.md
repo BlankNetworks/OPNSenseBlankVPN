@@ -1,3 +1,7 @@
+## 0.8.91
+
+- Put the NymVPN and Orchid compatibility details on the VPN Login page. Explain why their decentralized networks cannot currently be signed into or imported as static WireGuard files on OPNsense, with links to each provider's documentation.
+
 ## 0.8.90
 
 - Clarify that URnetwork website sign-in does not sign the router into URnetwork. Show how to use a hosted HTTPS proxy on any plan, a SOCKS5 proxy on UR Pro, or a UR Pro WireGuard profile through the existing manual import controls. No native UR Connect session is claimed.

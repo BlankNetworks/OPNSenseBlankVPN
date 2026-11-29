@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.90" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.90" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.91" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.91" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -270,6 +270,11 @@
                 </details>
             </div>
         </section>
+        <details class="bv-panel">
+            <summary>NymVPN and Orchid compatibility</summary>
+            <p><strong>NymVPN:</strong> Blank VPN cannot sign in or connect to NymVPN on OPNsense today. NymVPN does not export standalone WireGuard or OpenVPN files because its client rotates zk-nym credentials. A community OpenWRT package runs the full client, but it cannot be installed as an OPNsense package. <a href="https://support.nym.com/hc/en-us/articles/22692547666193-What-devices-and-operating-systems-does-NymVPN-support" target="_blank" rel="noopener noreferrer">NymVPN router support</a></p>
+            <p><strong>Orchid:</strong> Blank VPN cannot sign in or connect to Orchid's decentralized provider network today. Orchid's WireGuard and OpenVPN options bring other VPN providers <em>into Orchid</em>; they are not Orchid server profiles for import here. Its native protocol also handles provider selection and nanopayments, so it needs a dedicated FreeBSD client integration. <a href="https://docs.orchid.com/en/latest/using-orchid/" target="_blank" rel="noopener noreferrer">Orchid client guide</a></p>
+        </details>
         <section class="bv-panel" aria-labelledby="bv-saved-vpn-title">
             <h2 id="bv-saved-vpn-title">Saved VPN servers</h2>
             <p class="text-muted">Use Network Settings to assign a saved server to devices or a whole network.</p>
