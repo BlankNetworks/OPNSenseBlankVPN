@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.89** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.90** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.89.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.89/scripts/install.sh && sha256 -c 60304ad8af0b5f1aa8622dcbfa03bddad92c47b7417806724be17b3ce3a5b838 /tmp/blankvpn-install-0.8.89.sh && sh /tmp/blankvpn-install-0.8.89.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.90.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.90/scripts/install.sh && sha256 -c 671fec62ab559eaf342bcf817b742444eee551c2327f44d31dcb98a981376624 /tmp/blankvpn-install-0.8.90.sh && sh /tmp/blankvpn-install-0.8.90.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.89 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.89), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.90 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.90), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -203,7 +203,7 @@ The dashboard reads the router's selected language and supports all 20 OPNsense 
 | NordVPN | Sign in with a [NordVPN router login token](https://support.nordvpn.com/hc/en-us/articles/45535038276753-How-to-generate-a-NordVPN-login-token-to-connect-to-a-VPN-server-on-a-router). The first NordLynx server uses native WireGuard. Additional NordLynx servers use isolated WireGuard sessions in Mihomo, with TCP/UDP forwarding and the same eight active slots shared with proxies. |
 | Private Internet Access | Sign in with your PIA username and password. Choose a region to register a local WireGuard key. PIA can expire a registration after inactivity or server restart. Re-add the tunnel if needed. [PIA manual connections](https://github.com/pia-foss/manual-connections) |
 | Proton VPN | Upload a Proton-issued WireGuard router config for each server. Replace the saved tunnel’s config to change locations, or attach an existing OPNsense OpenVPN gateway. [Change Proton VPN servers](#change-proton-vpn-servers) |
-| URnetwork | With UR Pro, create a hosted WireGuard proxy in the [URnetwork app](https://ur.io/app/proxies), download its `.conf` file, and use **Import WireGuard**. This uses URnetwork's hosted WireGuard bridge; it does not run the native UR Connect client or offer router account sign-in. [URnetwork hosted proxies](https://ur.io/docs/hosted-proxies) |
+| URnetwork | Sign in on [ur.io](https://ur.io/app/proxies). With UR Pro, create a hosted WireGuard proxy, download its `.conf` file, and use **Import WireGuard**. Free and Pro accounts can also add a hosted HTTPS proxy under **Proxy Login**; UR Pro accounts can add SOCKS5. These are hosted bridges, not the native UR Connect client or a Blank VPN account sign-in. [URnetwork hosted proxies](https://ur.io/docs/hosted-proxies) |
 | AirVPN, hide.me, OVPN, Windscribe | Generate a compatible WireGuard profile in the provider portal, then use **Import WireGuard**. You can also attach an existing OPNsense VPN gateway. |
 | ExpressVPN, VyprVPN, Other VPN | Attach a compatible OpenVPN or WireGuard tunnel configured in OPNsense with an assigned IPv4 gateway. Use the provider setup guide in the picker. |
 
@@ -221,7 +221,13 @@ Mysterium account login works without an active plan, but creating or using a tu
 
 The first Mysterium location uses OPNsense WireGuard. Additional locations use isolated WireGuard sessions in Mihomo because Mysterium can assign the same tunnel address to different locations. Install the Mihomo and tun2socks cores before adding a second location. These sessions share the eight active proxy slots. Each added location starts a provider session and counts against Mysterium's simultaneous connection limit. [Mysterium plan limits](https://help.mysteriumvpn.com/en/articles/7959648-frequently-asked-questions-faqs)
 
-NymVPN does not currently provide standalone WireGuard or OpenVPN router profiles. Its rotating credentials and two-hop connection require the NymVPN client. Blank VPN & Proxy cannot sign into NymVPN or establish a native Nym tunnel on OPNsense until that client is ported to FreeBSD and integrated. [NymVPN configuration support](https://support.nym.com/hc/bn/articles/32489677253137-Where-can-I-find-the-NymVPN-WireGuard-configuration-files) · [NymVPN protocols](https://support.nym.com/hc/en-us/articles/40285544072593-Does-NymVPN-support-OpenVPN-or-other-protocols)
+### Decentralized networks
+
+**URnetwork:** Blank VPN does not currently sign the router into a URnetwork account. Sign in on [ur.io](https://ur.io/app/proxies), create a hosted proxy, then add its connection details to Blank VPN. For a WireGuard tunnel, UR Pro provides a downloadable `.conf` file: use **VPN Login → URnetwork → Add from a VPN configuration**. For a hosted HTTPS proxy on any plan, use **Proxy Login → Add a proxy manually → HTTPS**. Enter the exact hostname after `https://` in the URnetwork URL, including its token prefix, and its port; leave username and password empty. For UR Pro SOCKS5, choose **SOCKS5**, enter the hostname and port after `@`, use the URL's token as username, and `x` as password. Treat the URL and `.conf` as credentials. These hosted connections do not provide URnetwork's sealed native Connect session. The [Operator API](https://ur.io/docs/api) documents one-time auth-code exchange and persistent API keys, but Blank VPN has not implemented that account flow. A UR Pro account and a live imported tunnel have not been tested on this router. [URnetwork hosted proxies](https://ur.io/docs/hosted-proxies)
+
+**NymVPN:** NymVPN does not provide standalone WireGuard or OpenVPN router profiles. Its rotating zk-nym credentials require the full client. A community OpenWRT package demonstrates a router implementation, but it is not an OPNsense/FreeBSD package. Blank VPN cannot sign into NymVPN or establish a Nym tunnel until the client and its credential rotation are ported and integrated. [NymVPN router support](https://support.nym.com/hc/en-us/articles/22692547666193-What-devices-and-operating-systems-does-NymVPN-support) · [NymVPN configuration support](https://support.nym.com/hc/bn/articles/32489677253137-Where-can-I-find-the-NymVPN-WireGuard-configuration-files)
+
+**Orchid:** Orchid's [client source](https://github.com/OrchidTechnologies/orchid) is open, but an Orchid account connects through Orchid's own protocol, provider directory, and nanopayment system. The WireGuard and OpenVPN options in the Orchid app import **other VPN services into Orchid**; they are not Orchid server profiles that Blank VPN can import. Native Orchid support would require a FreeBSD client port and integration of its account, directory, payment, and tunnel lifecycle. Blank VPN does not offer Orchid sign-in or Orchid-network routing today. [Orchid client guide](https://docs.orchid.com/en/latest/using-orchid/)
 
 Under **Devices and Routing Rules**, choose a saved server in a Local or Tailscale device's **Server** dropdown and press **Save** to apply it. **Cancel** discards an unsaved choice. **Edit** opens the full rule form for routing mode, Kill Switch, DHCP reservation, and other advanced settings. A new device gets a Full rule when its inline server is saved; a DHCP lease may require the displayed reservation confirmation. Changing the server of an existing **Base VPN + Multi-Path** rule keeps that mode and its destination overrides. Multi-Path-only, blocked, paused, and Whole-Network policies require their corresponding advanced controls before a device server can be changed.
 

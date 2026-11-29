@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.89" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.89-2" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.90" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.90" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -124,12 +124,13 @@
                 <div id="bv-urnetwork-walkthrough" hidden>
                     <h4>URnetwork router setup</h4>
                     <ol>
-                        <li><a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Sign in to URnetwork</a> and open Proxies. A UR Pro plan is required for WireGuard.</li>
-                        <li>Create a WireGuard proxy for the location you want and download its .conf file. Keep the file private; it contains the router's connection key.</li>
-                        <li>Open <strong>Add from a VPN configuration</strong> below and import the file. Then assign the saved tunnel in Network Settings.</li>
-                        <li>If URnetwork removes or rotates that proxy, create a fresh file and replace the old tunnel manually.</li>
+                        <li><a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Sign in on the URnetwork website</a> and open Proxies. This website sign-in does not sign the router in.</li>
+                        <li>For a VPN tunnel, UR Pro is required. Create a WireGuard proxy for your location and download its .conf file. Keep the file private; it contains the router's connection key.</li>
+                        <li>Open <strong>Add from a VPN configuration</strong> below, import that file, then assign the saved tunnel in Network Settings.</li>
+                        <li>For a proxy on any plan, create an HTTPS proxy on ur.io. Under <strong>Proxy Login → Add a proxy manually</strong>, choose HTTPS, enter the hostname including its token prefix and the port from the URL, and leave username and password empty. UR Pro also offers SOCKS5: enter its host and port, use the token as username and x as password.</li>
+                        <li>If URnetwork removes or rotates a hosted proxy, replace its saved connection details manually.</li>
                     </ol>
-                    <p class="text-muted">This uses URnetwork's hosted WireGuard bridge. It does not run URnetwork's native connect client or its sealed session on OPNsense.</p>
+                    <p class="text-muted">These are URnetwork hosted connections. Blank VPN does not run its native Connect client, provide a sealed session, or save a URnetwork account login. Treat proxy URLs and WireGuard files as credentials.</p>
                 </div>
                 <div id="bv-proton-downloads" hidden>
                     <h4>Router Config key</h4>

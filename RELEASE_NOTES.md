@@ -1,3 +1,8 @@
+## 0.8.90
+
+- Clarify that URnetwork website sign-in does not sign the router into URnetwork. Show how to use a hosted HTTPS proxy on any plan, a SOCKS5 proxy on UR Pro, or a UR Pro WireGuard profile through the existing manual import controls. No native UR Connect session is claimed.
+- Document the current integration limits for URnetwork, NymVPN, and Orchid, including why Orchid's WireGuard and OpenVPN imports are not Orchid-network profiles.
+
 ## 0.8.89
 
 - Accept Mysterium VPN's Residential WireGuard template on OPNsense. Its live template supplied one IPv4 and one IPv6 tunnel address plus 175 IPv4 CIDRs that cover every address except six infrastructure hosts, and two IPv6 CIDRs that cover the full IPv6 space. The Mysterium adapter verifies full-tunnel coverage before converting the routes to OPNsense's managed WireGuard format. It still rejects partial routes. The user added a Residential tunnel on the router and its test passed.
