@@ -1,3 +1,7 @@
+## 0.8.85
+
+- Check Mysterium VPN browser approval automatically while the link is pending and immediately when the user returns to the Blank VPN tab. Recover the saved login if the approval response is lost, and show when the five-minute link expires.
+
 ## 0.8.84
 
 - Add a short post-install checklist for Local, OpenVPN, and Tailscale routing. The in-app Tailscale Guide now lists every nondefault exit-node, DNS, and peer-routing setting needed for protected clients.

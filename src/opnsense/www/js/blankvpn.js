@@ -34,6 +34,8 @@
         const bulkVpnPingConcurrency = 4;
         const bulkProxyPingConcurrency = 2;
         const testDisplays = new WeakMap();
+        let mystPollTimer = null;
+        let mystPollRequest = null;
         let savedProvider = 'mullvad';
         try {
             savedProvider = localStorage.getItem('blankvpn-last-vpn-provider') || 'mullvad';
@@ -457,6 +459,7 @@
 
         function renderProvider() {
             const provider = state.provider;
+            syncMystPolling();
             const details = state.vpnProviders[provider];
             const mullvad = provider === 'mullvad';
             const signedIn = state.providerAccounts[provider] === true && !insecureWebGui;
@@ -497,7 +500,7 @@
             byId('provider-status').textContent = supportedLogin
                 ? insecureWebGui ? translated('Open the OPNsense WebGUI over HTTPS to sign in.')
                     : signedIn ? (ivpn && state.ivpnAuth.message ? state.ivpnAuth.message : translated('Login saved on this router.'))
-                    : browserLogin && pending ? translated('Approve the sign-in in Mysterium VPN, then select Check approval.')
+                    : browserLogin && pending ? translated('Approve the sign-in in Mysterium VPN. This page checks automatically.')
                     : browserLogin && state.mystAuth.status === 'expired' ? translated('The approval link expired. Sign in again.')
                     : ivpn && state.ivpnAuth.message ? state.ivpnAuth.message
                     : translated('Sign in to load the provider’s WireGuard servers.')
@@ -3442,6 +3445,70 @@
             }
         }
 
+        function syncMystPolling(delay = 10000) {
+            const pending = state.provider === 'mysterium' && !insecureWebGui &&
+                state.mystAuth.pending === true && state.providerAccounts.mysterium !== true;
+            if (!pending) {
+                if (mystPollTimer !== null) window.clearTimeout(mystPollTimer);
+                mystPollTimer = null;
+                return;
+            }
+            if (mystPollTimer === null && mystPollRequest === null) {
+                mystPollTimer = window.setTimeout(() => {
+                    mystPollTimer = null;
+                    void pollMystAuth();
+                }, delay);
+            }
+        }
+
+        async function pollMystAuth() {
+            if (mystPollRequest || state.provider !== 'mysterium' || state.mystAuth.pending !== true) return;
+            if (state.busy || !state.dashboardReady) {
+                syncMystPolling(1000);
+                return;
+            }
+            mystPollRequest = (async () => {
+                try {
+                    byId('provider-status').textContent = translated('Checking Mysterium approval…');
+                    const result = await api('mystPollAuth', {});
+                    updateMystAuth(result);
+                    if (result.authenticated) notice('Mysterium VPN login saved.', 'success');
+                    else if (!result.pending) notice('The Mysterium approval link expired. Sign in again.', 'warning');
+                } catch (error) {
+                    if (error.ambiguous) {
+                        try {
+                            await refreshSignInStatus();
+                            if (state.providerAccounts.mysterium === true) {
+                                notice('Mysterium VPN login saved.', 'success');
+                                void loadProviderServers();
+                                return;
+                            }
+                        } catch (_) {
+                            // Keep the poll error when the status check also fails.
+                        }
+                    }
+                    if (state.provider === 'mysterium' && state.mystAuth.pending === true) {
+                        byId('provider-status').textContent = 'Mysterium approval check failed: ' +
+                            errorMessage(error, 'The router did not respond.');
+                    }
+                } finally {
+                    mystPollRequest = null;
+                    syncMystPolling();
+                }
+            })();
+            await mystPollRequest;
+        }
+
+        function pollMystOnReturn() {
+            if (mystPollTimer !== null) window.clearTimeout(mystPollTimer);
+            mystPollTimer = null;
+            void pollMystAuth();
+        }
+        window.addEventListener('focus', pollMystOnReturn);
+        document.addEventListener('visibilitychange', () => {
+            if (!document.hidden) pollMystOnReturn();
+        });
+
         byId('myst-begin').addEventListener('click', (event) => {
             void mutate(event.currentTarget, () => api('mystBeginAuth', {}), translated('Mysterium approval link created.'), updateMystAuth,
                 async () => {
@@ -3450,6 +3517,7 @@
                 });
         });
         byId('myst-poll').addEventListener('click', (event) => {
+            if (mystPollRequest) return;
             void mutate(event.currentTarget, async () => {
                 const result = await api('mystPollAuth', {});
                 return {...result, message: result.authenticated ? 'Mysterium VPN login saved.'

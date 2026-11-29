@@ -1819,8 +1819,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(!bv('myst-approve').hidden && bv('myst-approve').href.startsWith('https://app.mysteriumvpn.com/'),
         'Missing Mysterium approval link.');
-    bv('myst-poll').click();
+    window.dispatchEvent(new Event('focus'));
     await wait();
+    assert(requests.some(x => x.action === 'mystPollAuth') && reply.dashboard.providerAccounts.mysterium &&
+        !bv('provider-server-form').hidden, 'Mysterium approval must be checked when the user returns to Blank VPN.');
     bv('provider-server').value = 'myst-loc';
     bv('provider-server').dispatchEvent(new Event('change'));
     bv('provider-name').value = 'Mysterium New York';
