@@ -208,9 +208,12 @@ class MystVpn
             throw new RuntimeException('Mysterium did not return a compatible WireGuard configuration template.');
         }
         try {
-            $config = (new Mullvad())->parseConfig(str_replace('%private_key%', $privateKey, $template), $dnsOverride);
+            $config = (new Mullvad())->parseConfig(self::normalizeTunnelAddresses(
+                str_replace('%private_key%', $privateKey, $template)
+            ), $dnsOverride);
         } catch (\InvalidArgumentException $error) {
-            throw new RuntimeException('The Mysterium WireGuard template is incompatible with the router: ' . $error->getMessage());
+            throw new RuntimeException('The Mysterium WireGuard template is incompatible with the router: '
+                . $error->getMessage() . self::addressShape($template));
         }
         $host = $config['host'];
         $ip = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? $host : $this->resolveIpv4($host);
@@ -228,6 +231,38 @@ class MystVpn
             'exitIp' => $attempt['exitIp'],
             'provisionReceipt' => $attempt['receipt'],
         ];
+    }
+
+    private static function normalizeTunnelAddresses(string $config): string
+    {
+        return preg_replace_callback('/^(\h*Address\h*=\h*)([^\r\n#]+)([^\r\n]*)$/mi', static function (array $match): string {
+            $addresses = array_map('trim', explode(',', $match[2]));
+            foreach ($addresses as &$address) {
+                if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                    $address .= '/32';
+                } elseif (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+                    $address .= '/128';
+                }
+            }
+            unset($address);
+            return $match[1] . implode(', ', $addresses) . $match[3];
+        }, $config) ?? $config;
+    }
+
+    private static function addressShape(string $template): string
+    {
+        if (preg_match('/^\h*Address\h*=\h*([^\r\n#]+)/mi', $template, $match) !== 1) {
+            return ' No tunnel address was provided.';
+        }
+        $counts = [4 => 0, 6 => 0, 0 => 0];
+        foreach (explode(',', $match[1]) as $item) {
+            $host = trim(explode('/', trim($item), 2)[0]);
+            $family = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? 4
+                : (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ? 6 : 0);
+            ++$counts[$family];
+        }
+        return sprintf(' Mysterium provided %d IPv4, %d IPv6, and %d unrecognized address entries.',
+            $counts[4], $counts[6], $counts[0]);
     }
 
     private function catalog(array &$state, string $ipType, bool $refresh): array

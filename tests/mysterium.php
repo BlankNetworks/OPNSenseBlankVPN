@@ -19,6 +19,7 @@ final class MystFixture extends MystVpn
     public bool $responseLost = false;
     public bool $limitExceeded = false;
     public string $endpoint = '1.1.1.1';
+    public string $address = '10.10.0.2';
     public string $templateOptions = '';
     public string $allowedIps = '0.0.0.0/0';
     public string $targetCity = 'Berlin';
@@ -111,7 +112,7 @@ final class MystFixture extends MystVpn
         $peer = base64_encode(str_repeat('p', 32));
         return [
             'id' => 'fixture-session',
-            'wg_config' => "[Interface]\nPrivateKey = %private_key%\nAddress = 10.10.0.2/24\n"
+            'wg_config' => "[Interface]\nPrivateKey = %private_key%\nAddress = {$this->address}\n"
                 . $this->templateOptions . "\n[Peer]\nPublicKey = " . $peer
                 . "\nAllowedIPs = " . $this->allowedIps . "\nEndpoint = " . $this->endpoint . ":51820\n",
             'exit_ip' => '8.8.4.4',
@@ -198,6 +199,9 @@ try {
     $client->endpoint = '192.168.1.2';
     expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'public IPv4');
     $client->endpoint = '1.1.1.1';
+    $client->address = '10.10.0.2/24, 10.10.0.3/24';
+    expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), '2 IPv4');
+    $client->address = '10.10.0.2';
     $client->templateOptions = "PostUp = bad\n";
     expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'incompatible');
     $client->templateOptions = '';
