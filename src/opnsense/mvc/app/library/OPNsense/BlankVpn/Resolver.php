@@ -75,7 +75,8 @@ final class Resolver
     private static function profilePorts(): array
     {
         return [...self::vpnPorts(),
-            ...range(ProxyRuntime::FIRST_DNS_PORT, ProxyRuntime::FIRST_DNS_PORT + ProxyRuntime::SLOTS - 1)];
+            ...range(ProxyRuntime::FIRST_DNS_PORT, ProxyRuntime::FIRST_DNS_PORT + ProxyRuntime::SLOTS - 1),
+            ProxyRuntime::FIRST_DNS_PORT + ProxyRuntime::TOR_SLOT];
     }
 
     public static function combinedPort(array $profile): int

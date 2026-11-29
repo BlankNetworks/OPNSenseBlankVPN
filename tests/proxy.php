@@ -275,13 +275,19 @@ assertProxy(ProxyCores::uses(['core' => 'xray'], 'mihomo') && !ProxyCores::uses(
     'A core update must only affect the exits that use it.');
 
 $route = ProxyRuntime::route('proxy-exit', 0, proxyNode($ss)['id'], 'test', 'mihomo', 'ss');
+$dedicatedTor = ProxyRuntime::route('tor-exit', ProxyRuntime::TOR_SLOT, ProxyCatalog::torId(),
+    'Tor network', 'mihomo', 'socks5');
+assertProxy($dedicatedTor['interface'] === 'tun211' && $dedicatedTor['dnsPort'] === 46671 &&
+    $dedicatedTor['socksPort'] === 47231,
+    'Tor has a dedicated route with ports outside the eight saved proxy slots.');
 $testSlots = (new ReflectionClassConstant(ProxyRuntime::class, 'TEST_SLOTS'))->getValue();
 $testRoutes = array_map(static fn (int $slot): array => ProxyRuntime::route(
     'proxy-test', $slot, str_repeat('a', 64), 'test', 'mihomo', 'ss'
 ), $testSlots);
 assertProxy($testSlots === [ProxyRuntime::SLOTS, ProxyRuntime::SLOTS + 1] &&
     count(array_unique(array_column($testRoutes, 'socksPort'))) === 2 &&
-    count(array_unique(array_column($testRoutes, 'adapterPort'))) === 2,
+    count(array_unique(array_column($testRoutes, 'adapterPort'))) === 2 &&
+    !in_array($dedicatedTor['socksPort'], array_column($testRoutes, 'socksPort'), true),
     'Bounded parallel proxy pings use separate temporary listener slots beyond the eight saved exits.');
 $chicagoRoute = ProxyRuntime::route('nord-chicago', 1, $chicagoId, 'Nord Chicago', 'mihomo', 'wireguard');
 $tokyoRoute = ProxyRuntime::route('nord-tokyo', 2, $tokyoId, 'Nord Tokyo', 'mihomo', 'wireguard');

@@ -10,6 +10,7 @@ use RuntimeException;
 final class ProxyRuntime
 {
     public const SLOTS = 8;
+    public const TOR_SLOT = 11;
     public const FIRST_DNS_PORT = 46660;
     private const TEST_SLOTS = [self::SLOTS, self::SLOTS + 1];
     private const CONFIG_VERSION = 4;
@@ -38,7 +39,10 @@ final class ProxyRuntime
         foreach ($model->proxyRoutes->route->iterateItems() as $id => $node) {
             $values = Policy::fields($node);
             $slot = (int)$values['slot'];
-            if (!in_array($values['core'] ?? '', ['mihomo', 'xray', 'sing-box'], true) || $slot < 0 || $slot >= self::SLOTS || isset($slots[$slot]) ||
+            $tor = $slot === self::TOR_SLOT && ($values['node'] ?? '') === ProxyCatalog::torId() &&
+                ($values['core'] ?? '') === 'mihomo' && ($values['protocol'] ?? '') === 'socks5';
+            if (!in_array($values['core'] ?? '', ['mihomo', 'xray', 'sing-box'], true) ||
+                (($slot < 0 || $slot >= self::SLOTS) && !$tor) || isset($slots[$slot]) ||
                 !preg_match('/^[a-f0-9]{64}$/D', $values['node'])) {
                 continue;
             }
@@ -295,7 +299,7 @@ final class ProxyRuntime
         $errors = [];
         $active = [];
         $retries = [];
-        for ($slot = 0; $slot < self::SLOTS; $slot++) {
+        foreach ([...range(0, self::SLOTS - 1), self::TOR_SLOT] as $slot) {
             $route = $desired[$slot] ?? null;
             if ($route !== null && self::ready($route)) {
                 $active[] = $route['id'];
@@ -861,7 +865,7 @@ final class ProxyRuntime
                 throw new RuntimeException('A proxy core is still stopping. Retry after it exits.');
             }
         }
-        if ($slot < self::SLOTS && is_string($owner['id'] ?? null)) {
+        if (($slot < self::SLOTS || $slot === self::TOR_SLOT) && is_string($owner['id'] ?? null)) {
             $device = 'tun' . (200 + $slot);
             if (self::ownedInterface(['id' => $owner['id']], self::ifconfig($device))) {
                 Resolver::command(['/sbin/ifconfig', $device, 'destroy']);

@@ -1151,6 +1151,11 @@ namespace {
     checkRouting(\OPNsense\BlankVpn\Resolver::freePort(array_map(
         static fn (int $port): array => ['dnsPort' => $port], range(46651, 46655)
     )) === 46680, 'Additional native profiles use ports outside the service and proxy ranges.');
+    checkRouting(Resolver::allowedPort(\OPNsense\BlankVpn\ProxyRuntime::FIRST_DNS_PORT +
+        \OPNsense\BlankVpn\ProxyRuntime::TOR_SLOT) &&
+        Resolver::allowedPort(Resolver::scopedPort(\OPNsense\BlankVpn\ProxyRuntime::FIRST_DNS_PORT +
+            \OPNsense\BlankVpn\ProxyRuntime::TOR_SLOT, true)),
+        'The dedicated Tor route has distinct local and Tailscale DNS listeners.');
     $blocked = new Plugin();
     $compileDevice->invoke(null, $blocked, $settings, $interfaces, ['device-a' => array_replace($assignment,
         ['mode' => 'blocked', 'profile' => '', 'ipv6' => '2001:db8::23'])], $profiles, [], $diag);

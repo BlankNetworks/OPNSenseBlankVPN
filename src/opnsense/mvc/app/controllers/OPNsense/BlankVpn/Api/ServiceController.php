@@ -2825,8 +2825,17 @@ class ServiceController extends ApiControllerBase
         }
         ProxyRuntime::preflight($node['core']);
         ProxyRuntime::prepareTunnelDriver();
-        $free = array_diff(range(0, ProxyRuntime::SLOTS - 1), array_column($routes, 'slot'));
-        if ($free === []) {
+        $tor = $id === ProxyCatalog::torId() && ($node['provider'] ?? '') === 'tor';
+        if ($tor) {
+            foreach ($model->proxyRoutes->route->iterateItems() as $saved) {
+                if ((int)(Policy::fields($saved)['slot'] ?? -1) === ProxyRuntime::TOR_SLOT) {
+                    throw new \DomainException('The dedicated Tor route slot is already in use.');
+                }
+            }
+        }
+        $free = $tor ? [ProxyRuntime::TOR_SLOT]
+            : array_diff(range(0, ProxyRuntime::SLOTS - 1), array_column($routes, 'slot'));
+        if (!$tor && $free === []) {
             $settings = Policy::settings($model);
             $used = [...$keep, $settings['networkProfile'], $settings['tailnetNetworkProfile']];
             foreach (Policy::assignments($model) as $row) {
