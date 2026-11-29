@@ -181,7 +181,10 @@ jobs:
     needs: [checks, publish]
     if: |
       !cancelled() && needs.checks.result == 'success' &&
-      (needs.publish.result == 'success' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'))
+      (needs.publish.result == 'success' ||
+       (github.ref == 'refs/heads/main' &&
+        (github.event_name == 'workflow_dispatch' ||
+         (github.event_name == 'push' && contains(github.event.head_commit.message, '[redeploy repository]')))))
     runs-on: ubuntu-24.04
     environment:
       name: github-pages
@@ -201,13 +204,13 @@ jobs:
         with:
           persist-credentials: false
       - uses: actions/download-artifact@018cc2cf5baa6db3ef3c5f8a56943fffe632ef53 # v6
-        if: github.event_name != 'workflow_dispatch'
+        if: needs.publish.result == 'success'
         with:
           pattern: blank-vpn-release-*
           path: dist
           merge-multiple: true
       - name: Retrieve the published release for repository redeployment
-        if: github.event_name == 'workflow_dispatch'
+        if: needs.publish.result != 'success'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
