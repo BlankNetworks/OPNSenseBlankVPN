@@ -130,9 +130,12 @@ class MystVpn
                 throw new DomainException('Refresh the Mysterium location list and choose an available location.');
             }
             $previous = $state['target'] ?? null;
-            $privateKey = $state['privateKey'] ?? $this->generateKey();
+            // A saved exit owns its WireGuard key. A new location must not reset a
+            // different exit that is already in use on this router.
+            $reuse = $previous === $target && isset($state['privateKey']);
+            $privateKey = $reuse ? $state['privateKey'] : $this->generateKey();
             $publicKey = $this->publicKey($privateKey);
-            $reset = $previous !== null && $previous !== $target && isset($state['privateKey']);
+            $reset = $reuse;
             $state['target'] = $target;
             $state['privateKey'] = $privateKey;
             unset($state['attempt']);
@@ -145,7 +148,7 @@ class MystVpn
                 'os_type' => 'linux-cli',
                 'cli_version' => 'dev',
                 'os_version' => 'OPNsense/' . php_uname('r'),
-                // Only replace an explicitly changed target for our saved key.
+                // Replace only an unfinished request for the same key and target.
                 'reset_connection' => $reset,
             ];
             if ($region !== '') {
@@ -192,7 +195,9 @@ class MystVpn
         }
         $this->locked(function (array $state) use ($receipt): void {
             if (hash_equals($state['attempt']['receipt'] ?? '', $receipt)) {
-                unset($state['attempt']);
+                // The saved OPNsense profile now owns this key. Clear setup state so
+                // the next Add server request creates an independent identity.
+                unset($state['attempt'], $state['target'], $state['privateKey']);
                 $this->writeState($state);
             }
         });
@@ -235,7 +240,19 @@ class MystVpn
 
     private static function normalizeTunnelAddresses(string $config): string
     {
-        $ipv4Only = preg_match('/^\h*AllowedIPs\h*=\h*0\.0\.0\.0\/0\h*(?:#.*)?\r?$/mi', $config) === 1;
+        $ipv4Only = false;
+        if (preg_match('/^\h*AllowedIPs\h*=\h*([^\r\n#]+)/mi', $config, $match, PREG_OFFSET_CAPTURE) === 1) {
+            $routes = array_map('trim', explode(',', $match[1][0]));
+            $ipv4 = array_values(array_filter($routes, static fn (string $route): bool => !str_contains($route, ':')));
+            $ipv6 = array_values(array_filter($routes, static fn (string $route): bool => str_contains($route, ':')));
+            sort($ipv6);
+            $completeIpv6 = $ipv6 === [] || $ipv6 === ['::/0'] || $ipv6 === ['8000::/1', '::/1'];
+            if ($completeIpv6 && self::nearlyFullIpv4($ipv4)) {
+                $ipv4Only = $ipv6 === [];
+                $canonical = '0.0.0.0/0' . ($ipv4Only ? '' : ', ::/0');
+                $config = substr_replace($config, $canonical, $match[1][1], strlen($match[1][0]));
+            }
+        }
         return preg_replace_callback('/^(\h*Address\h*=\h*)([^\r\n#]+)([^\r\n]*)$/mi', static function (array $match) use ($ipv4Only): string {
             $addresses = array_map('trim', explode(',', $match[2]));
             if ($ipv4Only && count($addresses) === 2) {
@@ -257,6 +274,36 @@ class MystVpn
             unset($address);
             return $match[1] . implode(', ', $addresses) . $match[3];
         }, $config) ?? $config;
+    }
+
+    private static function nearlyFullIpv4(array $routes): bool
+    {
+        if ($routes === [] || count($routes) > 512) {
+            return false;
+        }
+        $ranges = [];
+        foreach ($routes as $route) {
+            if (preg_match('/^([0-9.]+)\/(3[0-2]|[12]?[0-9])$/D', $route, $match) !== 1
+                || filter_var($match[1], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) === false) {
+                return false;
+            }
+            $size = 1 << (32 - (int)$match[2]);
+            $start = unpack('N', inet_pton($match[1]))[1] & ~($size - 1);
+            $ranges[] = [$start, $start + $size - 1];
+        }
+        usort($ranges, static fn (array $a, array $b): int => $a[0] <=> $b[0]);
+        $covered = 0;
+        $last = -1;
+        foreach ($ranges as [$start, $end]) {
+            $first = max($start, $last + 1);
+            if ($end >= $first) {
+                $covered += $end - $first + 1;
+            }
+            $last = max($last, $end);
+        }
+        // The official CLI excludes a few infrastructure host addresses. Router control traffic
+        // follows the underlay WAN, while managed device traffic remains in the full tunnel.
+        return (1 << 32) - $covered <= 32;
     }
 
     private static function addressShape(string $template): string

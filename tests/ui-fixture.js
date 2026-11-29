@@ -46,7 +46,7 @@ const reply = {
         vpnProviders: {mullvad:{name:'Mullvad',login:'mullvad'}, pia:{name:'Private Internet Access',login:'password'},
             hide:{name:'hide.me'}, azire:{name:'AzireVPN',login:'token'}, nord:{name:'NordVPN',login:'token'},
             mysterium:{name:'Mysterium VPN',login:'browser'}, ivpn:{name:'IVPN',login:'account'},
-            proton:{name:'Proton VPN',login:'profile'}},
+            proton:{name:'Proton VPN',login:'profile'}, urnetwork:{name:'URnetwork',login:'profile'}},
         providerAccounts: {pia:false,azire:true},
         proxyCores: {mihomo:true,tun2socks:true,xray:true,"sing-box":true},
         servicePresets: {Netflix:['netflix.com','nflxvideo.net']},
@@ -191,7 +191,9 @@ window.jQuery.ajax = async (request) => {
         return {ok:true, ...reply.dashboard.mystAuth};
     }
     if (action === 'mystLocations') {
-        return {ok:true, locations:[{id:'myst-loc', name:'United States · New York'}]};
+        return {ok:true, locations:data.ipType === 'residential'
+            ? [{id:'myst-res', name:'Canada · Toronto Residential'}]
+            : [{id:'myst-loc', name:'United States · New York Hosting'}]};
     }
     if (action === 'ivpnLogin') {
         const authorized = data.confirmation === '123456';
@@ -228,8 +230,11 @@ window.jQuery.ajax = async (request) => {
     }
     if (action === 'addMystExit' || action === 'addIvpnExit') {
         const provider = action === 'addMystExit' ? 'mysterium' : 'ivpn';
-        reply.dashboard.profiles.push({id:provider + '1', name:data.name, provider, providerLocation:data.server,
-            interface:'wg4', dns:['9.9.9.9']});
+        const additionalMyst = provider === 'mysterium' && reply.dashboard.profiles.some(x => x.provider === 'mysterium');
+        reply.dashboard.profiles.push({id:additionalMyst ? 'proxy-myst-2' : provider + '1', name:data.name,
+            provider, providerLocation:data.server, interface:additionalMyst ? 'tun202' : 'wg4',
+            kind:additionalMyst ? 'proxy' : 'wireguard', node:additionalMyst ? 'myst-node-2' : undefined,
+            dns:['9.9.9.9']});
     }
     if (action === 'addProviderExit') {
         reply.dashboard.profiles.push({id:'pia1',name:data.name,provider:data.provider,providerLocation:data.server,
@@ -1837,6 +1842,28 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(requests.some(x => x.action === 'addMystExit' && x.data.server === 'myst-loc' && x.data.ipType === 'hosting') &&
         bv('profile-list').textContent.includes('Mysterium New York'), 'Mysterium location did not reach the saved tunnel list.');
+    bv('myst-type').value = 'residential';
+    bv('myst-type').dispatchEvent(new Event('change'));
+    await wait();
+    assert(requests.some(x => x.action === 'mystLocations' && x.data.ipType === 'residential') &&
+        [...bv('provider-server').options].some(x => x.value === 'myst-res') &&
+        bv('myst-type').textContent.includes('Hosting servers') &&
+        bv('myst-type').textContent.includes('Residential IP servers'),
+        'Hosting and Residential must be separate selectable Mysterium catalogs.');
+    bv('provider-server').value = 'myst-res';
+    bv('provider-server').dispatchEvent(new Event('change'));
+    bv('provider-name').value = 'Mysterium Toronto';
+    bv('provider-save').click();
+    await wait();
+    assert(requests.some(x => x.action === 'addMystExit' && x.data.server === 'myst-res' && x.data.ipType === 'residential') &&
+        bv('profile-list').textContent.includes('Mysterium Toronto'),
+        'An additional Mysterium Residential location must appear among saved VPN servers.');
+    bv('provider').value = 'urnetwork';
+    bv('provider-picker').requestSubmit();
+    assert(!bv('urnetwork-walkthrough').hidden && bv('provider-login').hidden &&
+        !bv('provider-import').hidden && bv('provider-manual').open &&
+        bv('urnetwork-walkthrough').textContent.includes('WireGuard'),
+        'URnetwork must explain its hosted WireGuard bridge and offer manual import.');
     bv('provider').value = 'ivpn';
     bv('provider-picker').requestSubmit();
     assert(!bv('ivpn-login').hidden && bv('provider-login').hidden, 'IVPN account login did not open.');

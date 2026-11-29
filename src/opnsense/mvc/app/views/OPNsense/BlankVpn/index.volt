@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.88" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.88" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.89" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.89-2" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -117,9 +117,19 @@
                         <li>Return here and select <strong>Start router approval</strong>. This creates a router request that lasts five minutes.</li>
                         <li>Open <strong>Approve router access</strong> in the browser where your Mysterium account is signed in. If this OPNsense page is open in another browser, right-click the approval link, copy its address, and paste it into the signed-in browser.</li>
                         <li>Mysterium calls this request <strong>Mysterium VPN Linux CLI</strong>. Select <strong>Allow</strong> on its “Allow access?” page to authorize the router.</li>
-                        <li>Return here. Blank VPN checks automatically; you can also select <strong>Check approval</strong>. Look for <strong>Login saved on this router</strong>, then load the available servers.</li>
+                        <li>Return here. Blank VPN checks automatically; you can also select <strong>Check approval</strong>. Look for <strong>Login saved on this router</strong>. Choose <strong>Hosting servers</strong> or <strong>Residential IP servers</strong> in Server type, then select <strong>Load servers</strong>.</li>
                     </ol>
-                    <p class="text-muted">If the five-minute router request expires while you are signing in to Mysterium, finish the website sign-in first, then start a new router approval. Your saved router login remains until you select Sign out. A Mysterium subscription may be required to create or use a tunnel.</p>
+                    <p class="text-muted">If the five-minute router request expires while you are signing in to Mysterium, finish the website sign-in first, then start a new router approval. Your saved router login remains until you select Sign out. A Mysterium subscription may be required to create or use a tunnel. The first server uses OPNsense WireGuard. Additional servers use isolated WireGuard sessions in Mihomo; install the Mihomo and tun2socks cores first. Each added server counts toward your Mysterium connection limit.</p>
+                </div>
+                <div id="bv-urnetwork-walkthrough" hidden>
+                    <h4>URnetwork router setup</h4>
+                    <ol>
+                        <li><a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Sign in to URnetwork</a> and open Proxies. A UR Pro plan is required for WireGuard.</li>
+                        <li>Create a WireGuard proxy for the location you want and download its .conf file. Keep the file private; it contains the router's connection key.</li>
+                        <li>Open <strong>Add from a VPN configuration</strong> below and import the file. Then assign the saved tunnel in Network Settings.</li>
+                        <li>If URnetwork removes or rotates that proxy, create a fresh file and replace the old tunnel manually.</li>
+                    </ol>
+                    <p class="text-muted">This uses URnetwork's hosted WireGuard bridge. It does not run URnetwork's native connect client or its sealed session on OPNsense.</p>
                 </div>
                 <div id="bv-proton-downloads" hidden>
                     <h4>Router Config key</h4>
@@ -192,10 +202,10 @@
                 </form>
                 <form id="bv-provider-server-form" hidden>
                     <div class="bv-fields">
-                        <label id="bv-myst-type-field" hidden>IP type
+                        <label id="bv-myst-type-field" hidden>Server type
                             <select id="bv-myst-type" class="form-control">
-                                <option value="hosting">Hosting</option>
-                                <option value="residential">Residential</option>
+                                <option value="hosting">Hosting servers</option>
+                                <option value="residential">Residential IP servers</option>
                             </select>
                         </label>
                         <label id="bv-provider-country-field">Country code

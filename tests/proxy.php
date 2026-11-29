@@ -197,6 +197,27 @@ assertProxy($managedData['nodes'][$chicagoId]['sources'] === ['manual'] &&
     !isset($managedData['nodes'][$chicagoId]['provider'], $managedData['nodes'][$tokyoId]),
     'Removing a managed exit must retain a pre-existing manual import and delete a managed-only exit.');
 
+$mystConfig = ['privateKey' => base64_encode(str_repeat('m', 32)),
+    'publicKey' => base64_encode(str_repeat('p', 32)), 'ipv4' => '1.1.1.1', 'port' => 51820,
+    'address' => '10.10.0.2/32', 'address6' => 'fd00::2/128', 'dns' => ['9.9.9.9'],
+    'keepalive' => 25, 'presharedKey' => '', 'mtu' => 1420];
+$mystLocation = 'residential-jp-' . str_repeat('a', 24);
+$mystNode = VpnProviders::mysteriumProxyNode($mystConfig, $mystLocation, 'Japan Residential');
+assertProxy($mystNode['core'] === 'mihomo' && $mystNode['config']['ipv6'] === 'fd00::2' &&
+    $mystNode['config']['allowed-ips'] === ['0.0.0.0/0', '::/0'] &&
+    $mystNode['config']['private-key'] === $mystConfig['privateKey'],
+    'Additional Mysterium locations need isolated dual-stack WireGuard sessions.');
+$mystData = ['nodes' => []];
+$replaceNodes->invokeArgs(null, [&$mystData, 'managed-mysterium', [$mystNode['id'] => $mystNode], []]);
+$managedMyst = new ReflectionMethod(ProxyCatalog::class, 'managedMysteriumNodes');
+$publicMyst = $managedMyst->invoke(null, $mystData, null);
+assertProxy(count($publicMyst) === 1 && $publicMyst[$mystNode['id']]['provider'] === 'mysterium' &&
+    !str_contains(json_encode($publicMyst, JSON_THROW_ON_ERROR), $mystConfig['privateKey']),
+    'Show additional Mysterium VPN servers without exposing their keys.');
+$dropManagedVpn = new ReflectionMethod(ProxyCatalog::class, 'dropManagedVpn');
+$dropManagedVpn->invokeArgs(null, [&$mystData, $mystNode['id']]);
+assertProxy($mystData['nodes'] === [], 'Removing a managed Mysterium server must remove its isolated session.');
+
 $subscriptionEndpoint = new ReflectionMethod(ProxyCatalog::class, 'endpoint');
 $subscriptionAddresses = new ReflectionMethod(ProxyCatalog::class, 'publicAddresses');
 assertProxy($subscriptionEndpoint->invoke(null, 'https://Example.com:8443/feed?token=private') ===

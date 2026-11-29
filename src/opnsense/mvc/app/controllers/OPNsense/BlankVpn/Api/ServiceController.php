@@ -138,18 +138,18 @@ class ServiceController extends ApiControllerBase
             }
             $proxyStatus = ProxyRuntime::lastStatus();
             $proxyNames = [];
-            $managedNord = [];
+            $managedVpn = [];
             try {
                 $proxyCatalog = ProxyCatalog::dashboardNodes(array_column($proxyRoutes, 'node'));
                 $proxyNames = $proxyCatalog['names'];
-                $managedNord = $proxyCatalog['managedNord'];
+                $managedVpn = $proxyCatalog['managedNord'] + $proxyCatalog['managedMysterium'];
             } catch (\RuntimeException $error) {
                 $warnings[] = $error->getMessage();
             }
             foreach ($proxyRoutes as $id => $route) {
                 $route['name'] = $proxyNames[$route['node']] ?? $route['name'];
-                $managed = $managedNord[$route['node']] ?? [];
-                unset($managedNord[$route['node']]);
+                $managed = $managedVpn[$route['node']] ?? [];
+                unset($managedVpn[$route['node']]);
                 $checked = $health[$id] ?? [];
                 $running = in_array($id, $proxyStatus['active'], true);
                 $profiles[$id] = array_intersect_key($route, array_flip(['id', 'name', 'node', 'kind', 'core', 'protocol', 'interface'])) + [
@@ -159,7 +159,7 @@ class ServiceController extends ApiControllerBase
                 ] + $managed;
             }
             $gatewayNames = array_column($profiles, 'name', 'interface');
-            foreach ($managedNord as $id => $server) {
+            foreach ($managedVpn as $id => $server) {
                 $profiles['proxy-' . $id] = ['id' => 'proxy-' . $id, 'node' => $id, 'kind' => 'proxy'] + $server;
             }
             $settings['killSwitchIpv6Interfaces'] = Policy::killSwitchIpv6Interfaces($routing, $effectiveAssignments);
@@ -889,12 +889,20 @@ class ServiceController extends ApiControllerBase
     {
         return $this->respond(fn () => Operations::exclusive(function () {
             $model = new BlankVpn();
-            foreach (Policy::routes($model) as $route) {
-                if (($route['provider'] ?? '') === 'mysterium') {
-                    throw new \DomainException('Remove the existing Mysterium VPN tunnel before adding another Mysterium location.');
-                }
-            }
             $id = $this->input('server', 256);
+            $useIsolated = false;
+            foreach (Policy::routes($model) as $route) {
+                if (($route['provider'] ?? '') === 'mysterium' && ($route['providerLocation'] ?? '') === $id) {
+                    throw new \DomainException('This Mysterium location is already saved. Choose another location.');
+                }
+                $useIsolated = $useIsolated || ($route['provider'] ?? '') === 'mysterium';
+            }
+            foreach (ProxyCatalog::managedMysterium() as $node) {
+                if ($node['providerLocation'] === $id) {
+                    throw new \DomainException('This Mysterium location is already saved. Choose another location.');
+                }
+                $useIsolated = true;
+            }
             $myst = new MystVpn($this->requireProviderUser());
             $locations = $myst->locations($this->input('ipType', 16, 'hosting'))['locations'];
             $location = array_column($locations, null, 'id')[$id] ?? null;
@@ -902,13 +910,24 @@ class ServiceController extends ApiControllerBase
                 throw new \DomainException('Choose an available Mysterium VPN location.');
             }
             $name = $this->name($location['name']);
-            $dnsPort = Resolver::freePort(Policy::routes($model));
-            WireGuard::preflight();
+            if ($useIsolated) {
+                ProxyRuntime::preflight('mihomo');
+            } else {
+                WireGuard::preflight();
+            }
             $dns = trim($this->input('dns', 64));
             $config = $myst->provision($location['countryCode'], $location['ipType'], $location['region'], $dns);
             if (!SmartRouting::canResolve($config)) {
                 throw new \DomainException('This Mysterium configuration did not provide IPv4 DNS. Enter an IPv4 DNS resolver and try again.');
             }
+            if ($useIsolated) {
+                WireGuard::preflight($config['ipv4']);
+                $node = VpnProviders::mysteriumProxyNode($config, $id, $name);
+                $saved = ProxyCatalog::saveManagedMysterium($node);
+                $myst->completeProvision($config['provisionReceipt']);
+                return ['profile' => 'proxy-' . $saved['id']];
+            }
+            $dnsPort = Resolver::freePort(Policy::routes($model));
             $identity = $config;
             $identity['publicKey'] = $config['identityPublicKey'];
             $config['name'] = $location['name'];
@@ -1453,6 +1472,32 @@ class ServiceController extends ApiControllerBase
                 });
             }
             ProxyCatalog::removeManagedNord($id);
+            return [];
+        }), true, true);
+    }
+
+    public function removeManagedMysteriumAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $id = $this->input('id', 64);
+            if (!isset(ProxyCatalog::managedMysterium()[$id])) {
+                throw new \DomainException('This Mysterium server is no longer saved.');
+            }
+            $route = array_column(ProxyRuntime::routes(new BlankVpn()), null, 'node')[$id] ?? null;
+            if ($route !== null) {
+                Operations::change(function (BlankVpn $model) use ($route) {
+                    $profileId = $route['id'];
+                    $this->requireUnusedByRouting($model, $profileId);
+                    foreach (Policy::assignments($model) as $row) {
+                        if (in_array($profileId, [$row['profile'], $row['backup']], true)) {
+                            throw new \DomainException('Remove this server from device rules before deleting it.');
+                        }
+                    }
+                    $model->proxyRoutes->route->del($profileId);
+                    return ['reload' => Policy::anyEnabled(Policy::settings($model))];
+                });
+            }
+            ProxyCatalog::removeManagedMysterium($id);
             return [];
         }), true, true);
     }

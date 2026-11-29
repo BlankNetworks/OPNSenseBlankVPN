@@ -558,7 +558,7 @@ class Mullvad
         sort($allowed);
         $v4 = ['0.0.0.0/0'];
         $dual = ['0.0.0.0/0', '::/0'];
-        if ($addresses[4] === '' || ($allowed !== $dual && ($allowed !== $v4 || $addresses[6] !== ''))) {
+        if ($addresses[4] === '' || ($addresses[6] === '' ? $allowed !== $v4 : $allowed !== $dual)) {
             throw new InvalidArgumentException('Import requires an IPv4 tunnel address and full-tunnel AllowedIPs for each configured family.');
         }
 

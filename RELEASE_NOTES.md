@@ -1,3 +1,11 @@
+## 0.8.89
+
+- Accept Mysterium VPN's Residential WireGuard template on OPNsense. Its live template supplied one IPv4 and one IPv6 tunnel address plus 175 IPv4 CIDRs that cover every address except six infrastructure hosts, and two IPv6 CIDRs that cover the full IPv6 space. The Mysterium adapter verifies full-tunnel coverage before converting the routes to OPNsense's managed WireGuard format. It still rejects partial routes. The user added a Residential tunnel on the router and its test passed.
+- Keep generic WireGuard imports strict about matching the configured tunnel address families to full-tunnel AllowedIPs. Accept bare Mysterium tunnel addresses by adding host prefixes before import, and allow more time for Mysterium's connection API to answer.
+- Allow multiple saved Mysterium locations. The first uses OPNsense WireGuard; additional locations use isolated Mihomo WireGuard sessions because the provider can assign duplicate tunnel addresses. Each server gets an independent key. Additional active sessions use the shared eight proxy slots and remain subject to Mysterium's account limit.
+- Make Hosting and Residential server types explicit, remember the last selected type, and load it on page open. Queue a type change behind an in-progress catalog request so the two requests do not collide on the router.
+- Add a URnetwork setup guide in the VPN picker for importing a UR Pro hosted WireGuard profile. This is a hosted bridge; native UR Connect sign-in and sealed sessions are not available on OPNsense. Document why NymVPN currently has no compatible OPNsense router profile or sign-in.
+
 ## 0.8.88
 
 - Add an explicit Mysterium sign-in walkthrough inside the VPN Login page. It separates website login from the five-minute router approval, explains how to open the approval link in the signed-in browser, names Mysterium's “Mysterium VPN Linux CLI” consent screen and its Allow step, and shows how to confirm the saved router login. The README follows the same steps.

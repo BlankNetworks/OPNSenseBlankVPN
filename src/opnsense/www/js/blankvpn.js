@@ -36,12 +36,18 @@
         const testDisplays = new WeakMap();
         let mystPollTimer = null;
         let mystPollRequest = null;
+        let providerLoadBusy = false;
+        let providerLoadQueued = false;
         let savedProvider = 'mullvad';
+        let savedMystType = 'hosting';
         try {
             savedProvider = localStorage.getItem('blankvpn-last-vpn-provider') || 'mullvad';
+            const type = localStorage.getItem('blankvpn-mysterium-server-type');
+            if (['hosting', 'residential'].includes(type)) savedMystType = type;
         } catch {
             // Browser storage can be unavailable; the router remains the source of saved settings.
         }
+        byId('myst-type').value = savedMystType;
         const state = {
             profiles: [],
             groups: [],
@@ -467,6 +473,7 @@
             const password = details?.login === 'password';
             const browserLogin = details?.login === 'browser';
             const proton = details?.login === 'profile' && provider === 'proton';
+            const urnetwork = provider === 'urnetwork';
             const ivpn = provider === 'ivpn';
             const nodes = byId('provider-panel');
             byId('mullvad-provider').hidden = !mullvad;
@@ -478,7 +485,7 @@
             const guide = byId('provider-guide');
             guide.parentElement.hidden = !details.guide;
             guide.href = details.guide || '#';
-            byId('provider-login').hidden = signedIn || insecureWebGui || !supportedLogin || browserLogin || ivpn || proton;
+            byId('provider-login').hidden = signedIn || insecureWebGui || !supportedLogin || browserLogin || ivpn || proton || urnetwork;
             byId('ivpn-login').hidden = !ivpn || signedIn || insecureWebGui;
             const totp = ivpn && state.ivpnAuth.challenge === 'totp';
             byId('ivpn-confirmation-field').hidden = !totp;
@@ -486,6 +493,7 @@
             byId('ivpn-account').required = !totp || !state.ivpnConfirmationAccount;
             byId('myst-login').hidden = signedIn || insecureWebGui || !browserLogin;
             byId('myst-walkthrough').hidden = !browserLogin;
+            byId('urnetwork-walkthrough').hidden = !urnetwork;
             const approve = byId('myst-approve');
             const approvalUrl = state.mystAuth.approvalUrl;
             const pending = state.mystAuth.pending === true && typeof approvalUrl === 'string'
@@ -498,7 +506,9 @@
             byId('provider-user').required = password;
             byId('provider-secret-label').textContent = password ? 'PIA password'
                 : provider === 'azire' ? 'AzireVPN API token' : 'NordVPN router login token';
-            byId('provider-status').textContent = supportedLogin
+            byId('provider-status').textContent = urnetwork
+                ? 'Sign in at URnetwork, create a UR Pro WireGuard proxy, then import its configuration below.'
+                : supportedLogin
                 ? insecureWebGui ? translated('Open the OPNsense WebGUI over HTTPS to sign in.')
                     : signedIn ? (ivpn && state.ivpnAuth.message ? state.ivpnAuth.message : translated('Login saved on this router.'))
                     : browserLogin && pending ? translated('Open Approve router access in the browser where you signed in to Mysterium, then select Allow. Blank VPN checks automatically.')
@@ -559,30 +569,39 @@
             const myst = provider === 'mysterium';
             const country = myst ? byId('myst-type').value : field.disabled ? '' : field.value.trim().toUpperCase();
             const reload = byId('provider-reload');
-            if (reload.disabled) {
+            if (providerLoadBusy) {
+                providerLoadQueued = true;
                 return;
             }
+            providerLoadBusy = true;
             const status = byId('provider-server-status');
             reload.disabled = true;
-            status.textContent = 'Loading servers…';
+            status.textContent = myst ? 'Loading ' + (country === 'hosting' ? 'Hosting' : 'Residential') + ' locations…'
+                : 'Loading servers…';
             try {
                 const result = myst ? await api('mystLocations', {ipType: country, refresh})
                     : provider === 'ivpn' ? await api('ivpnServers', {country})
                     : await api('providerServers', {provider, country});
                 const servers = array(myst ? result.locations : result.servers);
                 state.providerLocations.set(provider, {country, servers});
-                if (provider === state.provider) {
-                    status.textContent = servers.length + (myst ? ' locations available.' : ' servers available.')
+                if (provider === state.provider && (!myst || byId('myst-type').value === country)) {
+                    status.textContent = (myst ? (country === 'hosting' ? 'Hosting: ' : 'Residential: ') : '')
+                        + servers.length + (myst ? ' locations available.' : ' servers available.')
                         + (result.stale ? ' Showing the last available list.' : '');
                     renderProvider();
                 }
             } catch (error) {
-                if (provider === state.provider) {
+                if (provider === state.provider && (!myst || byId('myst-type').value === country)) {
                     status.textContent = '';
                     notice(errorMessage(error, 'The server list could not be loaded.'), 'danger');
                 }
             } finally {
+                providerLoadBusy = false;
                 reload.disabled = false;
+                if (providerLoadQueued) {
+                    providerLoadQueued = false;
+                    void loadProviderServers();
+                }
             }
         }
 
@@ -1225,7 +1244,8 @@
         }
 
         function vpnServers() {
-            const servers = state.profiles.filter((profile) => profile.kind !== 'proxy' || profile.provider === 'nord');
+            const servers = state.profiles.filter((profile) => profile.kind !== 'proxy' ||
+                ['nord', 'mysterium'].includes(profile.provider));
             if (state.vpnFixedOrder) {
                 return servers.sort((a, b) => fixedPosition(state.vpnFixedOrder, a.id)
                     - fixedPosition(state.vpnFixedOrder, b.id) || compareServers(a, b));
@@ -1249,7 +1269,7 @@
         }
 
         function proxyServers() {
-            const nodes = state.proxyNodes.filter((node) => node.provider !== 'nord');
+            const nodes = state.proxyNodes.filter((node) => !['nord', 'mysterium'].includes(node.provider));
             if (state.proxyFixedOrder) {
                 return nodes.sort((a, b) => fixedPosition(state.proxyFixedOrder, a.id)
                     - fixedPosition(state.proxyFixedOrder, b.id));
@@ -1366,8 +1386,8 @@
                 return;
             }
             const selection = kind === 'vpn' ? {
-                profiles: items.filter((item) => !(item.node && item.provider === 'nord')).map((item) => item.id),
-                nodes: items.filter((item) => item.node && item.provider === 'nord').map((item) => item.node)
+                profiles: items.filter((item) => !(item.node && ['nord', 'mysterium'].includes(item.provider))).map((item) => item.id),
+                nodes: items.filter((item) => item.node && ['nord', 'mysterium'].includes(item.provider)).map((item) => item.node)
             } : items.map((item) => item.id);
             await mutate(control, () => api(kind === 'vpn' ? 'removeProfiles' : 'removeProxyNodes', {
                 selection: JSON.stringify(selection)
@@ -2431,6 +2451,11 @@
                     .sort((a, b) => serviceOrder.compare(a.label, b.label));
                 options(byId('provider'), providers, 'Choose a VPN service', state.provider);
                 renderProvider();
+                if (state.section === 'vpns' && state.provider === 'mysterium' &&
+                    state.providerAccounts.mysterium === true && !providerLoadBusy &&
+                    state.providerLocations.get('mysterium')?.country !== byId('myst-type').value) {
+                    void loadProviderServers();
+                }
                 state.canManage = data.canManage !== false;
                 state.activeSmartInterfaces = list(data.activeSmartInterfaces || data.settings?.smartInterfaces);
                 if (!state.signingIn && loginRevision === state.loginRevision) {
@@ -2785,8 +2810,8 @@
             if (!window.confirm('Remove “' + profileName(profile.id) + '” from this router?')) {
                 return;
             }
-            const operation = profile.node && profile.provider === 'nord'
-                ? () => api('removeManagedNord', {id: profile.node})
+            const operation = profile.node && ['nord', 'mysterium'].includes(profile.provider)
+                ? () => api(profile.provider === 'nord' ? 'removeManagedNord' : 'removeManagedMysterium', {id: profile.node})
                 : () => api('removeProfile', {id: profile.id});
             void mutate(control, operation, 'VPN server removed.', () => {
                 if (profile.node) {
@@ -3377,9 +3402,9 @@
                 }
                 const locationFilter = state.providerLocations.get(provider)?.country;
                 byId('provider-country').value = ['nord', 'ivpn'].includes(provider) ? locationFilter || '' : '';
-                byId('myst-type').value = provider === 'mysterium' ? locationFilter || 'hosting' : 'hosting';
+                byId('myst-type').value = provider === 'mysterium' ? locationFilter || savedMystType : 'hosting';
                 byId('provider-server-status').textContent = '';
-                byId('provider-manual').open = !state.vpnProviders[provider].login ||
+                byId('provider-manual').open = !state.vpnProviders[provider].login || provider === 'urnetwork' ||
                     (provider === 'proton' && !protonProfiles().length);
                 byId('account').value = '';
             }
@@ -3534,6 +3559,12 @@
             });
         });
         byId('myst-type').addEventListener('change', () => {
+            savedMystType = byId('myst-type').value;
+            try {
+                localStorage.setItem('blankvpn-mysterium-server-type', savedMystType);
+            } catch {
+                // The selected server type still applies for this page visit.
+            }
             renderProvider();
             void loadProviderServers();
         });

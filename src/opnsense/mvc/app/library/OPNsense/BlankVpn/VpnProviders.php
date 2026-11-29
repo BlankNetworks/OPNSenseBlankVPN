@@ -21,6 +21,7 @@ class VpnProviders
         'ovpn' => ['name' => 'OVPN', 'guide' => 'https://www.ovpn.com/en/guides/wireguard/opnsense'],
         'pia' => ['name' => 'Private Internet Access', 'login' => 'password', 'guide' => 'https://github.com/pia-foss/manual-connections'],
         'proton' => ['name' => 'Proton VPN', 'login' => 'profile', 'guide' => 'https://protonvpn.com/support/wireguard-configurations'],
+        'urnetwork' => ['name' => 'URnetwork', 'login' => 'profile', 'guide' => 'https://ur.io/docs/hosted-proxies'],
         'vypr' => ['name' => 'VyprVPN', 'guide' => 'https://support.vyprvpn.com/hc/en-us/articles/43750934530317-VyprVPN-WireGuard-Go-Client-Setup'],
         'windscribe' => ['name' => 'Windscribe', 'guide' => 'https://windscribe.com/myaccount/config-generator#wireguard'],
         'other' => ['name' => 'Other VPN']
@@ -295,6 +296,48 @@ class VpnProviders
         $nodes = ProxyImport::parse(json_encode(['proxies' => [$options]], JSON_THROW_ON_ERROR))['nodes'];
         return reset($nodes) + [
             'provider' => 'nord', 'providerLocation' => $serverId, 'providerServer' => $name,
+        ];
+    }
+
+    public static function mysteriumProxyNode(array $config, string $location, string $name): array
+    {
+        if (!preg_match('/^(?:hosting|residential)-[a-z]{2}(?:-[a-f0-9]{24})?$/D', $location) ||
+            !self::wireGuardKey($config['privateKey'] ?? null) ||
+            !self::wireGuardKey($config['publicKey'] ?? null) ||
+            !self::publicIpv4($config['ipv4'] ?? null)) {
+            throw new DomainException('Mysterium did not return a usable isolated WireGuard session.');
+        }
+        $options = [
+            'name' => $name,
+            'type' => 'wireguard',
+            'server' => $config['ipv4'],
+            'port' => ProxyImport::port($config['port']),
+            'ip' => self::hostAddress($config['address'] ?? ''),
+            'private-key' => $config['privateKey'],
+            'public-key' => $config['publicKey'],
+            'allowed-ips' => ['0.0.0.0/0'],
+            'persistent-keepalive' => max(25, (int)($config['keepalive'] ?? 0)),
+            'remote-dns-resolve' => true,
+            'dns' => self::ipv4Dns($config['dns'] ?? []),
+            'udp' => true,
+        ];
+        if (!empty($config['address6'])) {
+            $ip6 = explode('/', $config['address6'], 2)[0];
+            if (!filter_var($ip6, FILTER_VALIDATE_IP, FILTER_FLAG_IPV6)) {
+                throw new DomainException('Mysterium returned an invalid IPv6 tunnel address.');
+            }
+            $options['ipv6'] = $ip6;
+            $options['allowed-ips'][] = '::/0';
+        }
+        if (!empty($config['presharedKey'])) {
+            $options['pre-shared-key'] = $config['presharedKey'];
+        }
+        if (!empty($config['mtu'])) {
+            $options['mtu'] = $config['mtu'];
+        }
+        $nodes = ProxyImport::parse(json_encode(['proxies' => [$options]], JSON_THROW_ON_ERROR))['nodes'];
+        return reset($nodes) + [
+            'provider' => 'mysterium', 'providerLocation' => $location, 'providerServer' => $name,
         ];
     }
 

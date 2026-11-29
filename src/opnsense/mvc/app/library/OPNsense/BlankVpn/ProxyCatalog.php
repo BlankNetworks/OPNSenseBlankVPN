@@ -13,6 +13,7 @@ final class ProxyCatalog
     private const FILE = 'proxy-catalog.json';
     private const REFRESH_STATE = 'proxy-refresh.json';
     private const MANAGED_NORD = 'managed-nord';
+    private const MANAGED_MYST = 'managed-mysterium';
     private const MAX_FEEDS = 12;
     private const MAX_CATALOG_BYTES = 25165824;
     private const REFRESH_INTERVAL = 21600;
@@ -63,7 +64,7 @@ final class ProxyCatalog
             'id', 'name', 'core', 'protocol', 'host', 'port', 'legacy', 'sources', 'disabled',
         ]));
         $public['serverName'] = self::originalServerName($node);
-        if (self::isManagedNord($node)) {
+        if (self::isManagedVpn($node)) {
             $public += array_intersect_key($node, array_flip(['provider', 'providerLocation', 'providerServer']));
         }
         return $public;
@@ -72,6 +73,11 @@ final class ProxyCatalog
     public static function managedNord(?string $location = null): array
     {
         return self::managedNordNodes(self::read(), $location);
+    }
+
+    public static function managedMysterium(?string $location = null): array
+    {
+        return self::managedMysteriumNodes(self::read(), $location);
     }
 
     public static function dashboardNodes(array $nodeIds): array
@@ -86,6 +92,7 @@ final class ProxyCatalog
         return [
             'names' => $names,
             'managedNord' => self::managedNordNodes($data, null),
+            'managedMysterium' => self::managedMysteriumNodes($data, null),
         ];
     }
 
@@ -94,6 +101,34 @@ final class ProxyCatalog
         $nodes = array_filter($data['nodes'], static fn (array $node): bool =>
             self::isManagedNord($node) && ($location === null || $node['providerLocation'] === $location));
         return array_map(self::publicNode(...), $nodes);
+    }
+
+    private static function managedMysteriumNodes(array $data, ?string $location): array
+    {
+        $nodes = array_filter($data['nodes'], static fn (array $node): bool =>
+            self::isManagedMysterium($node) && ($location === null || $node['providerLocation'] === $location));
+        return array_map(self::publicNode(...), $nodes);
+    }
+
+    public static function saveManagedMysterium(array $node): array
+    {
+        $id = $node['id'] ?? '';
+        $location = $node['providerLocation'] ?? null;
+        if (($node['provider'] ?? '') !== 'mysterium' || ($node['core'] ?? '') !== 'mihomo' ||
+            ($node['protocol'] ?? '') !== 'wireguard' || !self::mysteriumLocation($location) ||
+            !is_string($id) || preg_match('/^[a-f0-9]{64}$/D', $id) !== 1) {
+            throw new DomainException('The Mysterium server configuration is invalid.');
+        }
+        $data = self::read();
+        $saved = self::managedMysteriumNodes($data, $location);
+        if ($saved !== []) {
+            return reset($saved);
+        }
+        $node['providerServer'] = self::serverName((string)($node['providerServer'] ?? $location));
+        self::replaceNodes($data, self::MANAGED_MYST, [$id => $node], []);
+        unset($data['nodes'][$id]['disabled']);
+        self::save($data);
+        return self::publicNode($data['nodes'][$id]);
     }
 
     public static function saveManagedNord(array $node): array
@@ -134,13 +169,33 @@ final class ProxyCatalog
         self::save($data);
     }
 
+    public static function removeManagedMysterium(string $id): void
+    {
+        $data = self::read();
+        if (!self::isManagedMysterium($data['nodes'][$id] ?? [])) {
+            throw new DomainException('This Mysterium server is no longer saved.');
+        }
+        self::dropManagedVpn($data, $id);
+        self::save($data);
+    }
+
     private static function dropManagedNord(array &$data, string $id): void
     {
         $node = $data['nodes'][$id] ?? [];
         if (!self::isManagedNord($node)) {
             throw new DomainException('This NordVPN server is no longer saved.');
         }
-        $node['sources'] = array_values(array_diff($node['sources'], [self::MANAGED_NORD]));
+        self::dropManagedVpn($data, $id);
+    }
+
+    private static function dropManagedVpn(array &$data, string $id): void
+    {
+        $node = $data['nodes'][$id] ?? [];
+        if (!self::isManagedVpn($node)) {
+            throw new DomainException('This managed VPN server is no longer saved.');
+        }
+        $source = self::isManagedNord($node) ? self::MANAGED_NORD : self::MANAGED_MYST;
+        $node['sources'] = array_values(array_diff($node['sources'], [$source]));
         if ($node['sources'] === []) {
             unset($data['nodes'][$id]);
             return;
@@ -154,6 +209,23 @@ final class ProxyCatalog
         return ($node['provider'] ?? '') === 'nord' &&
             in_array(self::MANAGED_NORD, $node['sources'] ?? [], true) &&
             VpnProviders::nordServerId($node['providerLocation'] ?? null);
+    }
+
+    private static function isManagedMysterium(array $node): bool
+    {
+        return ($node['provider'] ?? '') === 'mysterium' &&
+            in_array(self::MANAGED_MYST, $node['sources'] ?? [], true) &&
+            self::mysteriumLocation($node['providerLocation'] ?? null);
+    }
+
+    private static function isManagedVpn(array $node): bool
+    {
+        return self::isManagedNord($node) || self::isManagedMysterium($node);
+    }
+
+    private static function mysteriumLocation(mixed $id): bool
+    {
+        return is_string($id) && preg_match('/^(?:hosting|residential)-[a-z]{2}(?:-[a-f0-9]{24})?$/D', $id) === 1;
     }
 
     public static function import(string $body, string $name = ''): array
@@ -209,7 +281,7 @@ final class ProxyCatalog
     }
 
     /** Build the entire edit before writing anything; callers hold Operations::exclusive. */
-    public static function prepareRemoval(array $ids, array $pinned, bool $managedNord = false): array
+    public static function prepareRemoval(array $ids, array $pinned, bool $managedVpn = false): array
     {
         $before = self::read();
         $after = $before;
@@ -220,10 +292,10 @@ final class ProxyCatalog
             if (in_array($id, $pinned, true)) {
                 throw new DomainException('Remove the selected servers from their proxy exits before deleting them.');
             }
-            if ($managedNord) {
-                self::dropManagedNord($after, $id);
+            if ($managedVpn) {
+                self::dropManagedVpn($after, $id);
             } else {
-                if (self::isManagedNord($before['nodes'][$id])) {
+                if (self::isManagedVpn($before['nodes'][$id])) {
                     throw new DomainException('Remove managed VPN servers from the VPN server list.');
                 }
                 unset($after['nodes'][$id]);
@@ -422,7 +494,7 @@ final class ProxyCatalog
     private static function replaceNodes(array &$data, string $source, array $nodes, array $pinned): void
     {
         foreach ($data['nodes'] as $id => &$entry) {
-            if (!in_array($source, ['manual', self::MANAGED_NORD], true) && !isset($nodes[$id])) {
+            if (!in_array($source, ['manual', self::MANAGED_NORD, self::MANAGED_MYST], true) && !isset($nodes[$id])) {
                 $entry['sources'] = array_values(array_diff($entry['sources'], [$source]));
                 if ($entry['sources'] === [] && !in_array($id, $pinned, true)) {
                     unset($data['nodes'][$id]);
@@ -433,8 +505,8 @@ final class ProxyCatalog
         foreach ($nodes as $id => $node) {
             $existing = $data['nodes'][$id] ?? [];
             $node['serverName'] = self::originalServerName($node);
-            if ($source !== self::MANAGED_NORD) {
-                if (self::isManagedNord($existing)) {
+            if (!in_array($source, [self::MANAGED_NORD, self::MANAGED_MYST], true)) {
+                if (self::isManagedVpn($existing)) {
                     // A generic import of the same endpoint cannot replace the managed exit.
                     continue;
                 }

@@ -38,7 +38,7 @@ final class MystFixture extends MystVpn
     protected function generateKey(): string
     {
         ++$this->keys;
-        return base64_encode(str_repeat('k', 32));
+        return base64_encode(str_repeat(chr(106 + $this->keys), 32));
     }
 
     protected function publicKey(string $key): string
@@ -99,7 +99,7 @@ final class MystFixture extends MystVpn
         }
         check($method === 'POST' && $path === '/connection/connect', 'Unexpected provisioning request.');
         check($body === [
-            'public_key' => $this->publicKey(base64_encode(str_repeat('k', 32))),
+            'public_key' => $this->publicKey(base64_encode(str_repeat(chr(106 + $this->keys), 32))),
             'country' => 'DE', 'ip_type' => 'hosting', 'os_type' => 'linux-cli',
             'cli_version' => 'dev', 'os_version' => 'OPNsense/' . php_uname('r'),
             'reset_connection' => $this->expectReset, 'city' => $this->targetCity,
@@ -188,6 +188,7 @@ try {
     $client->responseLost = true;
     expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'Connection response lost');
     $client->responseLost = false;
+    $client->expectReset = true;
     $config = $client->provision('DE', 'hosting', 'Berlin', '9.9.9.9');
     check($client->keys === 1 && count(array_unique($client->publishedKeys)) === 1, 'Provision retry should reuse the local identity.');
     check($config['address'] === '10.10.0.2/32' && $config['address6'] === '' && $config['ipv4'] === '1.1.1.1'
@@ -196,8 +197,13 @@ try {
     check($retry === $config && $client->provisions === 2, 'Interrupted local commit should reuse the provider session.');
     $client->completeProvision($config['provisionReceipt']);
     $client->completeProvision($config['provisionReceipt']);
+    $client->expectReset = false;
+    $saved = json_decode(file_get_contents($directory . '/mysterium-' . hash('sha256', 'root') . '.json'), true);
+    check(!isset($saved['privateKey']) && !isset($saved['target']),
+        'A saved tunnel must own its key so the next location receives an independent identity.');
     $client->endpoint = '192.168.1.2';
     expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'public IPv4');
+    $client->expectReset = true;
     $client->endpoint = '1.1.1.1';
     $client->address = '10.10.0.2/24, 10.10.0.3/24';
     expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), '2 IPv4');
@@ -206,10 +212,26 @@ try {
     check($ipv4Only['address'] === '10.10.0.2/32' && $ipv4Only['address6'] === '',
         'A Mysterium IPv6 address without an IPv6 route must not create an IPv6 tunnel.');
     $client->completeProvision($ipv4Only['provisionReceipt']);
+    $client->expectReset = false;
     $client->allowedIps = '0.0.0.0/0, ::/0';
     $dualStack = $client->provision('DE', 'hosting', 'Berlin');
     check($dualStack['address6'] === 'fd00::2/128', 'A routed Mysterium IPv6 address must be preserved.');
     $client->completeProvision($dualStack['provisionReceipt']);
+    $splitIpv4 = [];
+    for ($prefix = 1; $prefix <= 32; ++$prefix) {
+        $splitIpv4[] = long2ip(1 << (32 - $prefix)) . '/' . $prefix;
+    }
+    $client->allowedIps = implode(', ', $splitIpv4) . ', ::/1, 8000::/1';
+    $splitTunnel = $client->provision('DE', 'hosting', 'Berlin');
+    check($splitTunnel['address'] === '10.10.0.2/32' && $splitTunnel['address6'] === 'fd00::2/128',
+        'Mysterium full-tunnel CIDR partitions must be accepted after coverage validation.');
+    $client->completeProvision($splitTunnel['provisionReceipt']);
+    $client->allowedIps = '0.0.0.0/1, ::/1, 8000::/1';
+    expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'full-tunnel AllowedIPs');
+    $client->expectReset = true;
+    $client->allowedIps = '0.0.0.0/0, ::/0';
+    $client->address = '10.10.0.2';
+    expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'full-tunnel AllowedIPs');
     $client->allowedIps = '0.0.0.0/0';
     $client->address = '10.10.0.2';
     $client->templateOptions = "PostUp = bad\n";
@@ -222,9 +244,11 @@ try {
     $client->limitExceeded = false;
     $client->allowedIps = '0.0.0.0/0';
     $client->targetCity = 'Hamburg';
-    $client->expectReset = true;
+    $client->expectReset = false;
     $moved = $client->provision('DE', 'hosting', 'Hamburg');
-    check($moved['region'] === 'Hamburg' && $client->keys === 1, 'An explicit target change should reset only the existing local identity.');
+    check($moved['region'] === 'Hamburg' && $client->keys > 1 &&
+        $moved['identityPublicKey'] !== $config['identityPublicKey'],
+        'Another Mysterium location must receive an independent WireGuard key.');
     $client->clock += 3600;
     $client->refreshDenied = true;
     expectError(fn () => $client->locations('hosting', true), 'sign-in has expired');
