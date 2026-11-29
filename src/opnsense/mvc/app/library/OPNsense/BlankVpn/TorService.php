@@ -8,6 +8,7 @@ use DomainException;
 use OPNsense\Core\Backend;
 use OPNsense\Core\Config;
 use OPNsense\Tor\ACLExitPolicy;
+use OPNsense\Tor\ACLSocksPolicy;
 use OPNsense\Tor\General;
 use OPNsense\Tor\Relay;
 use RuntimeException;
@@ -17,7 +18,8 @@ final class TorService
     public static function installed(): bool
     {
         return class_exists(General::class) && class_exists(Relay::class) &&
-            class_exists(ACLExitPolicy::class) && is_executable('/usr/local/bin/tor');
+            class_exists(ACLExitPolicy::class) && class_exists(ACLSocksPolicy::class) &&
+            is_executable('/usr/local/bin/tor');
     }
 
     public static function clientEnabled(): bool
@@ -95,7 +97,7 @@ final class TorService
         $general->enabled = $enabled || $host ? '1' : '0';
         self::prepareGeneral($general);
         self::ensureControlKey($general);
-        self::saveModels($general);
+        self::saveModels($general, socksPolicy: self::loopbackSocksPolicy());
         self::apply($enabled || $host);
         ProxyCatalog::setManagedTor($enabled, $port);
         Operations::sync(new BlankVpn());
@@ -136,7 +138,7 @@ final class TorService
         $general->enabled = $client || $enabled ? '1' : '0';
         self::prepareGeneral($general);
         self::ensureControlKey($general);
-        self::saveModels($general, $relay, $policy);
+        self::saveModels($general, $relay, $policy, self::loopbackSocksPolicy());
         self::apply($client || $enabled);
         Operations::sync(new BlankVpn());
         return self::status();
@@ -272,9 +274,33 @@ final class TorService
         return $policy;
     }
 
-    private static function saveModels(General $general, ?Relay $relay = null, ?ACLExitPolicy $policy = null): void
+    private static function loopbackSocksPolicy(): ACLSocksPolicy
     {
-        foreach ([$general, $relay, $policy] as $model) {
+        $policy = new ACLSocksPolicy();
+        $rows = iterator_to_array($policy->policy->iterateItems());
+        foreach (['v4' => '127.0.0.1/32', 'v6' => '::1/128'] as $type => $network) {
+            $present = false;
+            foreach ($rows as $row) {
+                $fields = Policy::fields($row);
+                $present = $present || ($fields['enabled'] ?? '') === '1' &&
+                    ($fields['type'] ?? '') === $type && ($fields['network'] ?? '') === $network &&
+                    ($fields['action'] ?? '') === 'accept';
+            }
+            if (!$present) {
+                $row = $policy->policy->add();
+                $row->enabled = '1';
+                $row->type = $type;
+                $row->network = $network;
+                $row->action = 'accept';
+            }
+        }
+        return $policy;
+    }
+
+    private static function saveModels(General $general, ?Relay $relay = null, ?ACLExitPolicy $policy = null,
+        ?ACLSocksPolicy $socksPolicy = null): void
+    {
+        foreach ([$general, $relay, $policy, $socksPolicy] as $model) {
             if ($model !== null && $model->performValidation()->count() !== 0) {
                 throw new DomainException('OPNsense rejected the Tor settings.');
             }
@@ -285,6 +311,7 @@ final class TorService
             $general->serializeToConfig();
             $relay?->serializeToConfig();
             $policy?->serializeToConfig();
+            $socksPolicy?->serializeToConfig();
             $config->save(['description' => 'Blank VPN & Proxy Tor settings changed']);
         } finally {
             $config->unlock();
