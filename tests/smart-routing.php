@@ -1023,6 +1023,14 @@ namespace {
         $direct->nat[0]['from'] === Policy::TAILSCALE_V4 && $direct->nat[0]['interface'] === 'wan',
         'Ordinary exit-node Internet runs after device and firewall rules with its own WAN NAT.');
     $disabledScope = new Plugin();
+    (new ReflectionMethod(Firewall::class, 'registerTailnetDnsAccess'))->invoke(null, $disabledScope);
+    $tailnetDns = $disabledScope->rules[Policy::marker('tailnet_dns_access', Policy::TAILSCALE_DEVICE)];
+    checkRouting($tailnetDns['interface'] === Policy::TAILSCALE_DEVICE &&
+        $tailnetDns['from'] === Policy::TAILSCALE_V4 &&
+        $tailnetDns['to'] === Policy::TAILSCALE_DEVICE . 'ip' &&
+        $tailnetDns['to_port'] === '53' && $tailnetDns['protocol'] === 'tcp/udp' &&
+        $tailnetDns['priority'] > Policy::PRIORITY + 7,
+        'Tailnet peers can query router DNS after protected-peer DNS guards.');
     (new ReflectionMethod(Firewall::class, 'registerDirectTailnetInternet'))->invoke(null, $disabledScope, $wan);
     $wanOutput = Policy::marker('tailnet_output', 'wan:inet:blankvpn_tailnet_wan');
     checkRouting(isset($disabledScope->rules[Policy::marker('tailnet_internet', $directId . ':inet')]) &&

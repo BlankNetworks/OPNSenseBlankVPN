@@ -53,6 +53,9 @@ final class Firewall
             ];
             $firewall->setInterfaceMapping($interfaces);
         }
+        if ($nativeTailnet) {
+            self::registerTailnetDnsAccess($firewall);
+        }
         $proxyGateways = [];
         $pausedCore = $settings['enabled'] ? ProxyCores::pausedCore() : null;
         foreach ($profiles as &$profile) {
@@ -764,6 +767,20 @@ final class Firewall
         self::registerTailnetInternet($firewall, 'network:' . Policy::TAILSCALE_DEVICE, Policy::TAILSCALE_DEVICE, [
             'inet' => Policy::TAILSCALE_V4, 'inet6' => Policy::TAILSCALE_V6
         ], $wan);
+    }
+
+    private static function registerTailnetDnsAccess(Plugin $firewall): void
+    {
+        // Tailnet DNS clients need to reach the router even when Blank VPN routing is disabled.
+        // Protected peers are redirected or blocked by earlier quick rules.
+        $firewall->registerFilterRule(self::TAILNET_DEFAULT_PRIORITY, [
+            'type' => 'pass', 'direction' => 'in', 'interface' => Policy::TAILSCALE_DEVICE,
+            'ipprotocol' => 'inet', 'protocol' => 'tcp/udp',
+            'from' => Policy::TAILSCALE_V4, 'to' => Policy::TAILSCALE_DEVICE . 'ip',
+            'to_port' => '53', 'quick' => true, 'statetype' => 'keep',
+            'disablereplyto' => true, 'state-policy' => 'floating',
+            'label' => Policy::marker('tailnet_dns_access', Policy::TAILSCALE_DEVICE)
+        ]);
     }
 
     private static function hasAssignmentIdentity(array $settings, array $row, Diagnostics $diagnostics): bool

@@ -5,6 +5,7 @@
 - Require a Kill Switch when Tor is chosen as a base or device route. Tor supports TCP streams; unsupported traffic must not fall back to the ISP when the Tor route fails.
 - Clarify the difference between **Multi-Path** with normal R86S WAN traffic and **Base VPN + Multi-Path** with a saved VPN base. Explain that a Tailscale peer needs its service list to apply to Tailscale.
 - Default new Multi-Path destination lists to **Local and Tailscale**, while preserving the saved scope of existing lists.
+- Allow tailnet peers to query the router's Tailscale DNS address on TCP/UDP port 53 when the native exit node is configured. Protected peers' earlier DNS redirects and Kill Switch rules still take priority.
 
 ## 0.8.95
 
