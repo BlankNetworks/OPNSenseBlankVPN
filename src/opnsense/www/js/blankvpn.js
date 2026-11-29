@@ -1788,7 +1788,7 @@
             }
             const address = settings.dashboardAddresses?.tailnet;
             byId('tailscale-status').textContent = address
-                ? 'Connected · ' + address + (settings.tailscaleExitAdvertised ? ' · Exit node advertised' : '')
+                ? 'Connected' + (settings.tailscaleExitAdvertised ? ' · Exit node advertised' : '')
                 : settings.tailscaleInstalled ? 'Tailscale installed. Connect OPNsense to your tailnet.'
                     : 'Install the OPNsense Tailscale plugin to connect this router.';
             byId('native-tailscale').hidden = !settings.tailscaleInstalled;

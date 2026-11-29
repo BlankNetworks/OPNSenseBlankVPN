@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.94" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.94" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.95" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.95" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -464,10 +464,12 @@
         <section class="bv-panel" aria-labelledby="bv-tailscale-title">
             <h2 id="bv-tailscale-title">Tailscale Network</h2>
             <p id="bv-tailscale-status" class="text-muted" role="status"></p>
+            <p id="bv-tailnet-address-row" hidden>Dashboard: <a id="bv-tailnet-address-link"></a></p>
+            <p id="bv-tailnet-magic-row" hidden>MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
             <div class="bv-actions">
                 <a id="bv-native-tailscale" class="btn btn-default" href="/ui/tailscale/settings" hidden>Open OPNsense Tailscale settings</a>
             </div>
-            <details class="bv-panel">
+            <details class="bv-advanced">
                 <summary class="bv-disclosure-link">Tailscale setup guide — click to view</summary>
                 <p><a href="https://tailscale.com/docs/install/opnsense" target="_blank" rel="noopener noreferrer">Official Tailscale setup guide</a></p>
                 <ol>
@@ -478,13 +480,6 @@
                 </ol>
                 <p>If Blank VPN reports that Tailscale still source-NATs peers, run <code>tailscale set --snat-subnet-routes=false</code> in the router shell, then check again after service restarts. To reach home subnets while away, advertise and approve those routes separately.</p>
             </details>
-        </section>
-        <section class="bv-panel" aria-labelledby="bv-dashboard-title">
-            <h2 id="bv-dashboard-title">Tailscale dashboard access</h2>
-            <p>These addresses open Blank VPN inside the OPNsense WebGUI using your OPNsense login.</p>
-            <p id="bv-tailnet-address-row" hidden>Tailscale: <a id="bv-tailnet-address-link"></a></p>
-            <p id="bv-tailnet-magic-row" hidden>Tailscale MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
-            <p class="text-muted">Use the Tailscale address or MagicDNS name when away from your local network.</p>
         </section>
     </div>
     <div id="bv-network-page" data-bv-panel="network" hidden>

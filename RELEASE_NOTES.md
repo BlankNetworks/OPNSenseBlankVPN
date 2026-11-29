@@ -1,3 +1,7 @@
+## 0.8.95
+
+- Combine Tailscale connection status, dashboard addresses, settings link, and the collapsed setup guide in one Tailscale Network panel. Show the address only in the dashboard link and remove repeated explanatory copy.
+
 ## 0.8.94
 
 - Show the VPN provider in parentheses throughout Group Lists, including server choices, the selected failover order, and saved group summaries. Proxy server labels stay unchanged.

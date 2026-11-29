@@ -534,7 +534,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('lan-devices').hidden && !bv('tailnet-devices').hidden && !bv('tailscale-page').hidden &&
         !tailscaleGuide.open &&
         (bv('tailscale-page').compareDocumentPosition(bv('network-page')) & Node.DOCUMENT_POSITION_FOLLOWING) &&
-        (bv('dashboard-title').compareDocumentPosition(bv('tailnet-coverage-panel')) & Node.DOCUMENT_POSITION_FOLLOWING) &&
+        bv('tailscale-page').querySelectorAll(':scope > .bv-panel').length === 1 &&
+        bv('tailscale-title').closest('.bv-panel').contains(bv('tailnet-address-row')) &&
+        bv('tailscale-title').closest('.bv-panel').contains(tailscaleGuide) &&
+        (bv('tailnet-address-row').compareDocumentPosition(bv('tailnet-coverage-panel')) & Node.DOCUMENT_POSITION_FOLLOWING) &&
         (bv('tailnet-coverage-panel').compareDocumentPosition(bv('tailnet-devices')) & Node.DOCUMENT_POSITION_FOLLOWING) &&
         getComputedStyle(tailscaleGuide.querySelector('summary')).textDecorationLine.includes('underline'),
         'Tailscale Network must show its heading and addresses before routing, peers, and the underlined closed guide.');
@@ -1157,6 +1160,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     document.querySelector('[data-bv-section="tailscale"]').click();
     assert(!bv('tailscale-page').hidden && bv('tailscale-status').textContent.includes('Exit node advertised') &&
+        !bv('tailscale-status').textContent.includes('100.101.102.103') &&
         !bv('native-tailscale').hidden, 'Tailscale page or native status missing');
     assert(bv('tailnet-address-link').hostname === '100.101.102.103' &&
         bv('tailnet-magic-link').hostname === 'opnsense.tailnet.ts.net' &&
