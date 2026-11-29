@@ -209,8 +209,8 @@ class MystVpn
         }
         try {
             $config = (new Mullvad())->parseConfig(str_replace('%private_key%', $privateKey, $template), $dnsOverride);
-        } catch (\InvalidArgumentException) {
-            throw new RuntimeException('The Mysterium WireGuard template is incompatible with the router.');
+        } catch (\InvalidArgumentException $error) {
+            throw new RuntimeException('The Mysterium WireGuard template is incompatible with the router: ' . $error->getMessage());
         }
         $host = $config['host'];
         $ip = filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ? $host : $this->resolveIpv4($host);
@@ -412,7 +412,7 @@ class MystVpn
             CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_PROXY => '',
             CURLOPT_CONNECTTIMEOUT => 4,
-            CURLOPT_TIMEOUT => 15,
+            CURLOPT_TIMEOUT => $path === '/connection/connect' ? 45 : 15,
             CURLOPT_ENCODING => '',
             CURLOPT_USERAGENT => 'Blank VPN (OPNsense)',
             CURLOPT_CUSTOMREQUEST => $method,
@@ -436,6 +436,9 @@ class MystVpn
         if (curl_exec($handle) === false) {
             if ($tooLarge) {
                 throw new RuntimeException('Mysterium returned a response larger than 4 MiB.');
+            }
+            if ($path === '/connection/connect' && curl_errno($handle) === CURLE_OPERATION_TIMEDOUT) {
+                throw new RuntimeException('Mysterium did not finish preparing this VPN session within 45 seconds. Try again or choose another location.');
             }
             throw new RuntimeException('Could not reach Mysterium. Check the router’s WAN, DNS and clock.');
         }
