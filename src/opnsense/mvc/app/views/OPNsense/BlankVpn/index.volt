@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.92" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.92" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.93" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.93" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -270,11 +270,6 @@
                 </details>
             </div>
         </section>
-        <details class="bv-panel">
-            <summary>NymVPN and Orchid compatibility</summary>
-            <p><strong>NymVPN:</strong> Blank VPN cannot sign in or connect to NymVPN on OPNsense today. NymVPN does not export standalone WireGuard or OpenVPN files because its client rotates zk-nym credentials. A community OpenWRT package runs the full client, but it cannot be installed as an OPNsense package. <a href="https://support.nym.com/hc/en-us/articles/22692547666193-What-devices-and-operating-systems-does-NymVPN-support" target="_blank" rel="noopener noreferrer">NymVPN router support</a></p>
-            <p><strong>Orchid:</strong> Blank VPN cannot sign in or connect to Orchid's decentralized provider network today. Orchid's WireGuard and OpenVPN options bring other VPN providers <em>into Orchid</em>; they are not Orchid server profiles for import here. Its native protocol also handles provider selection and nanopayments, so it needs a dedicated FreeBSD client integration. <a href="https://docs.orchid.com/en/latest/using-orchid/" target="_blank" rel="noopener noreferrer">Orchid client guide</a></p>
-        </details>
         <section class="bv-panel" aria-labelledby="bv-saved-vpn-title">
             <h2 id="bv-saved-vpn-title">Saved VPN servers</h2>
             <p class="text-muted">Use Local Network or Tailscale Network to assign a saved server to devices or a whole network.</p>
@@ -465,21 +460,38 @@
         <section aria-labelledby="bv-saved-groups-title"><h3 id="bv-saved-groups-title">Saved server lists</h3><div id="bv-saved-groups"></div></section>
     </section>
 
-    <div id="bv-network-page" data-bv-panel="network" hidden>
-        <section class="bv-panel" aria-labelledby="bv-settings-title">
-            <div class="bv-heading">
-                <h2 id="bv-settings-title">Routing coverage</h2>
-                <select id="bv-routing-scope" hidden aria-hidden="true" tabindex="-1">
-                    <option value="local">Local</option>
-                    <option value="tailscale">Tailscale</option>
-                </select>
+    <div id="bv-tailscale-page" data-bv-panel="tailscale" hidden>
+        <section class="bv-panel" aria-labelledby="bv-tailscale-title">
+            <h2 id="bv-tailscale-title">Tailscale Network</h2>
+            <p id="bv-tailscale-status" class="text-muted" role="status"></p>
+            <div class="bv-actions">
+                <a id="bv-native-tailscale" class="btn btn-default" href="/ui/tailscale/settings" hidden>Open OPNsense Tailscale settings</a>
             </div>
+            <details class="bv-panel">
+                <summary class="bv-disclosure-link">Tailscale setup guide — click to view</summary>
+                <p><a href="https://tailscale.com/docs/install/opnsense" target="_blank" rel="noopener noreferrer">Official Tailscale setup guide</a></p>
+                <ol>
+                    <li>In OPNsense Tailscale settings, enable <strong>Advertise Exit Node</strong> and advanced <strong>Disable SNAT</strong>. Turn off <strong>Accept DNS</strong>, then Apply. Applying restarts Tailscale.</li>
+                    <li>Approve the exit node in Tailscale admin. Add this router's Tailscale IP as a global nameserver and enable <strong>Use with exit node</strong> and <strong>Override DNS servers</strong>. This sends DNS from every tailnet device to the router.</li>
+                    <li>On the client, select this router as its exit node and keep <strong>Use Tailscale DNS settings</strong> on. In Blank VPN <strong>Tailscale Network</strong>, assign a server.</li>
+                    <li>From the client, check both its public IP and DNS resolver. Both should use the chosen VPN or proxy path.</li>
+                </ol>
+                <p>If Blank VPN reports that Tailscale still source-NATs peers, run <code>tailscale set --snat-subnet-routes=false</code> in the router shell, then check again after service restarts. To reach home subnets while away, advertise and approve those routes separately.</p>
+            </details>
         </section>
-        <section class="bv-panel" id="bv-local-dashboard-address" aria-labelledby="bv-local-dashboard-title">
-            <h2 id="bv-local-dashboard-title">Local dashboard access</h2>
-            <p id="bv-address-row" hidden>Home network: <a id="bv-address-link"></a></p>
-            <p class="text-muted">This address opens Blank VPN inside the OPNsense WebGUI using your OPNsense login.</p>
+        <section class="bv-panel" aria-labelledby="bv-dashboard-title">
+            <h2 id="bv-dashboard-title">Tailscale dashboard access</h2>
+            <p>These addresses open Blank VPN inside the OPNsense WebGUI using your OPNsense login.</p>
+            <p id="bv-tailnet-address-row" hidden>Tailscale: <a id="bv-tailnet-address-link"></a></p>
+            <p id="bv-tailnet-magic-row" hidden>Tailscale MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
+            <p class="text-muted">Use the Tailscale address or MagicDNS name when away from your local network.</p>
         </section>
+    </div>
+    <div id="bv-network-page" data-bv-panel="network" hidden>
+        <select id="bv-routing-scope" hidden aria-hidden="true" tabindex="-1">
+            <option value="local">Local</option>
+            <option value="tailscale">Tailscale</option>
+        </select>
         <section class="bv-panel" id="bv-local-routing" aria-labelledby="bv-local-routing-title" data-manage-only>
             <div class="bv-heading">
                 <h2 id="bv-local-routing-title">Local routing</h2>
@@ -781,33 +793,6 @@
             </table>
         </div>
     </section>
-    <div id="bv-tailscale-page" data-bv-panel="tailscale" hidden>
-        <section class="bv-panel" aria-labelledby="bv-tailscale-title">
-            <h2 id="bv-tailscale-title">Tailscale Network</h2>
-            <p id="bv-tailscale-status" class="text-muted" role="status"></p>
-            <div class="bv-actions">
-                <a id="bv-native-tailscale" class="btn btn-default" href="/ui/tailscale/settings" hidden>Open OPNsense Tailscale settings</a>
-            </div>
-            <details class="bv-panel">
-                <summary class="bv-disclosure-link">Tailscale setup guide — click to view</summary>
-                <p><a href="https://tailscale.com/docs/install/opnsense" target="_blank" rel="noopener noreferrer">Official Tailscale setup guide</a></p>
-                <ol>
-                    <li>In OPNsense Tailscale settings, enable <strong>Advertise Exit Node</strong> and advanced <strong>Disable SNAT</strong>. Turn off <strong>Accept DNS</strong>, then Apply. Applying restarts Tailscale.</li>
-                    <li>Approve the exit node in Tailscale admin. Add this router's Tailscale IP as a global nameserver and enable <strong>Use with exit node</strong> and <strong>Override DNS servers</strong>. This sends DNS from every tailnet device to the router.</li>
-                    <li>On the client, select this router as its exit node and keep <strong>Use Tailscale DNS settings</strong> on. In Blank VPN <strong>Tailscale Network</strong>, assign a server.</li>
-                    <li>From the client, check both its public IP and DNS resolver. Both should use the chosen VPN or proxy path.</li>
-                </ol>
-                <p>If Blank VPN reports that Tailscale still source-NATs peers, run <code>tailscale set --snat-subnet-routes=false</code> in the router shell, then check again after service restarts. To reach home subnets while away, advertise and approve those routes separately.</p>
-            </details>
-        </section>
-        <section class="bv-panel" aria-labelledby="bv-dashboard-title">
-            <h2 id="bv-dashboard-title">Tailscale dashboard access</h2>
-            <p>These addresses open Blank VPN inside the OPNsense WebGUI using your OPNsense login.</p>
-            <p id="bv-tailnet-address-row" hidden>Tailscale: <a id="bv-tailnet-address-link"></a></p>
-            <p id="bv-tailnet-magic-row" hidden>Tailscale MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
-            <p class="text-muted">Use the Tailscale address or MagicDNS name when away from your local network.</p>
-        </section>
-    </div>
     <section id="bv-system-page" data-bv-panel="system" aria-labelledby="bv-system-title" hidden>
         <section class="bv-panel">
             <h2 id="bv-system-title">System Settings</h2>

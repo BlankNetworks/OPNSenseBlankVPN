@@ -1,3 +1,9 @@
+## 0.8.93
+
+- Group Lists now puts every saved VPN Login server under VPN Servers, including Proton tunnels and proxy-backed Mysterium or Nord locations. Proxy Login servers stay under Proxy Servers.
+- Start Local Network at Local routing and remove the redundant routing-coverage heading and local dashboard address. Put Tailscale Network, its connection details and dashboard addresses above Tailscale routing, devices and rules.
+- Remove the unsupported NymVPN and Orchid compatibility notice from the VPN Login interface.
+
 ## 0.8.92
 
 - Reorder the dashboard pages to VPN Login, Proxy Login, Group Lists, Multi-Path Settings, Local Network, Tailscale Network, and System Settings.

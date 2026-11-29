@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.92** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.93** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.92.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.92/scripts/install.sh && sha256 -c c32be05fc71d33443f105f02ac582a6a28acf929f7964a2c04e4e44f914f5cd1 /tmp/blankvpn-install-0.8.92.sh && sh /tmp/blankvpn-install-0.8.92.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.93.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.93/scripts/install.sh && sha256 -c 0c58ad142d7195716fa38a4d1177072dbd6be1ed28808a5e89080fa3111cfe31 /tmp/blankvpn-install-0.8.93.sh && sh /tmp/blankvpn-install-0.8.93.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.92 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.92), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.93 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.93), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -176,9 +176,11 @@ To publish a new version, update `VERSION` in [build/package.py](build/package.p
 
 ## Open the dashboard
 
-From a client on your LAN, open your existing OPNsense HTTPS address and select **VPN → Blank VPN & Proxy → Dashboard**. The direct path is `https://<router-ip>/ui/blankvpn/index`. Include your WebGUI port if it differs from 443. Blank VPN has a dedicated page in the OPNsense WebGUI, using the same OPNsense login. **Local Network** shows the home dashboard address; **Tailscale Network** shows Tailscale addresses when available.
+From a client on your LAN, open your existing OPNsense HTTPS address and select **VPN → Blank VPN & Proxy → Dashboard**. The direct path is `https://<router-ip>/ui/blankvpn/index`. Include your WebGUI port if it differs from 443. Blank VPN has a dedicated page in the OPNsense WebGUI, using the same OPNsense login. **Tailscale Network** shows Tailscale addresses when available.
 
-The pages appear in this order: **VPN Login**, **Proxy Login**, **Group Lists**, **Multi-Path Settings**, **Local Network**, **Tailscale Network**, **System Settings**. Local Network contains LAN/VLAN settings and local device IPs. Tailscale Network contains exit-node routing, peer IPs, dashboard addresses, and a collapsed setup guide. There is no network-scope dropdown to switch between them.
+The pages appear in this order: **VPN Login**, **Proxy Login**, **Group Lists**, **Multi-Path Settings**, **Local Network**, **Tailscale Network**, **System Settings**. Local Network starts with local routing and contains LAN/VLAN settings and local device IPs. Tailscale Network starts with connection status and its setup guide, followed by Tailscale dashboard addresses, routing, peer IPs, and device rules. There is no network-scope dropdown to switch between them.
+
+**Group Lists** shows saved servers from **VPN Login** in **VPN Servers** and servers from **Proxy Login** in **Proxy Servers**. Mysterium and Nord locations stay under VPN Servers even when their extra tunnels use a proxy core internally.
 
 Use the displayed home IP on your LAN and the Tailscale IP or MagicDNS link when away. Each opens the Blank VPN page inside the OPNsense WebGUI. Use an HTTPS certificate trusted for the address or name you open. To open Blank VPN & Proxy immediately after login, set the OPNsense user’s preferred landing page to `ui/blankvpn/index`.
 

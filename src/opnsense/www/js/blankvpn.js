@@ -1565,8 +1565,6 @@
         function selectRoutingScope(scope) {
             byId('routing-scope').value = scope;
             const tailnet = scope === 'tailscale';
-            byId('settings-title').textContent = tailnet ? 'Tailscale routing coverage' : 'Local routing coverage';
-            byId('local-dashboard-address').hidden = tailnet;
             byId('local-routing').hidden = tailnet || !state.canManage;
             byId('tailnet-coverage-panel').hidden = !tailnet || !state.canManage;
             byId('lan-devices').hidden = tailnet;
@@ -1621,7 +1619,6 @@
                 byId('local').value = list(settings.localNetworks).join(', ');
             }
             const showingTailnet = byId('routing-scope').value === 'tailscale';
-            byId('local-dashboard-address').hidden = showingTailnet;
             byId('local-routing').hidden = showingTailnet || !state.canManage;
             byId('tailnet-coverage-panel').hidden = !showingTailnet || !state.canManage;
             updateCoverage();
@@ -1656,10 +1653,11 @@
             byId('group-catalog-status').textContent = state.proxyCatalogLoaded ? ''
                 : 'Loading saved VPN and proxy servers…';
             const servers = routingServers().filter((item) => item.kind !== 'group');
+            const vpnIds = new Set(vpnServers().map((server) => server.id));
             for (const [kind, targetId] of [['vpn', 'group-vpn-list'], ['proxy', 'group-proxy-list']]) {
                 const target = byId(targetId);
                 target.replaceChildren();
-                const candidates = servers.filter((item) => (kind === 'proxy') === (item.kind === 'proxy'));
+                const candidates = servers.filter((item) => (kind === 'vpn') === vpnIds.has(item.id));
                 if (!candidates.length) {
                     const note = document.createElement('p'); note.className = 'text-muted';
                     note.textContent = kind === 'vpn' ? 'No VPN servers are available.' : 'No proxy servers are available.';
@@ -1800,9 +1798,7 @@
                     byId(id).textContent = byId(id).href;
                 }
             };
-            const lan = settings?.dashboardAddresses?.lan;
             const tailnet = settings?.dashboardAddresses?.tailnet;
-            link('address-row', 'address-link', lan);
             link('tailnet-address-row', 'tailnet-address-link', tailnet);
             link('tailnet-magic-row', 'tailnet-magic-link', tailnet ? settings?.dashboardMagicDns : '');
         }
