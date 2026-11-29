@@ -1,3 +1,7 @@
+## 0.8.87
+
+- Use Mysterium's official approval page for browser sign-in. The alternate host showed the login form but returned HTTP 400 when submitting an email, so the dashboard now directs users to open the official approval link in another browser when needed. Email magic links must be completed on the same device.
+
 ## 0.8.86
 
 - Add Mysterium VPN's alternate browser approval page when the primary page stays blank. The alternate link preserves the same five-minute router request, and Blank VPN continues checking for approval automatically.

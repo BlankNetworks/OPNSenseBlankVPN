@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.86" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.86" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.87" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.87" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -155,7 +155,6 @@
                 <div id="bv-myst-login" class="bv-actions" hidden>
                     <button id="bv-myst-begin" type="button" class="btn btn-primary">Sign in to Mysterium VPN</button>
                     <a id="bv-myst-approve" class="btn btn-default" target="_blank" rel="noopener noreferrer" hidden>Approve sign-in</a>
-                    <a id="bv-myst-approve-alt" class="btn btn-default" target="_blank" rel="noopener noreferrer" hidden>Alternate approval page</a>
                     <button id="bv-myst-poll" type="button" class="btn btn-default" data-bv-i18n="Check approval" hidden>Check approval</button>
                 </div>
                 <form id="bv-ivpn-login" hidden>

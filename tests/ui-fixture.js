@@ -1819,9 +1819,6 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(!bv('myst-approve').hidden && bv('myst-approve').href.startsWith('https://app.mysteriumvpn.com/'),
         'Missing Mysterium approval link.');
-    assert(!bv('myst-approve-alt').hidden &&
-        bv('myst-approve-alt').href === bv('myst-approve').href.replace('https://app.mysteriumvpn.com/',
-            'https://unblocked-app.mysteriumvpn.com/'), 'Mysterium alternate link must retain the same approval request.');
     window.dispatchEvent(new Event('focus'));
     await wait();
     assert(requests.some(x => x.action === 'mystPollAuth') && reply.dashboard.providerAccounts.mysterium &&
