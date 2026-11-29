@@ -1,3 +1,7 @@
+## 0.8.86
+
+- Add Mysterium VPN's alternate browser approval page when the primary page stays blank. The alternate link preserves the same five-minute router request, and Blank VPN continues checking for approval automatically.
+
 ## 0.8.85
 
 - Check Mysterium VPN browser approval automatically while the link is pending and immediately when the user returns to the Blank VPN tab. Recover the saved login if the approval response is lost, and show when the five-minute link expires.

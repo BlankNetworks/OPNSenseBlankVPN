@@ -486,11 +486,15 @@
             byId('ivpn-account').required = !totp || !state.ivpnConfirmationAccount;
             byId('myst-login').hidden = signedIn || insecureWebGui || !browserLogin;
             const approve = byId('myst-approve');
+            const alternateApproval = byId('myst-approve-alt');
             const approvalUrl = state.mystAuth.approvalUrl;
             const pending = state.mystAuth.pending === true && typeof approvalUrl === 'string'
                 && approvalUrl.startsWith('https://app.mysteriumvpn.com/oauth/authorize?');
             approve.hidden = !pending;
             approve.href = pending ? approvalUrl : '#';
+            alternateApproval.hidden = !pending;
+            alternateApproval.href = pending ? approvalUrl.replace('https://app.mysteriumvpn.com/',
+                'https://unblocked-app.mysteriumvpn.com/') : '#';
             byId('myst-poll').hidden = !pending;
             byId('myst-begin').hidden = pending;
             byId('provider-user-field').hidden = !password;
@@ -500,7 +504,7 @@
             byId('provider-status').textContent = supportedLogin
                 ? insecureWebGui ? translated('Open the OPNsense WebGUI over HTTPS to sign in.')
                     : signedIn ? (ivpn && state.ivpnAuth.message ? state.ivpnAuth.message : translated('Login saved on this router.'))
-                    : browserLogin && pending ? translated('Approve the sign-in in Mysterium VPN. This page checks automatically.')
+                    : browserLogin && pending ? translated('Approve in Mysterium. If its page is blank, use Alternate approval page. Blank VPN checks automatically.')
                     : browserLogin && state.mystAuth.status === 'expired' ? translated('The approval link expired. Sign in again.')
                     : ivpn && state.ivpnAuth.message ? state.ivpnAuth.message
                     : translated('Sign in to load the provider’s WireGuard servers.')

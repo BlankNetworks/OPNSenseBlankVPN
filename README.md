@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.85** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.86** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.85.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.85/scripts/install.sh && sha256 -c 7aa34e0ae2522b23313090efd9a20e3d32a85ac9d70545d3d8b8179b472ba10a /tmp/blankvpn-install-0.8.85.sh && sh /tmp/blankvpn-install-0.8.85.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.86.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.86/scripts/install.sh && sha256 -c bc567fb35aa4ce8ad6de66cb82cf4c761d1eb6b513cf041ab812b864abb1eeca /tmp/blankvpn-install-0.8.86.sh && sh /tmp/blankvpn-install-0.8.86.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.85 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.85), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.86 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.86), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -199,7 +199,7 @@ The dashboard reads the router's selected language and supports all 20 OPNsense 
 | AzireVPN | Sign in with an [AzireVPN API token](https://www.azirevpn.com/docs/api/tokens) that can access your account and IP allocations. |
 | IVPN | Sign in with your account ID and enter your authenticator code when prompted. If IVPN requires CAPTCHA, use its account portal to export a WireGuard profile. Blank VPN & Proxy allows one account-provisioned IVPN tunnel at a time. Remove it before changing locations or signing out. [IVPN CLI guide](https://www.ivpn.net/knowledgebase/general/command-line-client-faq/) |
 | Mullvad | Sign in with your account number. Saved servers have separate tunnels and share one registered device key on this router. |
-| Mysterium VPN | Start sign-in and approve it in Mysterium's browser flow within five minutes. Return to Blank VPN; it checks approval automatically and retains the login on the router. Choose a location and IP type. Blank VPN & Proxy allows one managed Mysterium tunnel at a time. An active Mysterium subscription may be required to connect. If browser setup fails, import a WireGuard configuration from the Mysterium account portal. [Router configuration guide](https://help.mysteriumvpn.com/en/articles/16010679-how-to-generate-wireguard-configuration-file) |
+| Mysterium VPN | Start sign-in and approve it in Mysterium's browser flow within five minutes. If the approval page is blank, use **Alternate approval page**; it opens Mysterium's alternate site with the same request. Return to Blank VPN; it checks approval automatically and retains the login on the router. Choose a location and IP type. Blank VPN & Proxy allows one managed Mysterium tunnel at a time. An active Mysterium subscription may be required to connect. If browser setup fails, import a WireGuard configuration from the Mysterium account portal. [Router configuration guide](https://help.mysteriumvpn.com/en/articles/16010679-how-to-generate-wireguard-configuration-file) |
 | NordVPN | Sign in with a [NordVPN router login token](https://support.nordvpn.com/hc/en-us/articles/45535038276753-How-to-generate-a-NordVPN-login-token-to-connect-to-a-VPN-server-on-a-router). The first NordLynx server uses native WireGuard. Additional NordLynx servers use isolated WireGuard sessions in Mihomo, with TCP/UDP forwarding and the same eight active slots shared with proxies. |
 | Private Internet Access | Sign in with your PIA username and password. Choose a region to register a local WireGuard key. PIA can expire a registration after inactivity or server restart. Re-add the tunnel if needed. [PIA manual connections](https://github.com/pia-foss/manual-connections) |
 | Proton VPN | Upload a Proton-issued WireGuard router config for each server. Replace the saved tunnel’s config to change locations, or attach an existing OPNsense OpenVPN gateway. [Change Proton VPN servers](#change-proton-vpn-servers) |
