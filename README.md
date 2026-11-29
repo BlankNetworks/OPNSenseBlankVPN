@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.87** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.88** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.87.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.87/scripts/install.sh && sha256 -c 712c5ca1df6e1128571dd5d1610f53956311bd4e03608aaeb0de09d92906bdfc /tmp/blankvpn-install-0.8.87.sh && sh /tmp/blankvpn-install-0.8.87.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.88.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.88/scripts/install.sh && sha256 -c 20c30dac3e990a3046791bc3e8180af201d09967f0d2d42db794734622ebd4a1 /tmp/blankvpn-install-0.8.88.sh && sh /tmp/blankvpn-install-0.8.88.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.87 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.87), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.88 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.88), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -199,7 +199,7 @@ The dashboard reads the router's selected language and supports all 20 OPNsense 
 | AzireVPN | Sign in with an [AzireVPN API token](https://www.azirevpn.com/docs/api/tokens) that can access your account and IP allocations. |
 | IVPN | Sign in with your account ID and enter your authenticator code when prompted. If IVPN requires CAPTCHA, use its account portal to export a WireGuard profile. Blank VPN & Proxy allows one account-provisioned IVPN tunnel at a time. Remove it before changing locations or signing out. [IVPN CLI guide](https://www.ivpn.net/knowledgebase/general/command-line-client-faq/) |
 | Mullvad | Sign in with your account number. Saved servers have separate tunnels and share one registered device key on this router. |
-| Mysterium VPN | Start sign-in and approve it in Mysterium's browser flow within five minutes. If the approval page is blank in your browser, copy the **Approve sign-in** link and open it in another browser, such as Chrome. Complete email magic-link sign-in on the same device where you started it. Return to Blank VPN; it checks approval automatically and retains the login on the router. Choose a location and IP type. Blank VPN & Proxy allows one managed Mysterium tunnel at a time. An active Mysterium subscription may be required to connect. If browser setup fails, import a WireGuard configuration from the Mysterium account portal. [Router configuration guide](https://help.mysteriumvpn.com/en/articles/16010679-how-to-generate-wireguard-configuration-file) |
+| Mysterium VPN | Sign in to the Mysterium website, then approve this router as a separate step. Follow the [Mysterium sign-in walkthrough](#mysterium-sign-in-walkthrough). Blank VPN & Proxy allows one managed Mysterium tunnel at a time. |
 | NordVPN | Sign in with a [NordVPN router login token](https://support.nordvpn.com/hc/en-us/articles/45535038276753-How-to-generate-a-NordVPN-login-token-to-connect-to-a-VPN-server-on-a-router). The first NordLynx server uses native WireGuard. Additional NordLynx servers use isolated WireGuard sessions in Mihomo, with TCP/UDP forwarding and the same eight active slots shared with proxies. |
 | Private Internet Access | Sign in with your PIA username and password. Choose a region to register a local WireGuard key. PIA can expire a registration after inactivity or server restart. Re-add the tunnel if needed. [PIA manual connections](https://github.com/pia-foss/manual-connections) |
 | Proton VPN | Upload a Proton-issued WireGuard router config for each server. Replace the saved tunnel’s config to change locations, or attach an existing OPNsense OpenVPN gateway. [Change Proton VPN servers](#change-proton-vpn-servers) |
@@ -207,6 +207,16 @@ The dashboard reads the router's selected language and supports all 20 OPNsense 
 | ExpressVPN, VyprVPN, Other VPN | Attach a compatible OpenVPN or WireGuard tunnel configured in OPNsense with an assigned IPv4 gateway. Use the provider setup guide in the picker. |
 
 VPN and proxy servers appear together in **Network Settings**, grouped alphabetically by service or proxy core. LAN and Tailscale devices can use different servers at the same time, subject to provider limits.
+
+### Mysterium sign-in walkthrough
+
+1. In a browser that displays [Mysterium's account website](https://app.mysteriumvpn.com/login), such as Chrome, sign in to your Mysterium account. If you use email, request one magic link and open the **newest** email link in that same browser on the same device. Confirm the Mysterium account page opens. Opening the email link in a different browser may leave the original browser signed out. [Mysterium login help](https://help.mysteriumvpn.com/en/articles/12647414-how-to-log-in-to-mysteriumvpn)
+2. Open **VPN → Blank VPN & Proxy → VPN Login** in the OPNsense HTTPS WebGUI. Choose **Mysterium VPN**, select **Apply**, then select **Start router approval**. The router approval request lasts five minutes. Complete the website login first so the request does not expire while you wait for email.
+3. Open **Approve router access** in the browser where your Mysterium account is signed in. If the OPNsense page is in a different browser, right-click the approval link, copy its address, and paste it into the signed-in browser. Use the current link from Blank VPN; an older request cannot approve a newer one.
+4. Mysterium labels the approval **Mysterium VPN Linux CLI** because Blank VPN uses its CLI-compatible authorization flow. On Mysterium's **Allow access?** page, select **Allow**. Website login alone does not approve the router.
+5. Return to Blank VPN. It checks approval automatically; **Check approval** can also refresh it. Confirm **Login saved on this router**, then select **Load servers** and choose a location and IP type. The router retains this login until you select **Sign out**. If the five-minute request expired, select **Start router approval** again after finishing website sign-in.
+
+Mysterium account login works without an active plan, but creating or using a tunnel may require a subscription. If browser authorization is unavailable, import a WireGuard configuration from the Mysterium account portal instead. [Router configuration guide](https://help.mysteriumvpn.com/en/articles/16010679-how-to-generate-wireguard-configuration-file)
 
 Under **Devices and Routing Rules**, choose a saved server in a Local or Tailscale device's **Server** dropdown and press **Save** to apply it. **Cancel** discards an unsaved choice. **Edit** opens the full rule form for routing mode, Kill Switch, DHCP reservation, and other advanced settings. A new device gets a Full rule when its inline server is saved; a DHCP lease may require the displayed reservation confirmation. Changing the server of an existing **Base VPN + Multi-Path** rule keeps that mode and its destination overrides. Multi-Path-only, blocked, paused, and Whole-Network policies require their corresponding advanced controls before a device server can be changed.
 

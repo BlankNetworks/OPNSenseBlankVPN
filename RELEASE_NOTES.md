@@ -1,3 +1,8 @@
+## 0.8.88
+
+- Add an explicit Mysterium sign-in walkthrough inside the VPN Login page. It separates website login from the five-minute router approval, explains how to open the approval link in the signed-in browser, names Mysterium's “Mysterium VPN Linux CLI” consent screen and its Allow step, and shows how to confirm the saved router login. The README follows the same steps.
+- Accept Mysterium's larger Residential location catalog while keeping saved router state capped at 1 MiB. The live catalog was 1,290,910 bytes, above the previous 1 MiB HTTP response limit; curl reported an aborted write, which the dashboard incorrectly described as a WAN, DNS or clock failure. Oversized responses now get a size-specific error. The account login survived a dashboard reload, and Hosting returned 203 locations. No tunnel was created because the account had no active subscription.
+
 ## 0.8.87
 
 - Use Mysterium's official approval page for browser sign-in. The alternate host showed the login form but returned HTTP 400 when submitting an email, so the dashboard now directs users to open the official approval link in another browser when needed. Email magic links must be completed on the same device.

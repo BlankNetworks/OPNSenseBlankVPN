@@ -1815,10 +1815,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('provider').value = 'mysterium';
     bv('provider-picker').requestSubmit();
     assert(!bv('myst-login').hidden && bv('provider-login').hidden, 'Mysterium must use browser approval.');
+    assert(!bv('myst-walkthrough').hidden &&
+        bv('myst-walkthrough').textContent.includes('Mysterium VPN Linux CLI') &&
+        bv('myst-walkthrough').textContent.includes('Allow'), 'Mysterium sign-in steps must explain router approval.');
+    assert(bv('myst-begin').textContent.trim() === 'Start router approval',
+        'Mysterium router approval must be distinct from website login.');
     bv('myst-begin').click();
     await wait();
     assert(!bv('myst-approve').hidden && bv('myst-approve').href.startsWith('https://app.mysteriumvpn.com/'),
         'Missing Mysterium approval link.');
+    assert(bv('myst-approve').textContent.trim() === 'Approve router access',
+        'Mysterium approval link must identify the router step.');
     window.dispatchEvent(new Event('focus'));
     await wait();
     assert(requests.some(x => x.action === 'mystPollAuth') && reply.dashboard.providerAccounts.mysterium &&

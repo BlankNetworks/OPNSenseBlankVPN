@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.87" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.87" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.88" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.88" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -110,6 +110,17 @@
                 </div>
                 <p><a id="bv-provider-guide" target="_blank" rel="noopener noreferrer">Provider setup guide</a></p>
                 <p id="bv-provider-status" role="status"></p>
+                <div id="bv-myst-walkthrough" hidden>
+                    <h4>Mysterium sign-in steps</h4>
+                    <ol>
+                        <li><a href="https://app.mysteriumvpn.com/login" target="_blank" rel="noopener noreferrer">Sign in to your Mysterium account</a> in a browser that displays its website, such as Chrome. If you use email, request one link and open the newest email link in that same browser on the same device. Confirm your Mysterium account page opens before continuing.</li>
+                        <li>Return here and select <strong>Start router approval</strong>. This creates a router request that lasts five minutes.</li>
+                        <li>Open <strong>Approve router access</strong> in the browser where your Mysterium account is signed in. If this OPNsense page is open in another browser, right-click the approval link, copy its address, and paste it into the signed-in browser.</li>
+                        <li>Mysterium calls this request <strong>Mysterium VPN Linux CLI</strong>. Select <strong>Allow</strong> on its “Allow access?” page to authorize the router.</li>
+                        <li>Return here. Blank VPN checks automatically; you can also select <strong>Check approval</strong>. Look for <strong>Login saved on this router</strong>, then load the available servers.</li>
+                    </ol>
+                    <p class="text-muted">If the five-minute router request expires while you are signing in to Mysterium, finish the website sign-in first, then start a new router approval. Your saved router login remains until you select Sign out. A Mysterium subscription may be required to create or use a tunnel.</p>
+                </div>
                 <div id="bv-proton-downloads" hidden>
                     <h4>Router Config key</h4>
                     <ol>
@@ -153,8 +164,8 @@
                     </form>
                 </details>
                 <div id="bv-myst-login" class="bv-actions" hidden>
-                    <button id="bv-myst-begin" type="button" class="btn btn-primary">Sign in to Mysterium VPN</button>
-                    <a id="bv-myst-approve" class="btn btn-default" target="_blank" rel="noopener noreferrer" hidden>Approve sign-in</a>
+                    <button id="bv-myst-begin" type="button" class="btn btn-primary">Start router approval</button>
+                    <a id="bv-myst-approve" class="btn btn-default" target="_blank" rel="noopener noreferrer" hidden>Approve router access</a>
                     <button id="bv-myst-poll" type="button" class="btn btn-default" data-bv-i18n="Check approval" hidden>Check approval</button>
                 </div>
                 <form id="bv-ivpn-login" hidden>

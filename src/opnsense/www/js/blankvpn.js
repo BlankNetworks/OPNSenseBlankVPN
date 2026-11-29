@@ -485,6 +485,7 @@
             byId('ivpn-confirmation').required = totp;
             byId('ivpn-account').required = !totp || !state.ivpnConfirmationAccount;
             byId('myst-login').hidden = signedIn || insecureWebGui || !browserLogin;
+            byId('myst-walkthrough').hidden = !browserLogin;
             const approve = byId('myst-approve');
             const approvalUrl = state.mystAuth.approvalUrl;
             const pending = state.mystAuth.pending === true && typeof approvalUrl === 'string'
@@ -500,8 +501,9 @@
             byId('provider-status').textContent = supportedLogin
                 ? insecureWebGui ? translated('Open the OPNsense WebGUI over HTTPS to sign in.')
                     : signedIn ? (ivpn && state.ivpnAuth.message ? state.ivpnAuth.message : translated('Login saved on this router.'))
-                    : browserLogin && pending ? translated('Open Approve sign-in in a browser that displays Mysterium, such as Chrome. Complete email sign-in on the same device. Blank VPN checks approval automatically.')
-                    : browserLogin && state.mystAuth.status === 'expired' ? translated('The approval link expired. Sign in again.')
+                    : browserLogin && pending ? translated('Open Approve router access in the browser where you signed in to Mysterium, then select Allow. Blank VPN checks automatically.')
+                    : browserLogin && state.mystAuth.status === 'expired' ? translated('The router approval link expired. Start router approval again after signing in to Mysterium.')
+                    : browserLogin ? translated('Follow the Mysterium sign-in steps below, then start router approval.')
                     : ivpn && state.ivpnAuth.message ? state.ivpnAuth.message
                     : translated('Sign in to load the provider’s WireGuard servers.')
                 : 'Import a WireGuard profile or add a VPN tunnel already configured in OPNsense.';

@@ -18,7 +18,8 @@ class MystVpn
     private const POLL_INTERVAL = 10;
     private const CATALOG_TTL = 900;
     private const PROVISION_TTL = 300;
-    private const MAX_RESPONSE = 1048576;
+    private const MAX_RESPONSE = 4194304;
+    private const MAX_STATE = 1048576;
     private readonly string $path;
 
     public function __construct(string $user, private readonly string $dataDirectory = '/var/db/blank-vpn')
@@ -403,6 +404,7 @@ class MystVpn
             $headers[] = 'Authorization: Bearer ' . $token;
         }
         $output = '';
+        $tooLarge = false;
         $options = [
             CURLOPT_PROTOCOLS_STR => 'https',
             CURLOPT_FOLLOWLOCATION => false,
@@ -414,8 +416,9 @@ class MystVpn
             CURLOPT_ENCODING => '',
             CURLOPT_USERAGENT => 'Blank VPN (OPNsense)',
             CURLOPT_CUSTOMREQUEST => $method,
-            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$output): int {
+            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$output, &$tooLarge): int {
                 if (strlen($output) + strlen($chunk) > self::MAX_RESPONSE) {
+                    $tooLarge = true;
                     return 0;
                 }
                 $output .= $chunk;
@@ -427,7 +430,13 @@ class MystVpn
             $options[CURLOPT_POSTFIELDS] = json_encode($body, JSON_THROW_ON_ERROR);
         }
         $options[CURLOPT_HTTPHEADER] = $headers;
-        if ($handle === false || !curl_setopt_array($handle, $options) || curl_exec($handle) === false) {
+        if ($handle === false || !curl_setopt_array($handle, $options)) {
+            throw new RuntimeException('Could not reach Mysterium. Check the router’s WAN, DNS and clock.');
+        }
+        if (curl_exec($handle) === false) {
+            if ($tooLarge) {
+                throw new RuntimeException('Mysterium returned a response larger than 4 MiB.');
+            }
             throw new RuntimeException('Could not reach Mysterium. Check the router’s WAN, DNS and clock.');
         }
         $status = (int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
@@ -493,8 +502,8 @@ class MystVpn
         if ($mode === false || ($mode & 0077) !== 0 || is_link($path) || !is_file($path)) {
             throw new RuntimeException('The saved Mysterium state has unsafe permissions.');
         }
-        $raw = @file_get_contents($path, false, null, 0, self::MAX_RESPONSE + 1);
-        $state = $raw === false || strlen($raw) > self::MAX_RESPONSE ? null : json_decode($raw, true, 24);
+        $raw = @file_get_contents($path, false, null, 0, self::MAX_STATE + 1);
+        $state = $raw === false || strlen($raw) > self::MAX_STATE ? null : json_decode($raw, true, 24);
         if (!is_array($state) || ($state['version'] ?? null) !== 1) {
             throw new RuntimeException('Blank VPN & Proxy could not read the saved Mysterium state.');
         }
@@ -505,7 +514,7 @@ class MystVpn
     {
         $state['version'] = 1;
         $json = json_encode($state, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
-        if (strlen($json) > self::MAX_RESPONSE) {
+        if (strlen($json) > self::MAX_STATE) {
             throw new RuntimeException('The Mysterium state exceeds the supported size.');
         }
         $temp = @tempnam($this->dataDirectory, '.mysterium-');
