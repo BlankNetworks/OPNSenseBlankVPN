@@ -7,6 +7,7 @@
 - Default new Multi-Path destination lists to **Local and Tailscale**, while preserving the saved scope of existing lists.
 - Allow tailnet peers to query the router's Tailscale DNS address on TCP/UDP port 53 when the native exit node is configured. Protected peers' earlier DNS redirects and Kill Switch rules still take priority.
 - Normalize fresh os-tor 1.10 log levels to its accepted `notice` value before saving Tor settings. Its declared `notifications` default otherwise fails model validation on a new installation.
+- Accept FreeBSD `pkg create`'s numeric archive owner placeholder only when payload entries still name `root:wheel`; this lets the native build verify without relaxing file content, mode, or manifest checks.
 
 ## 0.8.95
 

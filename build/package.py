@@ -253,8 +253,11 @@ def verify(path, metadata, scripts, files):
             if (
                 not member.isfile()
                 or member.mode != mode
-                or member.uid != 0
-                or member.gid != 0
+                # Native pkg archives use numeric 65534 as a placeholder while
+                # retaining the requested root:wheel owner names in the tar.
+                or (member.uid, member.gid) not in ((0, 0), (65534, 65534))
+                or member.uname != "root"
+                or member.gname != "wheel"
                 or archive.extractfile(member).read() != data
             ):
                 raise ValueError(f"Package file differs from source: {member.name}")
