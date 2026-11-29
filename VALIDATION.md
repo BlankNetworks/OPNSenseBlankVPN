@@ -74,6 +74,14 @@ The 0.8.83 guide update installed without disconnecting Tailscale; `pkg check -s
 
 The 0.8.84 package and setup guide were published after the general, FreeBSD forwarding, amd64, ARM64, release, and package-repository jobs passed. The router installed the checksum-verified amd64 package. `pkg query %v os-blank-vpn` reported 0.8.84, `pkg check -s os-blank-vpn` passed, and the signed package update check reported 0.8.84 up to date. Tailscale and the iPhone remained connected, `wg1` stayed up, OPNsense still saved `acceptDNS=0`, the live preference remained off, and PF showed protected DNS states to `10.64.0.1` through the VPN.
 
+## Tor client staging — 2026-11-29
+
+On the amd64 OPNsense 26.7.9_1 router, the draft 0.8.96 package and os-tor 1.10 were installed for a client-only test. Tor exit hosting remained disabled. A fresh os-tor migration rejected its own `notifications` log-level default, so Blank VPN now saves the accepted `notice` value. The first Tor SOCKS request failed because os-tor generated only deny-all SOCKS policies; Blank VPN now adds allow rules for `127.0.0.1/32` and `::1/128` before those rejections. The Tor control port then reported 100% bootstrap, and Blank VPN's Check Connection returned `connected: true` with Tor exit IP `31.133.0.235`.
+
+Through the router's loopback SOCKS listener, the Tor Project forum onion returned HTTPS 200. Mullvad's published onion returned HTTP 302 followed by HTTP 200 at `/en`; HTTPS to that onion returned a SOCKS connection failure. These observations validate Tor client egress and onion routing, but do not validate a device route, DNS leak behavior for assigned devices, a Tor outage Kill Switch, or exit hosting.
+
+The same router's Tailscale DNS address `100.109.125.31` initially timed out from a Mac tailnet peer because OPNsense allowed TCP but not UDP DNS. The draft package now loads TCP and UDP port 53 rules restricted to its current Tailscale address and authenticated tailnet range. After removing the temporary manual rule, PF showed only the package rules. The Mac received a UDP DNS answer, and the iPhone loaded `example.com` with Tailscale DNS enabled. The iPhone's Multi-Path rule was restored with the R86S WAN as its ordinary exit and YouTube directed to Trinidad; the user confirmed both sites loaded, and the YouTube PF route counted packets. A separate public IP measurement for the YouTube traffic is still required.
+
 ## Required OPNsense lab checks
 
 A passing lab should confirm all of the following on the exact CE 26.7 build. Use controlled WireGuard peers when Mullvad credentials are unavailable. Record the two sets of results independently.
