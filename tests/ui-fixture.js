@@ -448,8 +448,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('vpn-page-title').closest('section').contains(bv('provider-server-form')) &&
         bv('saved-vpn-title').textContent === 'Saved VPN servers' &&
         bv('saved-vpn-title').closest('section').contains(bv('profile-list')) &&
-        bv('saved-vpn-title').nextElementSibling.textContent.includes('Network Settings'),
+        bv('saved-vpn-title').nextElementSibling.textContent.includes('Local Network or Tailscale Network'),
         'Adding and managing saved servers must appear in separate VPN Login sections.');
+    assert([...document.querySelectorAll('.bv-navigation [data-bv-section]')].map(button => button.textContent.trim()).join(',') ===
+        'VPN Login,Proxy Login,Group Lists,Multi-Path Settings,Local Network,Tailscale Network,System Settings' &&
+        bv('routing-scope').hidden,
+        'Navigation order and the separate Local and Tailscale pages must match the requested layout.');
     assert(!requests.some(x => x.action === 'relays'), 'server list loaded before sign-in');
     assert(getComputedStyle(bv('appearance')).backgroundImage === 'none', 'host select decoration was not suppressed');
     document.querySelector('[data-bv-section="groups"]').click();
@@ -490,6 +494,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         requests.filter(x => x.action === 'saveGroup').at(-1).data.id === savedGroup.id &&
         bv('saved-groups').textContent.includes('Test failover') && bv('group-members').children.length === 2,
         'Saving again must update the same group and keep its members visible.');
+    document.querySelector('[data-bv-section="network"]').click();
+    assert(!bv('network-page').hidden && !bv('local-routing').hidden && bv('tailnet-coverage-panel').hidden &&
+        !bv('lan-devices').hidden && bv('tailnet-devices').hidden && bv('tailscale-page').hidden,
+        'Local Network must show only the local routing controls and device list.');
+    document.querySelector('[data-bv-section="tailscale"]').click();
+    const tailscaleGuide = bv('tailscale-page').querySelector('details');
+    assert(!bv('network-page').hidden && bv('local-routing').hidden && !bv('tailnet-coverage-panel').hidden &&
+        bv('lan-devices').hidden && !bv('tailnet-devices').hidden && !bv('tailscale-page').hidden &&
+        bv('local-dashboard-address').hidden && !tailscaleGuide.open &&
+        getComputedStyle(tailscaleGuide.querySelector('summary')).textDecorationLine.includes('underline'),
+        'Tailscale Network must show its routing, peers, addresses, and underlined closed guide.');
     document.querySelector('[data-bv-section="network"]').click();
     assert([...bv('device-list').querySelector('[aria-label="Edit <b>Device rule</b>"]').closest('tr').querySelector('.bv-device-server').options]
         .some(option => option.value === savedGroup.id),

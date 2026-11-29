@@ -1,6 +1,6 @@
 # Blank VPN & Proxy
 
-Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, or proxy servers. Choose a VPN or proxy, assign it in Network Settings, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
+Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, or proxy servers. Choose a VPN or proxy, assign it in Local Network or Tailscale Network, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
 
 [Install or upgrade](#install-or-upgrade) · [Screenshots](#screenshots) · [Routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md) · [Release readiness audit](docs/RELEASE_READINESS.md)
 
@@ -41,8 +41,8 @@ The package starts with routing disabled. Choose the path you use; Tailscale set
 
 | Path | Changes to make |
 | --- | --- |
-| Local VPN or proxy | Add a server in **VPN Login** or **Proxy Login**. In **Network Settings**, select **Local**, choose the LAN/VLAN interface and coverage, assign the server, then enable routing. See [Choose routing coverage](#choose-routing-coverage). |
-| Existing OpenVPN tunnel | First configure a working OpenVPN client and gateway in OPNsense, then attach the gateway in **VPN Login** and assign it in **Network Settings**. Blank VPN does not create the OpenVPN client. |
+| Local VPN or proxy | Add a server in **VPN Login** or **Proxy Login**. In **Local Network**, choose the LAN/VLAN interface and coverage, assign the server, then enable routing. See [Choose routing coverage](#choose-routing-coverage). |
+| Existing OpenVPN tunnel | First configure a working OpenVPN client and gateway in OPNsense, then attach the gateway in **VPN Login** and assign it in **Local Network** or **Tailscale Network**. Blank VPN does not create the OpenVPN client. |
 | Tailscale exit-node client | Install and connect Tailscale separately. In OPNsense Tailscale settings, enable **Advertise Exit Node** and advanced **Disable SNAT**, and turn off **Accept DNS**. Approve the exit node in Tailscale admin and select it on the client. Add the router's Tailscale IP as a global nameserver with **Use with exit node** and **Override DNS servers** enabled. Then choose **Tailscale** coverage and assign a server in Blank VPN. See [Assign a Tailscale peer](#assign-a-tailscale-peer). |
 
 For Tailscale, the DNS override changes DNS for every device in the tailnet, including devices without a Blank VPN routing rule. Those devices must be able to reach this router. Check the selected client's web IP and DNS resolver after setup. If the browser uses Secure DNS or another encrypted resolver, configure that separately; the router's port 53 redirect cannot select its provider.
@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.91** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.92** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.91.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.91/scripts/install.sh && sha256 -c bcc7e17a1ed0a42cdec36d25deab910d3d72b61ef8fd6374d5f786495d31dd71 /tmp/blankvpn-install-0.8.91.sh && sh /tmp/blankvpn-install-0.8.91.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.92.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.92/scripts/install.sh && sha256 -c c32be05fc71d33443f105f02ac582a6a28acf929f7964a2c04e4e44f914f5cd1 /tmp/blankvpn-install-0.8.92.sh && sh /tmp/blankvpn-install-0.8.92.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.91 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.91), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.92 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.92), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -131,9 +131,9 @@ Preview the dashboard before installing. These images illustrate an earlier dash
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>Network Settings</h3>
+      <h3>Local Network</h3>
       <p>Choose routing coverage, interfaces and device rules.</p>
-      <a href="docs/screenshots/network-settings.png"><img src="docs/screenshots/network-settings.png" alt="Network Settings with Local routing coverage, interface selection and device rules" width="640"></a>
+      <a href="docs/screenshots/network-settings.png"><img src="docs/screenshots/network-settings.png" alt="Local Network with routing coverage, interface selection and device rules" width="640"></a>
     </td>
     <td width="50%" valign="top">
       <h3>Multi-Path Settings</h3>
@@ -143,7 +143,7 @@ Preview the dashboard before installing. These images illustrate an earlier dash
   </tr>
   <tr>
     <td width="50%" valign="top">
-      <h3>Tailscale Guide</h3>
+      <h3>Tailscale Network</h3>
       <p>Review exit-node readiness and dashboard access.</p>
       <a href="docs/screenshots/tailscale-settings.png"><img src="docs/screenshots/tailscale-settings.png" alt="Earlier Tailscale page with connection status and dashboard addresses" width="640"></a>
     </td>
@@ -176,19 +176,21 @@ To publish a new version, update `VERSION` in [build/package.py](build/package.p
 
 ## Open the dashboard
 
-From a client on your LAN, open your existing OPNsense HTTPS address and select **VPN → Blank VPN & Proxy → Dashboard**. The direct path is `https://<router-ip>/ui/blankvpn/index`. Include your WebGUI port if it differs from 443. Blank VPN has a dedicated page in the OPNsense WebGUI, using the same OPNsense login. Its **Dashboard address** section shows both the home and Tailscale URLs when available.
+From a client on your LAN, open your existing OPNsense HTTPS address and select **VPN → Blank VPN & Proxy → Dashboard**. The direct path is `https://<router-ip>/ui/blankvpn/index`. Include your WebGUI port if it differs from 443. Blank VPN has a dedicated page in the OPNsense WebGUI, using the same OPNsense login. **Local Network** shows the home dashboard address; **Tailscale Network** shows Tailscale addresses when available.
+
+The pages appear in this order: **VPN Login**, **Proxy Login**, **Group Lists**, **Multi-Path Settings**, **Local Network**, **Tailscale Network**, **System Settings**. Local Network contains LAN/VLAN settings and local device IPs. Tailscale Network contains exit-node routing, peer IPs, dashboard addresses, and a collapsed setup guide. There is no network-scope dropdown to switch between them.
 
 Use the displayed home IP on your LAN and the Tailscale IP or MagicDNS link when away. Each opens the Blank VPN page inside the OPNsense WebGUI. Use an HTTPS certificate trusted for the address or name you open. To open Blank VPN & Proxy immediately after login, set the OPNsense user’s preferred landing page to `ui/blankvpn/index`.
 
 ### Open from Tailscale
 
-Open **Tailscale Guide** to see connection status and the dashboard URLs. Use **Open OPNsense Tailscale settings** to manage the router's Tailscale connection and exit-node advertisement. Permit HTTPS only from peers that should manage OPNsense. [Tailscale setup for OPNsense](https://tailscale.com/docs/install/opnsense) · [Exit-node setup](https://tailscale.com/docs/features/exit-nodes)
+Open **Tailscale Network** to see its routing settings, peer IPs, connection status, and dashboard URLs. Select the underlined **Tailscale setup guide — click to view** to expand its steps. Use **Open OPNsense Tailscale settings** to manage the router's Tailscale connection and exit-node advertisement. Permit HTTPS only from peers that should manage OPNsense. [Tailscale setup for OPNsense](https://tailscale.com/docs/install/opnsense) · [Exit-node setup](https://tailscale.com/docs/features/exit-nodes)
 
 The dashboard shows the direct Tailscale IP and its MagicDNS hostname when available. Both reach the same OPNsense WebGUI and login. Use the WebGUI’s existing HTTPS certificate settings. [MagicDNS](https://tailscale.com/docs/features/magicdns)
 
 ## VPN Login
 
-Choose a service in **VPN Service** and select **Apply**. Sign in or add a compatible configuration, select a server and choose **Add server**. The server appears in **Saved VPN servers**. Select **Test** to check it or **Remove** to delete it once it is clear of routing rules. Open **Network Settings** to assign a saved server to LAN or Tailscale devices, or to enable Whole-Network coverage.
+Choose a service in **VPN Service** and select **Apply**. Sign in or add a compatible configuration, select a server and choose **Add server**. The server appears in **Saved VPN servers**. Select **Test** to check it or **Remove** to delete it once it is clear of routing rules. Open **Local Network** to assign it to LAN devices, or **Tailscale Network** to assign it to Tailscale peers. Each page has its own Whole-Network coverage controls.
 
 Account-based setup requires the HTTPS WebGUI. Saved logins belong to your WebGUI user and persist across provider changes and plug-in upgrades. Blank VPN & Proxy keeps login credentials in private router files outside the OPNsense configuration export. Provider credentials and sessions can expire or be revoked. Mullvad's **Save login on this router** checkbox is selected by default; once saved, the login remains available for automatic reconnection until you choose **Sign out and forget login**. Signing in with the box cleared does not erase an earlier saved login.
 
@@ -207,7 +209,7 @@ The dashboard reads the router's selected language and supports all 20 OPNsense 
 | AirVPN, hide.me, OVPN, Windscribe | Generate a compatible WireGuard profile in the provider portal, then use **Import WireGuard**. You can also attach an existing OPNsense VPN gateway. |
 | ExpressVPN, VyprVPN, Other VPN | Attach a compatible OpenVPN or WireGuard tunnel configured in OPNsense with an assigned IPv4 gateway. Use the provider setup guide in the picker. |
 
-VPN and proxy servers appear together in **Network Settings**, grouped alphabetically by service or proxy core. LAN and Tailscale devices can use different servers at the same time, subject to provider limits.
+VPN and proxy servers appear in both **Local Network** and **Tailscale Network**, grouped alphabetically by service or proxy core. LAN and Tailscale devices can use different servers at the same time, subject to provider limits.
 
 ### Mysterium sign-in walkthrough
 
@@ -241,7 +243,7 @@ The Proton website login is separate from the router's WireGuard tunnel. Blank V
 
 **Use OpenVPN instead.** Configure the provider's OpenVPN client and IPv4 gateway in OPNsense, then open **Upload router config → Add existing OPNsense VPN gateway** in Blank VPN & Proxy. The saved gateway can be assigned to devices and services. Change the OpenVPN server in OPNsense using the provider's configuration.
 
-**Use two locations at the same time.** Generate a separate configuration in Proton for each simultaneous tunnel, give each tunnel a distinct name when importing it, and assign them separately under **Network Settings**. When Proton files specify the same IPv4 tunnel address, Blank VPN & Proxy selects an available address and adjusts the corresponding Proton DNS address. If a second file also duplicates an existing tunnel’s IPv6 address, select **Use IPv4 only for this tunnel** or supply a file with a distinct IPv6 address. [Proton’s multiple-tunnel guidance](https://protonvpn.com/support/wireguard-configurations)
+**Use two locations at the same time.** Generate a separate configuration in Proton for each simultaneous tunnel, give each tunnel a distinct name when importing it, and assign them separately under **Local Network** or **Tailscale Network**. When Proton files specify the same IPv4 tunnel address, Blank VPN & Proxy selects an available address and adjusts the corresponding Proton DNS address. If a second file also duplicates an existing tunnel’s IPv6 address, select **Use IPv4 only for this tunnel** or supply a file with a distinct IPv6 address. [Proton’s multiple-tunnel guidance](https://protonvpn.com/support/wireguard-configurations)
 
 Proton enforces each account’s plan and connection limit across all devices. Devices sharing one router tunnel use a single connection. [Proton VPN plans](https://protonvpn.com/support/proton-vpn-plans) · [Proton router connections](https://protonvpn.com/support/installing-protonvpn-on-a-router)
 
@@ -249,7 +251,7 @@ Proton enforces each account’s plan and connection limit across all devices. D
 
 1. Open **VPN Login**, enter your Mullvad account number, and sign in. Select **Save login on this router** to restore sign-in in future WebGUI sessions.
 2. Pick a country, city, server and WireGuard UDP port, then choose **Add server**. The default port is 51820.
-3. Test the saved server, then open **Network Settings** to assign it. All Mullvad servers added by this router share its registered device key and can use separate relay tunnels at the same time. One router registration occupies one Mullvad device slot. [Mullvad device limits](https://mullvad.net/en/help/using-mullvad-vpn-app#too-many-devices)
+3. Test the saved server, then open **Local Network** or **Tailscale Network** to assign it. All Mullvad servers added by this router share its registered device key and can use separate relay tunnels at the same time. One router registration occupies one Mullvad device slot. [Mullvad device limits](https://mullvad.net/en/help/using-mullvad-vpn-app#too-many-devices)
 
 Mullvad sign-in obtains a short-lived API token; package updates reuse the saved WireGuard registration. Review your Mullvad account and delete unused tokens or device registrations if shown. Keep the router's active registration. With **Save login on this router**, background maintenance checks the registered key every ten minutes and can restore it if removed. If an older installation saved a separate key for each server, upgrading does not silently replace those keys or delete account devices. Consolidate those profiles onto one registered router key before removing their old account devices; deleted legacy keys are no longer recreated while a working router key exists. [Manage Mullvad devices](https://mullvad.net/account/devices)
 
@@ -257,7 +259,7 @@ If an exit has no recent handshake on UDP 51820, open **Edit** beside that Mullv
 
 ### Test servers
 
-In **Saved VPN servers**, a new server shows **Standby**. Select **Test** to check HTTPS from the router through that server. A passing test shows **Ready**, with latency in the server’s **Ping** column. A failed test shows **Error**. Select **Failed** in the Ping column for details or use **×** to dismiss the result. Routing is configured separately in **Network Settings**.
+In **Saved VPN servers**, a new server shows **Standby**. Select **Test** to check HTTPS from the router through that server. A passing test shows **Ready**, with latency in the server’s **Ping** column. A failed test shows **Error**. Select **Failed** in the Ping column for details or use **×** to dismiss the result. Routing is configured separately in **Local Network** or **Tailscale Network**.
 
 Use **Ping server** next to a selected Mullvad relay to check ICMP from OPNsense. Saved VPN **Ping All** checks HTTPS through each tunnel without changing row order; **Ping & Sort** places the fastest successful tests first. Pre-add ICMP and saved-tunnel HTTPS times measure different paths and are not directly comparable. **Test** can run with device routing off. A successful VPN test requires HTTPS with traffic observed in both directions on the selected tunnel. A managed WireGuard server also needs a recent handshake. Proxy **Ping All** and **Ping & Sort** check up to two local SOCKS listeners at once through HTTPS; they do not prove client TUN forwarding. For basic SOCKS5 servers, a failed test can also report upstream TCP, SOCKS5 authentication or TLS errors.
 
@@ -267,7 +269,7 @@ The GitHub release includes Mihomo, tun2socks, Xray, sing-box, and the Clash YAM
 
 1. Open **Proxy Login** over HTTPS. Add a single server with **Add a proxy manually**, paste its share link with an optional server name, or import a base64 list, Clash YAML, Xray JSON, or sing-box JSON.
 2. For a provider feed, add its direct HTTPS subscription URL. The router follows public HTTPS redirects after validating each destination and reports DNS, TLS, HTTP, timeout, or format errors. The list shows reported traffic allowance, usage, and expiry when the provider sends those fields. New subscriptions enable automatic refresh every six hours. Change the setting per saved subscription. An enabled exit retains its server if a later refresh removes it.
-3. Choose **Test** to check HTTPS through a proxy. The **Ping** column shows the result. Manual tests allow a few seconds for a fresh proxy listener and upstream TLS connection. **Ping All** tests up to two proxies at a time and reports passed and failed counts. **Ping & Sort** also tests up to two proxies at a time and orders successful results from lowest to highest HTTPS latency, with failures last. Press **Stop Ping & Sort** to stop after the active tests. A failed result reports the connection stage; retry it to distinguish a transient timeout from a persistent upstream problem. An HTTPS TLS error means the upstream proxy or target closed the secure connection; it does not indicate that Blank VPN removed the server. Imported servers are enabled by default and appear in the server picker. Assign a server in **Network Settings** or **Multi-Path Settings** to start its tunnel once routing is enabled. **Disable** hides an unused server from the picker. Each subscription supports up to 2,048 entries and 4 MiB.
+3. Choose **Test** to check HTTPS through a proxy. The **Ping** column shows the result. Manual tests allow a few seconds for a fresh proxy listener and upstream TLS connection. **Ping All** tests up to two proxies at a time and reports passed and failed counts. **Ping & Sort** also tests up to two proxies at a time and orders successful results from lowest to highest HTTPS latency, with failures last. Press **Stop Ping & Sort** to stop after the active tests. A failed result reports the connection stage; retry it to distinguish a transient timeout from a persistent upstream problem. An HTTPS TLS error means the upstream proxy or target closed the secure connection; it does not indicate that Blank VPN removed the server. Imported servers are enabled by default and appear in the server picker. Assign a server in **Local Network**, **Tailscale Network**, or **Multi-Path Settings** to start its tunnel once routing is enabled. **Disable** hides an unused server from the picker. Each subscription supports up to 2,048 entries and 4 MiB.
 
 Use **Edit** beside a saved VPN exit or proxy server. Proxy names default to the imported server name and can be changed independently. In **Name / Group**, subscription servers show their saved group name above the server's display name; manual servers show their own name. The **Server** column keeps the original server name and endpoint visible; renaming keeps the protocol, credentials, core, and connection options. Custom names also appear in routing choices and survive subscription refreshes when the same server configuration returns. Saved VPN servers show their configured **Port** between Status and Ping when that information is available.
 
@@ -285,7 +287,7 @@ Blank VPN & Proxy can keep selected exits running without an open dashboard. Pro
 
 ## Choose routing coverage
 
-Open **Network Settings**, check the Ethernet ports or VLANs under **Interface**, choose who should use the rules, then click blue **Save**. Saved settings do not enable routing. Click green **Enable VPN** when ready; it becomes red **Disable VPN** while that scope is enabled. Local and Tailscale have separate Save and enable controls. The main home Ethernet port appears first. Devices need to use OPNsense as their gateway for the policy to apply.
+Open **Local Network**, check the Ethernet ports or VLANs under **Interface**, choose who should use the rules, then click blue **Save**. Saved settings do not enable routing. Click green **Enable VPN** when ready; it becomes red **Disable VPN** while that scope is enabled. **Tailscale Network** has separate Save and enable controls for exit-node peers. The main home Ethernet port appears first. Local devices need to use OPNsense as their gateway for the policy to apply.
 
 - **Only devices I choose** applies saved policies to individual devices. Select **Add device rule** and enter a reserved IPv4 address.
 - **Whole-Network coverage** uses one mode for the selected LANs and VLANs. Existing device assignments are saved for when you switch back. Check **Kill Switch** below **Interface** to block internet if the selected exit goes offline. One-exit mode routes IPv4 through that exit and blocks internet-bound IPv6 while the exit is in use. Blocked mode denies internet access on both families. Off restores normal routing. Whole-Network coverage requires a static IPv4 address on each selected router interface. LAN clients can still use DHCP. Blank VPN & Proxy reads the current LAN IPv6 prefixes for Track Interface, Identity Association, SLAAC, and DHCPv6.
@@ -299,7 +301,7 @@ Open **Network Settings**, check the Ethernet ports or VLANs under **Interface**
 | Off | Follow the native network policy and bypass Blank VPN & Proxy service routing for the assigned addresses. |
 | Blocked | Block internet traffic from the assigned addresses and keep approved local access subject to native firewall rules. |
 
-In **Network Settings**, press **Refresh** to see LAN devices and Tailscale peers. You can rename a saved device under either coverage mode. With **Whole-Network coverage** and the **Kill Switch** off, use **Bypass VPN** beside a LAN device to use its ISP WAN and direct DNS. **Use network rule** removes the exception. Bypass follows the device’s DHCP reservation. A saved IPv6 address follows the exception while OPNsense can verify it belongs to the device. The device exception is paused when the Kill Switch is on, and is inactive in **Only devices I choose** and **Blocked** mode.
+In **Local Network**, press **Refresh** to see LAN devices. **Tailscale Network** shows exit-node peers and their Tailscale IPs. You can rename a saved device in either page. With local **Whole-Network coverage** and the **Kill Switch** off, use **Bypass VPN** beside a LAN device to use its ISP WAN and direct DNS. **Use network rule** removes the exception. Bypass follows the device’s DHCP reservation. A saved IPv6 address follows the exception while OPNsense can verify it belongs to the device. The device exception is paused when the Kill Switch is on, and is inactive in **Only devices I choose** and **Blocked** mode.
 
 **Select** fills the addresses and MAC where available. The LAN list shows IPv4 neighbors and current Kea or Dnsmasq leases on eligible local interfaces. A **DHCP lease** label means OPNsense assigned the address and has yet to confirm it in ARP. Devices outside your saved coverage appear with setup guidance. Offline devices show an **Offline** badge even before a rule is saved; saved rules stay visible and editable. While Devices and Routing is open, availability updates every 30 seconds without interrupting the selected row or editor. For a matching active Kea or Dnsmasq lease, **Reserve IP and save rule** adds a DHCP reservation and applies the rule. For other devices, create a unique reservation in OPNsense first. Individual Multi-Path rules use the lists in **Multi-Path Settings**.
 
@@ -313,7 +315,7 @@ Use **Test** beside an active device rule with a base server. The **Ping** colum
 
 ### Use a base VPN with Multi-Path
 
-Under **Network Settings → Routing coverage**, select **Local** or **Tailscale**. Each has its own saved coverage, base server, and Kill Switch. **Whole-Network coverage** applies to every client on the selected Local interfaces or to all clients forwarding through the OPNsense Tailscale exit node. Choose **Whole-Network + Multi-Path**, select a **Base server**, click **Save**, then **Enable VPN**. Every client on the selected interface is covered, including clients still missing from the device list. For one device or Tailscale peer, choose **Base VPN + Multi-Path** in its device rule. Set each service's exit under **Multi-Path Settings**. For example, set Chicago as the base, Korea for Netflix and Hong Kong for Disney+. Unmatched IPv4 traffic and ordinary DNS use Chicago. Connected local networks and router access are still governed by your OPNsense rules.
+Open **Local Network** for LAN and VLAN clients, or **Tailscale Network** for peers using the OPNsense exit node. Each page has its own saved coverage, base server, and Kill Switch. **Whole-Network coverage** applies to every client on the selected local interfaces or to all peers forwarding through the exit node. Choose **Whole-Network + Multi-Path**, select a **Base server**, click **Save**, then **Enable VPN**. Every client in that scope is covered, including clients still missing from the device list. For one device or Tailscale peer, choose **Base VPN + Multi-Path** in its device rule. Set each service's exit under **Multi-Path Settings**. For example, set Chicago as the base, Korea for Netflix and Hong Kong for Disney+. Unmatched IPv4 traffic and ordinary DNS use Chicago. Connected local networks and router access are still governed by your OPNsense rules.
 
 With the **Kill Switch** checked, the scope has no direct ISP fallback. If the base goes down, the Kill Switch blocks unmatched traffic. Healthy Multi-Path overrides keep working. If a Multi-Path exit goes down, its matched destinations are blocked. Unmatched traffic keeps using the base and other services keep using their selected exits. With the Whole-Network Kill Switch off, ordinary traffic may use the ISP during a base outage and service overrides may stay up. Domain classification requires DNS visible to Blank VPN & Proxy. Start a fresh connection after changing a service or clearing the client DNS cache.
 
@@ -331,7 +333,7 @@ Blank VPN & Proxy can route Tailscale peers only when their decrypted packets re
 
 Local Whole-Network coverage does not include Tailscale exit-node clients. In a physical os-tailscale 1.4 test with **Disable SNAT** off and Blank VPN's Tailscale scope disabled, an iPhone selected OPNsense as its exit node and reached the internet through the router's direct WAN address while the LAN proxy remained active. That is a working Tailscale exit node, but it is not a protected Blank VPN route. Confirm the public exit address from the peer itself before claiming VPN or proxy coverage.
 
-In Blank VPN & Proxy, open **Tailscale Guide** for connection details. After confirming the kernel/PF forwarding path, use **Network Settings → Routing coverage** to choose **Tailscale**, then **Whole-Network coverage** or **Only Devices I choose**. Choose Whole-Network to set a base or Multi-Path policy for all peers using the exit node. For individual coverage, choose a peer's server in the table and press **Save**, use **Edit** for advanced routing, or use **Add by Tailscale IP**. Use **Disable** beside a saved peer rule to pause the rule and its Kill Switch.
+In Blank VPN & Proxy, open **Tailscale Network** for connection details, peer IPs, and Tailscale routing controls. Open the underlined setup guide when you need its steps. After confirming the kernel/PF forwarding path, choose **Whole-Network coverage** or **Only Devices I choose**. Choose Whole-Network to set a base or Multi-Path policy for all peers using the exit node. For individual coverage, choose a peer's server in the table and press **Save**, use **Edit** for advanced routing, or use **Add by Tailscale IP**. Use **Disable** beside a saved peer rule to pause the rule and its Kill Switch.
 
 With **Only Devices I choose**, a peer without an active rule uses the local ISP through the exit node, subject to ordinary OPNsense firewall rules. A paused peer rule has the same default. Other peers' Full, Multi-Path, and Kill Switch settings do not apply to it. The router source-NATs that peer's IPv4 traffic on the WAN. If the WAN has no IPv6 gateway, public IPv6 is unavailable; clients should use IPv4. In a live iPhone test on 0.8.44, pausing its Full rule produced an ISP exit address and successfully loaded both a numeric-IP page and `example.com`; restoring the rule reinstated its VPN route. The FreeBSD PF regression test covers a Full peer, a Multi-Path peer, and an unassigned peer together.
 
@@ -358,7 +360,7 @@ Blank redirects client DNS over TCP/UDP port 53 to its selected resolver. With K
 
    IP and CIDR entries apply without a DNS lookup. Blank VPN & Proxy normalizes a CIDR to the start of its network. Use a specific prefix to target a range. Use the base VPN setting to cover all internet traffic.
 2. Select the destination and set **Apply to** to **Local**, **Tailscale**, or **Local and Tailscale**. You can leave the list unassigned and edit it later. An unassigned list adds no DNS or firewall rules. Edit any list to replace the domains from a file, change its exit, or download the editor contents as a text file.
-3. Choose **Multi-Path** under **Whole-Network coverage** on the **Network Settings** page, or enable Multi-Path for selected interfaces under **More routing options** and assign the Multi-Path mode to devices. Use ordinary DNS on the managed interface. Restart the test application and refresh its DNS cache. Check the learned address count and confirm the expected path from the client.
+3. Choose **Multi-Path** under **Whole-Network coverage** on the **Local Network** or **Tailscale Network** page, or enable Multi-Path for selected local interfaces under **More routing options** and assign the Multi-Path mode to devices. Use ordinary DNS on the managed interface. Restart the test application and refresh its DNS cache. Check the learned address count and confirm the expected path from the client.
 
 Use the **Destination** dropdown beside a saved list and choose **Save** to switch servers without editing its domains. Reopen the application or start a new connection and refresh its DNS cache to verify the change.
 

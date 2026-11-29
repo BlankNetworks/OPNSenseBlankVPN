@@ -768,7 +768,7 @@ class ServiceController extends ApiControllerBase
             $identity ??= $mullvad->registerRouterWithToken($token, $relayId,
                 array_unique([...array_column($profiles, 'identityKey'), ...WireGuard::identityKeys()]));
             return $this->addProfile($name, $relayId, $identity, $relay, $dnsPort)
-                + ['message' => 'Mullvad server added. Choose it in Network Settings to route a device.'];
+                + ['message' => 'Mullvad server added. Choose it in Local Network or Tailscale Network to route a device.'];
         }), true, true, true);
     }
 

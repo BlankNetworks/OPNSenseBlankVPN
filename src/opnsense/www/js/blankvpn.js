@@ -657,7 +657,7 @@
             byId('backup-check').disabled = !selected || enabled || state.busy;
             byId('backup-restore').disabled = !state.backup || enabled || state.busy;
             if (enabled) {
-                byId('backup-preview').textContent = 'Disable VPN routing in Network Settings before restoring a backup.';
+                byId('backup-preview').textContent = 'Disable VPN routing in Local Network and Tailscale Network before restoring a backup.';
             } else if (!state.backup) {
                 byId('backup-preview').textContent = '';
             }
@@ -696,7 +696,9 @@
         function renderPanels() {
             for (const panel of root.querySelectorAll('[data-bv-panel]')) {
                 const system = panel.dataset.bvPanel === 'system';
-                panel.hidden = panel.dataset.bvPanel !== state.section || (!system && !state.settings);
+                const selected = panel.dataset.bvPanel === state.section ||
+                    (panel.id === 'bv-network-page' && state.section === 'tailscale');
+                panel.hidden = !selected || (!system && !state.settings);
                 panel.inert = !system && !state.dashboardReady;
             }
         }
@@ -706,6 +708,9 @@
                 state.bulkPing.stop = true;
             }
             state.section = section;
+            if (section === 'network' || section === 'tailscale') {
+                selectRoutingScope(section === 'tailscale' ? 'tailscale' : 'local');
+            }
             for (const button of root.querySelectorAll('[data-bv-section]')) {
                 const active = button.dataset.bvSection === section;
                 button.setAttribute('aria-pressed', String(active));
@@ -738,7 +743,7 @@
                     void refreshUpdate();
                 }
             }
-            if (section === 'network') {
+            if (section === 'network' || section === 'tailscale') {
                 renderDeviceRules();
             } else {
                 byId('assignment').hidden = true;
@@ -1560,6 +1565,8 @@
         function selectRoutingScope(scope) {
             byId('routing-scope').value = scope;
             const tailnet = scope === 'tailscale';
+            byId('settings-title').textContent = tailnet ? 'Tailscale routing coverage' : 'Local routing coverage';
+            byId('local-dashboard-address').hidden = tailnet;
             byId('local-routing').hidden = tailnet || !state.canManage;
             byId('tailnet-coverage-panel').hidden = !tailnet || !state.canManage;
             byId('lan-devices').hidden = tailnet;
@@ -1614,6 +1621,7 @@
                 byId('local').value = list(settings.localNetworks).join(', ');
             }
             const showingTailnet = byId('routing-scope').value === 'tailscale';
+            byId('local-dashboard-address').hidden = showingTailnet;
             byId('local-routing').hidden = showingTailnet || !state.canManage;
             byId('tailnet-coverage-panel').hidden = !showingTailnet || !state.canManage;
             updateCoverage();
@@ -4338,7 +4346,7 @@
             if (document.hidden || state.busy) {
                 return;
             }
-            if (state.section === 'network' && root.contains(document.activeElement)) {
+            if (['network', 'tailscale'].includes(state.section) && root.contains(document.activeElement)) {
                 void refreshDeviceAvailability();
             } else if (byId('assignment').hidden && !root.contains(document.activeElement)) {
                 void refreshDashboard();

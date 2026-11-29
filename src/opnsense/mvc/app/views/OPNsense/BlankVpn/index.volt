@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.91" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.91" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.92" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.92" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -16,9 +16,9 @@
         <button type="button" data-bv-section="vpns" aria-controls="bv-tunnels" aria-pressed="true">VPN Login</button>
         <button type="button" data-bv-section="proxies" aria-controls="bv-proxies" aria-pressed="false" data-manage-only>Proxy Login</button>
         <button type="button" data-bv-section="groups" aria-controls="bv-groups-page" aria-pressed="false" data-manage-only>Group Lists</button>
-        <button type="button" data-bv-section="network" aria-controls="bv-network-page" aria-pressed="false">Network Settings</button>
         <button type="button" data-bv-section="smart" aria-controls="bv-smart-page" aria-pressed="false">Multi-Path Settings</button>
-        <button type="button" data-bv-section="tailscale" aria-controls="bv-tailscale-page" aria-pressed="false">Tailscale Guide</button>
+        <button type="button" data-bv-section="network" aria-controls="bv-network-page" aria-pressed="false">Local Network</button>
+        <button type="button" data-bv-section="tailscale" aria-controls="bv-network-page bv-tailscale-page" aria-pressed="false">Tailscale Network</button>
         <button type="button" data-bv-section="system" aria-controls="bv-system-page" aria-pressed="false">System Settings</button>
     </nav>
 
@@ -99,7 +99,7 @@
                     <div class="bv-actions">
                         <button id="bv-register" type="submit" class="btn btn-primary" disabled>Add server</button>
                         <small id="bv-register-status" class="bv-test-result" role="status" aria-live="polite"></small>
-                        <p class="text-muted">Each saved Mullvad server has its own tunnel. Assign it in Network Settings.</p>
+                        <p class="text-muted">Each saved Mullvad server has its own tunnel. Assign it in Local Network or Tailscale Network.</p>
                     </div>
                 </form>
             </div>
@@ -126,7 +126,7 @@
                     <ol>
                         <li><a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Sign in on the URnetwork website</a> and open Proxies. This website sign-in does not sign the router in.</li>
                         <li>For a VPN tunnel, UR Pro is required. Create a WireGuard proxy for your location and download its .conf file. Keep the file private; it contains the router's connection key.</li>
-                        <li>Open <strong>Add from a VPN configuration</strong> below, import that file, then assign the saved tunnel in Network Settings.</li>
+                        <li>Open <strong>Add from a VPN configuration</strong> below, import that file, then assign the saved tunnel in Local Network or Tailscale Network.</li>
                         <li>For a proxy on any plan, create an HTTPS proxy on ur.io. Under <strong>Proxy Login → Add a proxy manually</strong>, choose HTTPS, enter the hostname including its token prefix and the port from the URL, and leave username and password empty. UR Pro also offers SOCKS5: enter its host and port, use the token as username and x as password.</li>
                         <li>If URnetwork removes or rotates a hosted proxy, replace its saved connection details manually.</li>
                     </ol>
@@ -231,7 +231,7 @@
                 <details id="bv-provider-manual">
                     <summary id="bv-provider-manual-label" class="bv-disclosure-link">Add from a VPN configuration</summary>
                     <form id="bv-provider-import">
-                        <p id="bv-proton-add-help" class="text-muted" hidden>Give the new tunnel its own name and upload a freshly generated Proton configuration for its server. Assign each tunnel in Network Settings.</p>
+                        <p id="bv-proton-add-help" class="text-muted" hidden>Give the new tunnel its own name and upload a freshly generated Proton configuration for its server. Assign each tunnel in Local Network or Tailscale Network.</p>
                         <div class="bv-fields">
                             <label>Tunnel name
                                 <input id="bv-import-name" type="text" maxlength="64" class="form-control" required>
@@ -277,7 +277,7 @@
         </details>
         <section class="bv-panel" aria-labelledby="bv-saved-vpn-title">
             <h2 id="bv-saved-vpn-title">Saved VPN servers</h2>
-            <p class="text-muted">Use Network Settings to assign a saved server to devices or a whole network.</p>
+            <p class="text-muted">Use Local Network or Tailscale Network to assign a saved server to devices or a whole network.</p>
             <p class="text-muted">Saved VPN Ping measures HTTPS through the tunnel. Mullvad’s pre-add Ping server measures ICMP to its public relay, so the values are not directly comparable.</p>
             <div class="bv-actions bv-bulk-actions" data-manage-only>
                 <button id="bv-vpn-ping-all" type="button" class="btn btn-default">Ping All</button>
@@ -469,13 +469,16 @@
         <section class="bv-panel" aria-labelledby="bv-settings-title">
             <div class="bv-heading">
                 <h2 id="bv-settings-title">Routing coverage</h2>
-                <label class="bv-scope-choice">Network
-                    <select id="bv-routing-scope" class="form-control" aria-controls="bv-local-routing bv-tailnet-coverage-panel bv-lan-devices bv-tailnet-devices">
-                        <option value="local">Local</option>
-                        <option value="tailscale">Tailscale</option>
-                    </select>
-                </label>
+                <select id="bv-routing-scope" hidden aria-hidden="true" tabindex="-1">
+                    <option value="local">Local</option>
+                    <option value="tailscale">Tailscale</option>
+                </select>
             </div>
+        </section>
+        <section class="bv-panel" id="bv-local-dashboard-address" aria-labelledby="bv-local-dashboard-title">
+            <h2 id="bv-local-dashboard-title">Local dashboard access</h2>
+            <p id="bv-address-row" hidden>Home network: <a id="bv-address-link"></a></p>
+            <p class="text-muted">This address opens Blank VPN inside the OPNsense WebGUI using your OPNsense login.</p>
         </section>
         <section class="bv-panel" id="bv-local-routing" aria-labelledby="bv-local-routing-title" data-manage-only>
             <div class="bv-heading">
@@ -780,27 +783,29 @@
     </section>
     <div id="bv-tailscale-page" data-bv-panel="tailscale" hidden>
         <section class="bv-panel" aria-labelledby="bv-tailscale-title">
-            <h2 id="bv-tailscale-title">Tailscale</h2>
+            <h2 id="bv-tailscale-title">Tailscale Network</h2>
             <p id="bv-tailscale-status" class="text-muted" role="status"></p>
             <div class="bv-actions">
                 <a id="bv-native-tailscale" class="btn btn-default" href="/ui/tailscale/settings" hidden>Open OPNsense Tailscale settings</a>
-                <a href="https://tailscale.com/docs/install/opnsense" target="_blank" rel="noopener noreferrer">Tailscale setup guide</a>
             </div>
-            <ol>
-                <li>In OPNsense Tailscale settings, enable <strong>Advertise Exit Node</strong> and advanced <strong>Disable SNAT</strong>. Turn off <strong>Accept DNS</strong>, then Apply. Applying restarts Tailscale.</li>
-                <li>Approve the exit node in Tailscale admin. Add this router's Tailscale IP as a global nameserver and enable <strong>Use with exit node</strong> and <strong>Override DNS servers</strong>. This sends DNS from every tailnet device to the router.</li>
-                <li>On the client, select this router as its exit node and keep <strong>Use Tailscale DNS settings</strong> on. In Blank VPN Network Settings, choose Tailscale coverage and assign a server.</li>
-                <li>From the client, check both its public IP and DNS resolver. Both should use the chosen VPN or proxy path.</li>
-            </ol>
-            <p>If Blank VPN reports that Tailscale still source-NATs peers, run <code>tailscale set --snat-subnet-routes=false</code> in the router shell, then check again after service restarts. To reach home subnets while away, advertise and approve those routes separately.</p>
+            <details class="bv-panel">
+                <summary class="bv-disclosure-link">Tailscale setup guide — click to view</summary>
+                <p><a href="https://tailscale.com/docs/install/opnsense" target="_blank" rel="noopener noreferrer">Official Tailscale setup guide</a></p>
+                <ol>
+                    <li>In OPNsense Tailscale settings, enable <strong>Advertise Exit Node</strong> and advanced <strong>Disable SNAT</strong>. Turn off <strong>Accept DNS</strong>, then Apply. Applying restarts Tailscale.</li>
+                    <li>Approve the exit node in Tailscale admin. Add this router's Tailscale IP as a global nameserver and enable <strong>Use with exit node</strong> and <strong>Override DNS servers</strong>. This sends DNS from every tailnet device to the router.</li>
+                    <li>On the client, select this router as its exit node and keep <strong>Use Tailscale DNS settings</strong> on. In Blank VPN <strong>Tailscale Network</strong>, assign a server.</li>
+                    <li>From the client, check both its public IP and DNS resolver. Both should use the chosen VPN or proxy path.</li>
+                </ol>
+                <p>If Blank VPN reports that Tailscale still source-NATs peers, run <code>tailscale set --snat-subnet-routes=false</code> in the router shell, then check again after service restarts. To reach home subnets while away, advertise and approve those routes separately.</p>
+            </details>
         </section>
         <section class="bv-panel" aria-labelledby="bv-dashboard-title">
-            <h2 id="bv-dashboard-title">Dashboard address</h2>
-            <p>Blank VPN has its own dashboard page inside the OPNsense WebGUI. Both addresses use your OPNsense login.</p>
-            <p id="bv-address-row" hidden>Home network: <a id="bv-address-link"></a></p>
+            <h2 id="bv-dashboard-title">Tailscale dashboard access</h2>
+            <p>These addresses open Blank VPN inside the OPNsense WebGUI using your OPNsense login.</p>
             <p id="bv-tailnet-address-row" hidden>Tailscale: <a id="bv-tailnet-address-link"></a></p>
             <p id="bv-tailnet-magic-row" hidden>Tailscale MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
-            <p class="text-muted">Use the home address on your LAN and the Tailscale address or MagicDNS name when away. Each opens the same OPNsense WebGUI and login.</p>
+            <p class="text-muted">Use the Tailscale address or MagicDNS name when away from your local network.</p>
         </section>
     </div>
     <section id="bv-system-page" data-bv-panel="system" aria-labelledby="bv-system-title" hidden>

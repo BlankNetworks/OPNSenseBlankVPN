@@ -1,3 +1,9 @@
+## 0.8.92
+
+- Reorder the dashboard pages to VPN Login, Proxy Login, Group Lists, Multi-Path Settings, Local Network, Tailscale Network, and System Settings.
+- Give Local Network only its LAN/VLAN controls, local device IPs, and home dashboard address. Put Tailscale routing, peer IPs, connection details, and Tailscale dashboard addresses together on Tailscale Network. Keep the local and Tailscale Save, enable, and Kill Switch state separate.
+- Collapse the Tailscale setup guide behind an underlined “click to view” control. Update the installation and routing instructions to use the new page names.
+
 ## 0.8.91
 
 - Put the NymVPN and Orchid compatibility details on the VPN Login page. Explain why their decentralized networks cannot currently be signed into or imported as static WireGuard files on OPNsense, with links to each provider's documentation.
