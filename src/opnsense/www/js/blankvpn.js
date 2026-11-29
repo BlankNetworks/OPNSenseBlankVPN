@@ -1654,6 +1654,11 @@
                 : 'Loading saved VPN and proxy servers…';
             const servers = routingServers().filter((item) => item.kind !== 'group');
             const vpnIds = new Set(vpnServers().map((server) => server.id));
+            const groupServerName = (server) => {
+                if (!server) return '';
+                const name = server.name || server.relay || server.id;
+                return vpnIds.has(server.id) ? name + ' (' + providerName(server) + ')' : name;
+            };
             for (const [kind, targetId] of [['vpn', 'group-vpn-list'], ['proxy', 'group-proxy-list']]) {
                 const target = byId(targetId);
                 target.replaceChildren();
@@ -1669,7 +1674,7 @@
                     input.value = server.id; input.dataset.groupChoice = '1';
                     input.checked = state.groupDraft.members.includes(server.id);
                     input.disabled = state.groupDraft.members.includes(server.id);
-                    label.append(input, document.createTextNode(' ' + server.name)); target.append(label);
+                    label.append(input, document.createTextNode(' ' + groupServerName(server))); target.append(label);
                 }
             }
             byId('group-name').value = state.groupDraft.name;
@@ -1678,7 +1683,7 @@
             for (const [index, id] of state.groupDraft.members.entries()) {
                 const server = servers.find((item) => item.id === id);
                 const row = document.createElement('li');
-                const title = document.createElement('span'); title.textContent = server?.name || id; row.append(title);
+                const title = document.createElement('span'); title.textContent = server ? groupServerName(server) : id; row.append(title);
                 for (const [label, delta] of [['Up', -1], ['Down', 1]]) {
                     const move = button(label, () => {
                         const next = index + delta;
@@ -1692,7 +1697,10 @@
             for (const group of state.groups) {
                 const row = document.createElement('div'); row.className = 'bv-group-saved';
                 const title = document.createElement('strong'); title.textContent = group.name; row.append(title);
-                const names = group.members.map((id) => servers.find((item) => item.id === id)?.name || id);
+                const names = group.members.map((id) => {
+                    const server = servers.find((item) => item.id === id);
+                    return server ? groupServerName(server) : id;
+                });
                 const description = document.createElement('p'); description.className = 'text-muted';
                 description.textContent = names.join(' → '); row.append(description);
                 row.append(button('Edit', () => { state.groupDraft = {id: group.id, name: group.name, members: [...group.members]}; renderGroups(); }));

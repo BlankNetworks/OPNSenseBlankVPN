@@ -480,6 +480,13 @@ document.addEventListener('DOMContentLoaded', async () => {
         !proxyGroupIds.includes('proton-group') && !proxyGroupIds.includes('mysterium-group') &&
         !proxyGroupIds.includes('nord-group'),
         'Group Lists must classify Proton, Mysterium and Nord with VPN Login, including proxy-backed VPNs.');
+    const groupChoiceLabel = (list, id) => list.querySelector('[data-group-choice][value="' + id + '"]').parentElement.textContent.trim();
+    assert(groupChoiceLabel(bv('group-vpn-list'), 'vpn1') === 'Canada (Mullvad)' &&
+        groupChoiceLabel(bv('group-vpn-list'), 'proton-group') === 'Proton Netherlands (Proton VPN)' &&
+        groupChoiceLabel(bv('group-vpn-list'), 'mysterium-group') === 'Mysterium Montreal (Mysterium VPN)' &&
+        groupChoiceLabel(bv('group-vpn-list'), 'nord-group') === 'Nord Chicago (NordVPN)' &&
+        groupChoiceLabel(bv('group-proxy-list'), 'proxy-proxy-1') === 'Example proxy',
+        'Group Lists must identify each VPN company without changing proxy labels.');
     reply.dashboard.profiles = originalGroupProfiles;
     bv('dashboard-retry').click();
     await wait();
@@ -490,7 +497,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     groupProxy.checked = true;
     bv('group-add').click();
     assert([...bv('group-members').children].map(row => row.firstElementChild.textContent).join(',') ===
-        'Canada,Example proxy', 'Selected servers must appear in the group in their chosen order.');
+        'Canada (Mullvad),Example proxy', 'Selected servers must appear in the group in their chosen order.');
     bv('group-name').value = 'Test failover';
     bv('group-name').dispatchEvent(new Event('input'));
     bv('group-form').requestSubmit(bv('group-save'));
@@ -500,6 +507,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         'Saving a group must persist its selected servers in order.');
     const savedGroup = reply.dashboard.groups.find(group => group.name === 'Test failover');
     assert(savedGroup && bv('saved-groups').textContent.includes('Test failover') &&
+        bv('saved-groups').textContent.includes('Canada (Mullvad) → Example proxy') &&
         bv('group-save-status').textContent.includes('available in routing') &&
         [...bv('network-profile').options].some(option => option.value === savedGroup.id) &&
         bv('group-editor-title').textContent === 'Edit Group' && bv('group-name').value === 'Test failover' &&

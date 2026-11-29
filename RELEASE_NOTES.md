@@ -1,3 +1,7 @@
+## 0.8.94
+
+- Show the VPN provider in parentheses throughout Group Lists, including server choices, the selected failover order, and saved group summaries. Proxy server labels stay unchanged.
+
 ## 0.8.93
 
 - Group Lists now puts every saved VPN Login server under VPN Servers, including Proton tunnels and proxy-backed Mysterium or Nord locations. Proxy Login servers stay under Proxy Servers.
