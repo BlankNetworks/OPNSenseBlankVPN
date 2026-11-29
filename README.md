@@ -1,6 +1,6 @@
 # Blank VPN & Proxy
 
-Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, or proxy servers. Choose a VPN or proxy, assign it in Local Network or Tailscale Network, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
+Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, Tor, or proxy servers. Choose an exit, assign it in Local Network or Tailscale Network, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
 
 [Install or upgrade](#install-or-upgrade) · [Screenshots](#screenshots) · [Routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md) · [Release readiness audit](docs/RELEASE_READINESS.md)
 
@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.95** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.96** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.95.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.95/scripts/install.sh && sha256 -c 918603e0a58085a1917f734068dafa6dc46be7ae9b4ad24040235be700bc25e0 /tmp/blankvpn-install-0.8.95.sh && sh /tmp/blankvpn-install-0.8.95.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.96.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.96/scripts/install.sh && sha256 -c 6cc95b546ccf09eba679c24556ce84b5332b7a303107867ef775980c5609e375 /tmp/blankvpn-install-0.8.96.sh && sh /tmp/blankvpn-install-0.8.96.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.95 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.95), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.96 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.96), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -70,7 +70,7 @@ The latest-release command remains the same for future releases. Each release pa
 1. Open the same release and find **Download and install on the router** for your architecture.
 2. Run its commands **one line at a time** in the router's root shell. They fetch the package from the pinned release URL, verify its SHA-256, and install it. The commands work in the OPNsense default shell.
 
-For an upgrade, follow either path over the existing installation. Verify with `pkg info os-blank-vpn` and open **VPN → Blank VPN & Proxy → Dashboard** in your existing HTTPS WebGUI. New installations start with routing disabled and do not need Tailscale. The package does not start a proxy tunnel or load its TUN driver until a selected routing policy needs one. Tailscale integration is available only when Tailscale is separately installed, configured as an exit node, and enabled in Blank VPN's Tailscale routing scope. This standalone release package includes the proxy runtimes and Clash YAML parser. It declares its OPNsense, Dnsmasq, PHP cURL, and Python dependencies.
+For an upgrade, follow either path over the existing installation. Verify with `pkg info os-blank-vpn` and open **VPN → Blank VPN & Proxy → Dashboard** in your existing HTTPS WebGUI. New installations start with routing disabled and do not need Tailscale. Tor client routing and exit hosting also start disabled. The package does not start a proxy tunnel or load its TUN driver until a selected routing policy needs one. Tailscale integration is available only when Tailscale is separately installed, configured as an exit node, and enabled in Blank VPN's Tailscale routing scope. This standalone release package includes the proxy runtimes and Clash YAML parser. It declares its OPNsense, Dnsmasq, PHP cURL, Python, and os-tor dependencies.
 
 ### Proxy cores in OPNsense plugin builds
 
@@ -178,9 +178,15 @@ To publish a new version, update `VERSION` in [build/package.py](build/package.p
 
 From a client on your LAN, open your existing OPNsense HTTPS address and select **VPN → Blank VPN & Proxy → Dashboard**. The direct path is `https://<router-ip>/ui/blankvpn/index`. Include your WebGUI port if it differs from 443. Blank VPN has a dedicated page in the OPNsense WebGUI, using the same OPNsense login. **Tailscale Network** shows Tailscale addresses when available.
 
-The pages appear in this order: **VPN Login**, **Proxy Login**, **Group Lists**, **Multi-Path Settings**, **Local Network**, **Tailscale Network**, **System Settings**. Local Network starts with local routing and contains LAN/VLAN settings and local device IPs. Tailscale Network puts connection status, dashboard addresses, and the collapsed setup guide in one panel, followed by routing, peer IPs, and device rules. There is no network-scope dropdown to switch between them.
+The pages appear in this order: **VPN Login**, **Proxy Login**, **TOR Login**, **Group Lists**, **Multi-Path Settings**, **Local Network**, **Tailscale Network**, **System Settings**. Local Network starts with local routing and contains LAN/VLAN settings and local device IPs. Tailscale Network puts connection status, dashboard addresses, and the collapsed setup guide in one panel, followed by routing, peer IPs, and device rules. There is no network-scope dropdown to switch between them.
 
-**Group Lists** shows saved servers from **VPN Login** in **VPN Servers** and servers from **Proxy Login** in **Proxy Servers**. VPN choices include the provider in parentheses, such as **Chicago (Mullvad)**. Mysterium and Nord locations stay under VPN Servers even when their extra tunnels use a proxy core internally.
+**Group Lists** shows saved servers from **VPN Login** and the Tor route in **VPN Servers**; servers from **Proxy Login** stay in **Proxy Servers**. VPN choices include the provider in parentheses, such as **Chicago (Mullvad)** or **Tor network (Tor)**. Mysterium and Nord locations stay under VPN Servers even when their extra tunnels use a proxy core internally.
+
+### TOR Login
+
+The package includes OPNsense's `os-tor` dependency. Open **TOR Login**, check **Enable TOR**, and select **Save**. **Check Connection** sends an HTTPS request through the local Tor SOCKS listener to the Tor Project check endpoint and shows the exit IP when Tor confirms it. Tor is then available as a route for **Local Network**, **Tailscale Network**, **Group Lists**, and **Multi-Path Settings**. A routed Tor exit uses the bundled Mihomo and tun2socks cores and one of the eight shared proxy slots. Tor accepts TCP streams; UDP applications, including many games, voice calls, and QUIC, cannot use it. Blank VPN requires a Kill Switch for a Tor base or device rule, and Multi-Path destinations assigned to Tor block when that exit is unavailable. Browser WebRTC still requires a client-side test. [OPNsense Tor setup](https://docs.opnsense.org/manual/how-tos/tor.html) · [Tor check](https://check.torproject.org/)
+
+**Host Exit Node** is separate from **Enable TOR**; either or both may be on. Hosting is off by default. The Tor Project [advises against hosting an exit relay at home](https://community.torproject.org/relay/relays-requirements/) because traffic and abuse complaints are associated with the public IP. Use a network and provider that permit it. Enter a relay nickname, contact email, public IPv4 address, incoming TCP relay port, and bandwidth limit; acknowledge the risk and save. Blank VPN configures the native OPNsense Tor relay and limits exit policy to IPv4 TCP ports 80 and 443. It opens the selected inbound TCP relay port on OPNsense's WAN. If a modem or upstream firewall sits in front of OPNsense, forward that same port to the router and verify it from outside your network. Blank VPN cannot create the upstream forward or confirm public reachability. Provide the local DNS resolver and exit notice/contact process recommended in the [Tor exit guide](https://community.torproject.org/relay/setup/exit/) before operating a public exit.
 
 Use the displayed home IP on your LAN and the Tailscale IP or MagicDNS link when away. Each opens the Blank VPN page inside the OPNsense WebGUI. Use an HTTPS certificate trusted for the address or name you open. To open Blank VPN & Proxy immediately after login, set the OPNsense user’s preferred landing page to `ui/blankvpn/index`.
 
@@ -318,6 +324,10 @@ Use **Test** beside an active device rule with a base server. The **Ping** colum
 ### Use a base VPN with Multi-Path
 
 Open **Local Network** for LAN and VLAN clients, or **Tailscale Network** for peers using the OPNsense exit node. Each page has its own saved coverage, base server, and Kill Switch. **Whole-Network coverage** applies to every client on the selected local interfaces or to all peers forwarding through the exit node. Choose **Whole-Network + Multi-Path**, select a **Base server**, click **Save**, then **Enable VPN**. Every client in that scope is covered, including clients still missing from the device list. For one device or Tailscale peer, choose **Base VPN + Multi-Path** in its device rule. Set each service's exit under **Multi-Path Settings**. For example, set Chicago as the base, Korea for Netflix and Hong Kong for Disney+. Unmatched IPv4 traffic and ordinary DNS use Chicago. Connected local networks and router access are still governed by your OPNsense rules.
+
+For an iPhone using the R86S as its **Tailscale exit node**, with ordinary traffic on the R86S WAN and YouTube on a Mysterium Trinidad server, use **Multi-Path** on the iPhone’s Tailscale peer rule and leave its Kill Switch off. In **Multi-Path Settings**, choose the **YouTube** preset, set its destination to the saved Trinidad server, and set **Apply to** to **Tailscale** or **Local and Tailscale**. Enable Tailscale routing in Blank VPN. A list set to **Local** does not apply to that peer. Choose **Base VPN + Multi-Path** only when a saved VPN should carry the ordinary traffic. The iPhone must select the R86S as its Tailscale exit node and send ordinary DNS through the router; traffic that never reaches OPNsense cannot match these rules. After saving, reopen YouTube so new DNS lookups and connections receive the rule.
+
+New Multi-Path lists default to **Local and Tailscale**. Existing lists keep their saved scope; edit any older Local-only YouTube list if it should also apply to a Tailscale peer.
 
 With the **Kill Switch** checked, the scope has no direct ISP fallback. If the base goes down, the Kill Switch blocks unmatched traffic. Healthy Multi-Path overrides keep working. If a Multi-Path exit goes down, its matched destinations are blocked. Unmatched traffic keeps using the base and other services keep using their selected exits. With the Whole-Network Kill Switch off, ordinary traffic may use the ISP during a base outage and service overrides may stay up. Domain classification requires DNS visible to Blank VPN & Proxy. Start a fresh connection after changing a service or clearing the client DNS cache.
 

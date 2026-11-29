@@ -68,6 +68,8 @@
             bulkPing: {kind: '', sort: false, stop: false},
             proxyCatalogLoaded: false,
             proxyCatalogRequest: null,
+            tor: null,
+            torRequest: null,
             services: [],
             chinaRules: {available: false},
             serviceTests: new Map(),
@@ -409,6 +411,7 @@
 
         function providerName(profile) {
             if (profile.kind === 'group') return 'Server Groups';
+            if (profile.provider === 'tor') return 'Tor';
             if (state.vpnProviders[profile.provider]) {
                 return state.vpnProviders[profile.provider].name;
             }
@@ -720,6 +723,9 @@
             if (section === 'proxies' && state.canManage && !state.proxyCatalogLoaded) {
                 void refreshProxyCatalog();
             }
+            if (section === 'tor') {
+                void refreshTor();
+            }
             if (section === 'groups' && state.canManage && !state.proxyCatalogLoaded) {
                 void refreshProxyCatalog();
             }
@@ -750,6 +756,38 @@
                 state.editing = null;
                 closeNetworkDevice();
             }
+        }
+
+        function renderTor() {
+            const status = state.tor;
+            if (!status) return;
+            byId('tor-status').textContent = !status.installed ? status.message :
+                status.running ? 'Tor service is running.' : 'Tor service is stopped or still starting.';
+            byId('tor-client').checked = status.clientEnabled === true;
+            byId('tor-host').checked = status.hostEnabled === true;
+            byId('tor-host-fields').hidden = !byId('tor-host').checked;
+            byId('tor-nickname').value = status.nickname || '';
+            byId('tor-contact').value = status.contact || '';
+            byId('tor-address').value = status.address || '';
+            byId('tor-port').value = status.orPort || 9001;
+            byId('tor-bandwidth').value = status.bandwidth || 2048;
+            byId('tor-client').disabled = !status.installed || !state.canManage;
+            byId('tor-save').disabled = !status.installed || !state.canManage;
+            byId('tor-host').disabled = !status.installed || !state.canManage;
+            byId('tor-host-save').disabled = !status.installed || !state.canManage;
+            byId('tor-check').disabled = !status.installed || !status.clientEnabled;
+        }
+
+        function refreshTor() {
+            if (!state.torRequest) {
+                state.torRequest = api('torStatus').then((status) => {
+                    state.tor = status;
+                    renderTor();
+                }).catch((error) => {
+                    byId('tor-status').textContent = error.message;
+                }).finally(() => { state.torRequest = null; });
+            }
+            return state.torRequest;
         }
 
         function profileName(id) {
@@ -1274,7 +1312,7 @@
         }
 
         function proxyServers() {
-            const nodes = state.proxyNodes.filter((node) => !['nord', 'mysterium'].includes(node.provider));
+            const nodes = state.proxyNodes.filter((node) => !['nord', 'mysterium', 'tor'].includes(node.provider));
             if (state.proxyFixedOrder) {
                 return nodes.sort((a, b) => fixedPosition(state.proxyFixedOrder, a.id)
                     - fixedPosition(state.proxyFixedOrder, b.id));
@@ -1654,6 +1692,9 @@
                 : 'Loading saved VPN and proxy servers…';
             const servers = routingServers().filter((item) => item.kind !== 'group');
             const vpnIds = new Set(vpnServers().map((server) => server.id));
+            for (const server of servers) {
+                if (server.provider === 'tor') vpnIds.add(server.id);
+            }
             const groupServerName = (server) => {
                 if (!server) return '';
                 const name = server.name || server.relay || server.id;
@@ -2063,7 +2104,7 @@
                 exit.add(new Option('Unavailable server', service.profile));
             }
             exit.value = service?.profile || '';
-            byId('service-scope').value = service?.scope || (service ? 'both' : byId('routing-scope').value);
+            byId('service-scope').value = service?.scope || 'both';
             byId('service-domains').value = list(service?.domains).join('\n');
             byId('domain-file-status').textContent = '';
             byId('download-domains').disabled = !service;
@@ -3867,6 +3908,48 @@
         for (const button of root.querySelectorAll('[data-bv-section]')) {
             button.addEventListener('click', () => showSection(button.dataset.bvSection));
         }
+        byId('tor-host').addEventListener('change', () => {
+            byId('tor-host-fields').hidden = !byId('tor-host').checked;
+            byId('tor-host-status').textContent = '';
+        });
+        byId('tor-save').addEventListener('click', async (event) => {
+            const enabled = byId('tor-client').checked;
+            const done = await mutate(event.currentTarget, () => api('setTorClient', {enabled}),
+                enabled ? 'Tor routing enabled.' : 'Tor routing disabled.');
+            if (done) {
+                await reloadProxyCatalog();
+                await refreshTor();
+                byId('tor-check-status').textContent = '';
+            }
+        });
+        byId('tor-host-save').addEventListener('click', async (event) => {
+            const enabled = byId('tor-host').checked;
+            const payload = {enabled, acknowledged: byId('tor-acknowledged').checked,
+                nickname: byId('tor-nickname').value.trim(), contact: byId('tor-contact').value.trim(),
+                address: byId('tor-address').value.trim(), port: byId('tor-port').value,
+                bandwidth: byId('tor-bandwidth').value};
+            byId('tor-host-status').textContent = enabled ? 'Applying exit relay settings…' : 'Stopping exit hosting…';
+            const done = await mutate(event.currentTarget, () => api('setTorHost', payload),
+                enabled ? 'Tor exit hosting configured. Check upstream reachability.' : 'Tor exit hosting disabled.');
+            await refreshTor();
+            byId('tor-host-status').textContent = done ? (enabled ?
+                'Exit relay configured. Forward the relay port on your upstream modem and verify it is reachable from outside.' :
+                'Exit hosting is off.') : 'Exit hosting settings were not applied.';
+        });
+        byId('tor-check').addEventListener('click', async (event) => {
+            const control = event.currentTarget;
+            const status = byId('tor-check-status');
+            control.disabled = true;
+            status.textContent = 'Checking Tor exit…';
+            try {
+                const result = await api('checkTor');
+                status.textContent = result.connected ? 'Tor connection confirmed. Exit IP: ' + result.exitIp : result.message;
+            } catch (error) {
+                status.textContent = error.message;
+            } finally {
+                control.disabled = false;
+            }
+        });
         byId('group-add').addEventListener('click', () => {
             const additions = [...root.querySelectorAll('[data-group-choice]:checked')].map((input) => input.value);
             state.groupDraft.members = [...new Set([...state.groupDraft.members, ...additions])];

@@ -5,9 +5,9 @@ PLUGIN_MAINTAINER=__PLUGIN_MAINTAINER__
 PLUGIN_WWW=https://github.com/BlankNetworks/OPNSenseBlankVPN
 PLUGIN_LICENSE=BSD2CLAUSE
 PLUGIN_TIER=3
-PLUGIN_DEPENDS= dnsmasq php85-curl python313
+PLUGIN_DEPENDS= dnsmasq php85-curl python313 os-tor
 
-# These are required by the routing and DNS implementation. Proxy cores remain
+# These are required by routing, DNS, and native Tor integration. Proxy cores remain
 # optional; the WebGUI lists available packages and directs their updates to
 # OPNsense Firmware.
 .include "../../Mk/plugins.mk"

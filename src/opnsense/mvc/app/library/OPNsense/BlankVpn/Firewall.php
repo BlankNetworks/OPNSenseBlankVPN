@@ -29,6 +29,16 @@ final class Firewall
         $profiles = Policy::routes($model, false);
         $health = self::health();
         $interfaces = iterator_to_array($firewall->getInterfaceMapping());
+        $torHost = TorService::hostConfig();
+        if ($torHost['enabled'] && !empty($interfaces['wan']['if']) &&
+            ($torHost['port'] ?? 0) >= 1 && $torHost['port'] <= 65535) {
+            $firewall->registerFilterRule(Policy::PRIORITY + 2, [
+                'type' => 'pass', 'direction' => 'in', 'interface' => 'wan', 'ipprotocol' => 'inet',
+                'protocol' => 'tcp', 'to' => 'wanip', 'to_port' => (string)$torHost['port'],
+                'quick' => true, 'statetype' => 'keep',
+                'label' => Policy::marker('tor_orport', (string)$torHost['port'])
+            ]);
+        }
         $nativeTailnet = Policy::nativeTailnetConfigured();
         if ((string)(Config::getInstance()->object()->OPNsense->tailscale->settings->enabled ?? '') === '1') {
             // Keep Tailscale's native NAT anchor after OPNsense and VPN source NAT rules.

@@ -294,6 +294,24 @@ assertProxy($chicagoRoute['address'] !== $tokyoRoute['address'] &&
     'Keep router-visible addresses, listeners and NordVPN endpoints isolated across exits.');
 $ssConfig = ProxyRuntime::configuration($route, proxyNode($ss));
 assertProxy($ssConfig['mihomo']['rules'] === ['MATCH,blankvpn-upstream'], 'Single exit without direct fallback.');
+$torNode = ProxyImport::manual('Tor network', 'socks5', '127.0.0.1', '9050', '', '', '', '');
+$torNode['id'] = ProxyCatalog::torId();
+$torNode['config']['udp'] = false;
+$torNode['provider'] = 'tor';
+$torNode['sources'] = ['managed-tor'];
+$torData = ['nodes' => [$torNode['id'] => $torNode]];
+$torPublic = (new ReflectionMethod(ProxyCatalog::class, 'publicNode'))->invoke(null, $torNode);
+assertProxy($torPublic['provider'] === 'tor' && !isset($torPublic['config']),
+    'Show a Tor route in the VPN choices without exposing its internal proxy configuration.');
+$replaceNodes->invokeArgs(null, [&$torData, 'feed', [$torNode['id'] => ['name' => 'Feed override'] + $torNode], []]);
+assertProxy($torData['nodes'][$torNode['id']]['name'] === 'Tor network',
+    'A subscription cannot replace the managed Tor route.');
+$torConfig = ProxyRuntime::configuration(ProxyRuntime::route('tor-route', 3, $torNode['id'],
+    'Tor network', 'mihomo', 'socks5'), $torNode)['mihomo'];
+assertProxy($torConfig['proxies'][0]['server'] === '127.0.0.1' &&
+    $torConfig['proxies'][0]['port'] === 9050 && $torConfig['proxies'][0]['udp'] === false &&
+    $torConfig['dns']['nameserver'] === ['https://1.1.1.1/dns-query#blankvpn-upstream'],
+    'The Tor route must use the local SOCKS listener, reject UDP, and send DNS through its upstream.');
 assertProxy($ssConfig['mihomo']['allow-lan'] === false && !$ssConfig['mihomo']['tun']['enable'], 'No core-managed routing or exposed SOCKS port.');
 assertProxy($ssConfig['mihomo']['dns']['default-nameserver'] === ['tls://1.1.1.1', 'tls://9.9.9.9'] &&
     $ssConfig['mihomo']['dns']['proxy-server-nameserver'] === ['tls://1.1.1.1', 'tls://9.9.9.9'],
@@ -401,6 +419,7 @@ if (isset($argv[1])) {
         'vmess' => ProxyRuntime::configuration($route, proxyNode($vmess))['mihomo'],
         'ss2022' => ProxyRuntime::configuration($route, proxyNode($ss2022))['mihomo'], 'reality' => $realityConfig,
         'adapter-bridge' => $xray['mihomo'], 'nord-chicago' => $chicagoConfig, 'nord-tokyo' => $tokyoConfig,
+        'tor' => $torConfig,
         'xray' => $xray['adapter'], 'xray-reality' => $xrayRealityConfig,
         'sing-box' => $sing['adapter'], 'anytls-reality' => $anytlsRealityConfig['adapter']] as $name => $config) {
         file_put_contents($dir . '/' . $name . '.json', json_encode($config, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));

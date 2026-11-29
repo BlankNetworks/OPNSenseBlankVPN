@@ -1,0 +1,293 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OPNsense\BlankVpn;
+
+use DomainException;
+use OPNsense\Core\Backend;
+use OPNsense\Core\Config;
+use OPNsense\Tor\ACLExitPolicy;
+use OPNsense\Tor\General;
+use OPNsense\Tor\Relay;
+use RuntimeException;
+
+final class TorService
+{
+    public static function installed(): bool
+    {
+        return class_exists(General::class) && class_exists(Relay::class) &&
+            class_exists(ACLExitPolicy::class) && is_executable('/usr/local/bin/tor');
+    }
+
+    public static function clientEnabled(): bool
+    {
+        $node = ProxyCatalog::read()['nodes'][ProxyCatalog::torId()] ?? [];
+        return ($node['provider'] ?? '') === 'tor' && empty($node['disabled']);
+    }
+
+    public static function choiceIncludesTor(BlankVpn $model, string $choice): bool
+    {
+        if ($choice === 'proxy-' . ProxyCatalog::torId()) {
+            return true;
+        }
+        foreach (ProxyRuntime::routes($model) as $route) {
+            if ($route['id'] === $choice && $route['node'] === ProxyCatalog::torId()) {
+                return true;
+            }
+        }
+        foreach (RouteGroups::all($model) as $group) {
+            if ($group['id'] === $choice) {
+                foreach ($group['members'] as $member) {
+                    if (self::choiceIncludesTor($model, $member)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
+    public static function hostConfig(): array
+    {
+        if (!self::installed()) {
+            return ['enabled' => false];
+        }
+        $general = new General();
+        $relay = new Relay();
+        $enabled = (string)$general->enabled === '1' && (string)$relay->enabled === '1' &&
+            (string)$relay->exitenabled === '1';
+        return ['enabled' => $enabled, 'port' => (int)(string)$relay->port];
+    }
+
+    public static function status(): array
+    {
+        if (!self::installed()) {
+            return ['installed' => false, 'clientEnabled' => false, 'hostEnabled' => false,
+                'running' => false, 'message' => 'The os-tor service is unavailable. Check OPNsense Firmware → Plugins.'];
+        }
+        $general = new General();
+        $relay = new Relay();
+        $running = str_contains((new Backend())->configdRun('tor status', false, 8), 'is running');
+        return [
+            'installed' => true, 'clientEnabled' => self::clientEnabled(),
+            'hostEnabled' => (string)$relay->enabled === '1' && (string)$relay->exitenabled === '1',
+            'running' => $running, 'socksPort' => (int)(string)$general->socks_listen_port,
+            'orPort' => (int)(string)$relay->port, 'nickname' => (string)$relay->nick,
+            'contact' => (string)$relay->contact_info, 'address' => (string)$relay->address,
+            'bandwidth' => (int)(string)$relay->bandwithrate
+        ];
+    }
+
+    public static function setClient(bool $enabled): array
+    {
+        self::requirePlugin();
+        if (!$enabled && self::routeInUse()) {
+            throw new DomainException('Remove Tor from saved routing rules and Group Lists before disabling it.');
+        }
+        $general = new General();
+        $host = self::hostConfig()['enabled'];
+        $port = (int)(string)$general->socks_listen_port;
+        if ($port < 1 || $port > 65535) {
+            $port = 9050;
+            $general->socks_listen_port = (string)$port;
+        }
+        $general->enabled = $enabled || $host ? '1' : '0';
+        self::ensureControlKey($general);
+        self::saveModels($general);
+        self::apply($enabled || $host);
+        ProxyCatalog::setManagedTor($enabled, $port);
+        Operations::sync(new BlankVpn());
+        return self::status();
+    }
+
+    public static function setHost(bool $enabled, string $nickname = '', string $contact = '',
+        string $address = '', int $port = 9001, int $bandwidth = 2048): array
+    {
+        self::requirePlugin();
+        $relay = new Relay();
+        $general = new General();
+        $policy = null;
+        if ($enabled) {
+            if (preg_match('/^[A-Za-z0-9]{1,19}$/D', $nickname) !== 1 ||
+                !filter_var($contact, FILTER_VALIDATE_EMAIL) ||
+                !filter_var($address, FILTER_VALIDATE_IP,
+                    FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) ||
+                $port < 1 || $port > 65535 || $bandwidth < 1250 || $bandwidth > 1000000) {
+                throw new DomainException('Enter a nickname, contact email, public IPv4 address, relay port and bandwidth of at least 1250 KB/s.');
+            }
+            $policy = self::restrictedExitPolicy();
+            $relay->nick = $nickname;
+            $relay->contact_info = $contact;
+            $relay->address = $address;
+            $relay->port = (string)$port;
+            $relay->bandwithrate = (string)$bandwidth;
+            $relay->bandwithburst = (string)$bandwidth;
+            $relay->publish = '1';
+            $relay->relay = '0';
+            $relay->exitipv6 = '0';
+            $relay->exitrejectprivateip = '1';
+            $relay->exitrejectlocalif = '1';
+        }
+        $relay->enabled = $enabled ? '1' : '0';
+        $relay->exitenabled = $enabled ? '1' : '0';
+        $client = self::clientEnabled();
+        $general->enabled = $client || $enabled ? '1' : '0';
+        self::ensureControlKey($general);
+        self::saveModels($general, $relay, $policy);
+        self::apply($client || $enabled);
+        Operations::sync(new BlankVpn());
+        return self::status();
+    }
+
+    public static function checkConnection(): array
+    {
+        self::requirePlugin();
+        if (!self::clientEnabled()) {
+            throw new DomainException('Enable Tor routing before checking its connection.');
+        }
+        $port = (int)(string)(new General())->socks_listen_port;
+        $curl = curl_init('https://check.torproject.org/api/ip');
+        if ($curl === false || !curl_setopt_array($curl, [
+            CURLOPT_PROXY => 'socks5h://127.0.0.1:' . $port,
+            CURLOPT_NOPROXY => '', CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_CONNECTTIMEOUT_MS => 12000, CURLOPT_TIMEOUT_MS => 25000
+        ])) {
+            throw new RuntimeException('Could not start the Tor connection check.');
+        }
+        try {
+            $body = curl_exec($curl);
+            $code = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        } finally {
+            curl_close($curl);
+        }
+        $result = is_string($body) && strlen($body) <= 4096 && $code === 200 ? json_decode($body, true) : null;
+        if (!is_array($result) || ($result['IsTor'] ?? null) !== true ||
+            !filter_var($result['IP'] ?? '', FILTER_VALIDATE_IP)) {
+            return ['connected' => false, 'message' => 'The Tor Project did not confirm a Tor exit. Check bootstrap status and try again.'];
+        }
+        return ['connected' => true, 'exitIp' => $result['IP'], 'message' => 'Tor connection confirmed.'];
+    }
+
+    private static function routeInUse(): bool
+    {
+        $model = new BlankVpn();
+        $torId = ProxyCatalog::torId();
+        $choices = ['proxy-' . $torId];
+        foreach (ProxyRuntime::routes($model) as $route) {
+            if ($route['node'] === $torId) {
+                $choices[] = $route['id'];
+            }
+        }
+        foreach (RouteGroups::all($model) as $group) {
+            if (array_intersect($choices, $group['members']) !== []) {
+                $choices[] = $group['id'];
+            }
+        }
+        $settings = Policy::settings($model);
+        if (array_intersect($choices, [$settings['networkProfile'], $settings['networkBackupProfile'],
+            $settings['tailnetNetworkProfile'], $settings['tailnetNetworkBackupProfile']]) !== []) {
+            return true;
+        }
+        foreach (Policy::assignments($model) as $assignment) {
+            if (array_intersect($choices, [$assignment['profile'], $assignment['backup']]) !== []) {
+                return true;
+            }
+        }
+        foreach (SmartRouting::services($model) as $service) {
+            if (in_array($service['profile'], $choices, true)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static function requirePlugin(): void
+    {
+        if (!self::installed()) {
+            throw new DomainException('The os-tor service is unavailable. Check OPNsense Firmware → Plugins.');
+        }
+    }
+
+    private static function ensureControlKey(General $general): void
+    {
+        if ((string)$general->control_port_password !== '' && (string)$general->control_port_password_hashed !== '') {
+            return;
+        }
+        $keys = json_decode((new Backend())->configdRun('tor genkey', false, 10), true);
+        if (!is_array($keys) || empty($keys['control_password']) || empty($keys['hashed_control_password'])) {
+            throw new RuntimeException('OPNsense could not create the Tor control key.');
+        }
+        $general->control_port_password = $keys['control_password'];
+        $general->control_port_password_hashed = $keys['hashed_control_password'];
+    }
+
+    private static function restrictedExitPolicy(): ACLExitPolicy
+    {
+        $policy = new ACLExitPolicy();
+        $rows = iterator_to_array($policy->policy->iterateItems());
+        foreach ($rows as $row) {
+            $fields = Policy::fields($row);
+            if (($fields['enabled'] ?? '') !== '1') {
+                continue;
+            }
+            if (($fields['action'] ?? '') !== 'accept' || ($fields['network'] ?? '') !== 'any' ||
+                !in_array((int)($fields['startport'] ?? 0), [80, 443], true) ||
+                ($fields['type'] ?? '') !== 'v4' ||
+                !in_array((string)($fields['endport'] ?? ''), ['', (string)($fields['startport'] ?? '')], true)) {
+                throw new DomainException('Review existing Tor exit policies in OPNsense before hosting. Blank VPN permits only ports 80 and 443.');
+            }
+        }
+        foreach ([80, 443] as $port) {
+            $present = false;
+            foreach ($rows as $row) {
+                $fields = Policy::fields($row);
+                $present = $present || ($fields['enabled'] ?? '') === '1' && ($fields['action'] ?? '') === 'accept' &&
+                    ($fields['network'] ?? '') === 'any' && (int)($fields['startport'] ?? 0) === $port;
+            }
+            if (!$present) {
+                $row = $policy->policy->add();
+                $row->enabled = '1';
+                $row->type = 'v4';
+                $row->network = 'any';
+                $row->startport = (string)$port;
+                $row->action = 'accept';
+            }
+        }
+        return $policy;
+    }
+
+    private static function saveModels(General $general, ?Relay $relay = null, ?ACLExitPolicy $policy = null): void
+    {
+        foreach ([$general, $relay, $policy] as $model) {
+            if ($model !== null && $model->performValidation()->count() !== 0) {
+                throw new DomainException('OPNsense rejected the Tor settings.');
+            }
+        }
+        $config = Config::getInstance();
+        $config->lock();
+        try {
+            $general->serializeToConfig();
+            $relay?->serializeToConfig();
+            $policy?->serializeToConfig();
+            $config->save(['description' => 'Blank VPN & Proxy Tor settings changed']);
+        } finally {
+            $config->unlock();
+        }
+    }
+
+    private static function apply(bool $running): void
+    {
+        $backend = new Backend();
+        $backend->configdRun('tor stop', false, 20);
+        $backend->configdRun('template reload OPNsense/Tor', false, 20);
+        if ($running) {
+            $backend->configdRun('tor start', false, 20);
+            if (!str_contains($backend->configdRun('tor status', false, 8), 'is running')) {
+                throw new RuntimeException('The OPNsense Tor service did not start. Check the Tor service log.');
+            }
+        }
+    }
+}

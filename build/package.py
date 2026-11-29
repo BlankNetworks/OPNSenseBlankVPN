@@ -18,7 +18,7 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "os-blank-vpn"
-VERSION = "0.8.95"
+VERSION = "0.8.96"
 SERIES = "26.7"
 LEGACY_ARCHES = {"amd64": "x86:64", "aarch64": "aarch64:64"}
 LICENSES = ["BSD2CLAUSE", "GPLv3", "GPLv3+", "MIT", "MPL20"]
@@ -29,6 +29,7 @@ DEPENDENCIES = {
     "dnsmasq": {"origin": "opnsense/dnsmasq", "version": "2.93"},
     "php85-curl": {"origin": "ftp/php85-curl", "version": "8.5"},
     "python313": {"origin": "lang/python313", "version": "3.13"},
+    "os-tor": {"origin": "opnsense/os-tor", "version": "1.10"},
 }
 VERSION_FILE = PurePosixPath("opnsense/version/blank-vpn")
 HOOKS = ("pre-install", "post-install", "pre-deinstall", "post-deinstall")

@@ -27,6 +27,7 @@ use OPNsense\BlankVpn\ProxyImport;
 use OPNsense\BlankVpn\ProxyRuntime;
 use OPNsense\BlankVpn\Resolver;
 use OPNsense\BlankVpn\SmartRouting;
+use OPNsense\BlankVpn\TorService;
 use OPNsense\BlankVpn\VpnProviders;
 use OPNsense\BlankVpn\WireGuard;
 
@@ -142,7 +143,7 @@ class ServiceController extends ApiControllerBase
             try {
                 $proxyCatalog = ProxyCatalog::dashboardNodes(array_column($proxyRoutes, 'node'));
                 $proxyNames = $proxyCatalog['names'];
-                $managedVpn = $proxyCatalog['managedNord'] + $proxyCatalog['managedMysterium'];
+                $managedVpn = $proxyCatalog['managedNord'] + $proxyCatalog['managedMysterium'] + $proxyCatalog['managedTor'];
             } catch (\RuntimeException $error) {
                 $warnings[] = $error->getMessage();
             }
@@ -386,6 +387,38 @@ class ServiceController extends ApiControllerBase
                 'canManage' => $canManage
             ];
         });
+    }
+
+    public function torStatusAction()
+    {
+        return $this->respond(fn () => TorService::status());
+    }
+
+    public function setTorClientAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(
+            fn () => TorService::setClient($this->flag('enabled'))
+        ), true, true);
+    }
+
+    public function setTorHostAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $enabled = $this->flag('enabled');
+            if ($enabled && !$this->flag('acknowledged')) {
+                throw new \DomainException('Acknowledge the exit relay requirements before enabling hosting.');
+            }
+            return TorService::setHost(
+                $enabled, trim($this->input('nickname', 20)), trim($this->input('contact', 255)),
+                trim($this->input('address', 64)), (int)$this->input('port', 5, '9001'),
+                (int)$this->input('bandwidth', 7, '2048')
+            );
+        }), true, true, true);
+    }
+
+    public function checkTorAction()
+    {
+        return $this->respond(fn () => Operations::readOnly(fn () => TorService::checkConnection()), false, true);
     }
 
     public function dashboardUpdateAccessAction()
@@ -1670,6 +1703,11 @@ class ServiceController extends ApiControllerBase
                         Policy::segmentNetworks($segments);
                     }
                     if ($enabled && Policy::usesBase($networkMode)) {
+                        if ((TorService::choiceIncludesTor($model, $networkProfile) ||
+                            TorService::choiceIncludesTor($model, $networkBackupProfile)) &&
+                            ($networkKillSwitch ?? ($before['networkKillSwitch'] ? '1' : '0')) === '0') {
+                            throw new \DomainException('Tor routing requires the Whole-Network Kill Switch. Turn it on before saving.');
+                        }
                         $networkProfile = $this->resolveProxyChoice($model, $networkProfile);
                         $route = Policy::routes($model)[$networkProfile] ?? [];
                         if ($route === [] || !SmartRouting::canResolve($route) || !self::routeConfigured($route)) {
@@ -1816,6 +1854,10 @@ class ServiceController extends ApiControllerBase
                     $profileId = '';
                     $backupId = '';
                 } elseif ($enabled) {
+                    if ((TorService::choiceIncludesTor($model, $profileId) ||
+                        TorService::choiceIncludesTor($model, $backupId)) && !$kill) {
+                        throw new \DomainException('Tor routing requires the Tailscale Kill Switch. Turn it on before saving.');
+                    }
                     $profileId = $this->resolveProxyChoice($model, $profileId);
                     $profile = Policy::routes($model)[$profileId] ?? [];
                     if ($profile === [] || !SmartRouting::canResolve($profile) || !self::routeConfigured($profile)) {
@@ -1971,6 +2013,10 @@ class ServiceController extends ApiControllerBase
                 }
                 $profile = $this->resolveProxyChoice($model, $profile);
                 $backup = $failure === 'backup' ? $this->resolveProxyChoice($model, $backup, [$profile]) : '';
+                if ((TorService::choiceIncludesTor($model, $profile) ||
+                    TorService::choiceIncludesTor($model, $backup)) && $mode === 'full' && $failure === 'wan') {
+                    throw new \DomainException('Tor routing cannot fall back to the ISP WAN. Turn on this device’s Kill Switch.');
+                }
                 $profiles = Policy::routes($model);
                 if ($profile !== '' && (!isset($profiles[$profile]) || !self::routeConfigured($profiles[$profile]) ||
                     ($mode === 'full_multi' && !SmartRouting::canResolve($profiles[$profile])))) {
@@ -2535,7 +2581,7 @@ class ServiceController extends ApiControllerBase
             if (!empty($previous['managed']) && $profileId !== '' && $domains === []) {
                 throw new \DomainException('Get China Rules before assigning this list.');
             }
-            $scope = $scope ?: ($previous['scope'] ?? 'local');
+            $scope = $scope ?: ($previous['scope'] ?? 'both');
             if (!in_array($scope, ['local', 'tailscale', 'both'], true)) {
                 throw new \DomainException('Choose where to apply this Multi-Path list.');
             }

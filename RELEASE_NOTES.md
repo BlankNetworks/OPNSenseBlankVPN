@@ -1,3 +1,11 @@
+## 0.8.96
+
+- Add TOR Login after Proxy Login. Enable the OPNsense Tor client independently of exit hosting, check the Tor exit from the router, and select its route for local devices, Tailscale peers, Group Lists, and Multi-Path.
+- Use the native os-tor plugin for exit hosting. Require an explicit acknowledgement, public IPv4 address, contact, relay port, and bandwidth. Restrict the exit policy to IPv4 TCP ports 80 and 443, and open only the selected inbound relay port on OPNsense. The upstream modem still needs a port forward; Blank VPN cannot verify outside reachability.
+- Require a Kill Switch when Tor is chosen as a base or device route. Tor supports TCP streams; unsupported traffic must not fall back to the ISP when the Tor route fails.
+- Clarify the difference between **Multi-Path** with normal R86S WAN traffic and **Base VPN + Multi-Path** with a saved VPN base. Explain that a Tailscale peer needs its service list to apply to Tailscale.
+- Default new Multi-Path destination lists to **Local and Tailscale**, while preserving the saved scope of existing lists.
+
 ## 0.8.95
 
 - Combine Tailscale connection status, dashboard addresses, settings link, and the collapsed setup guide in one Tailscale Network panel. Show the address only in the dashboard link and remove repeated explanatory copy.
