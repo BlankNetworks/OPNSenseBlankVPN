@@ -235,8 +235,18 @@ class MystVpn
 
     private static function normalizeTunnelAddresses(string $config): string
     {
-        return preg_replace_callback('/^(\h*Address\h*=\h*)([^\r\n#]+)([^\r\n]*)$/mi', static function (array $match): string {
+        $ipv4Only = preg_match('/^\h*AllowedIPs\h*=\h*0\.0\.0\.0\/0\h*(?:#.*)?\r?$/mi', $config) === 1;
+        return preg_replace_callback('/^(\h*Address\h*=\h*)([^\r\n#]+)([^\r\n]*)$/mi', static function (array $match) use ($ipv4Only): string {
             $addresses = array_map('trim', explode(',', $match[2]));
+            if ($ipv4Only && count($addresses) === 2) {
+                $ipv4 = array_filter($addresses, static fn (string $address): bool =>
+                    filter_var(explode('/', $address, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false);
+                $ipv6 = array_filter($addresses, static fn (string $address): bool =>
+                    filter_var(explode('/', $address, 2)[0], FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) !== false);
+                if (count($ipv4) === 1 && count($ipv6) === 1) {
+                    $addresses = array_values($ipv4);
+                }
+            }
             foreach ($addresses as &$address) {
                 if (filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
                     $address .= '/32';

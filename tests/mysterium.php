@@ -201,6 +201,16 @@ try {
     $client->endpoint = '1.1.1.1';
     $client->address = '10.10.0.2/24, 10.10.0.3/24';
     expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), '2 IPv4');
+    $client->address = '10.10.0.2/24, fd00::2/128';
+    $ipv4Only = $client->provision('DE', 'hosting', 'Berlin');
+    check($ipv4Only['address'] === '10.10.0.2/32' && $ipv4Only['address6'] === '',
+        'A Mysterium IPv6 address without an IPv6 route must not create an IPv6 tunnel.');
+    $client->completeProvision($ipv4Only['provisionReceipt']);
+    $client->allowedIps = '0.0.0.0/0, ::/0';
+    $dualStack = $client->provision('DE', 'hosting', 'Berlin');
+    check($dualStack['address6'] === 'fd00::2/128', 'A routed Mysterium IPv6 address must be preserved.');
+    $client->completeProvision($dualStack['provisionReceipt']);
+    $client->allowedIps = '0.0.0.0/0';
     $client->address = '10.10.0.2';
     $client->templateOptions = "PostUp = bad\n";
     expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'incompatible');
