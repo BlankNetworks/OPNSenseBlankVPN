@@ -324,11 +324,12 @@ try {
     $protonIpv4 = str_replace('10.64.0.9/32, fc00:bbbb:bbbb:bb01::9/128', '10.2.0.2/32', $config);
     $protonIpv4 = str_replace('DNS = 10.64.0.1, fc00:bbbb:bbbb:bb01::1', 'DNS = 10.2.0.1', $protonIpv4);
     $protonIpv4 = str_replace('[2001:db8::91]:51820', '91.207.174.2:51820', $protonIpv4);
-    $protonParsed = $provider->parseConfig($protonIpv4);
+    expectFailure(fn () => $provider->parseConfig($protonIpv4), 'AllowedIPs');
+    $protonParsed = $provider->parseConfig($protonIpv4, '', true);
     check($protonParsed['address'] === '10.2.0.2/32' && $protonParsed['address6'] === '' &&
         $protonParsed['host'] === '91.207.174.2' && $protonParsed['dns'] === ['10.2.0.1'],
         'IPv4-only Proton profiles advertising ::/0 must import without configuring an IPv6 tunnel.');
-    expectFailure(fn () => $provider->parseConfig(str_replace('0.0.0.0/0, ::/0', '::/0', $protonIpv4)), 'AllowedIPs');
+    expectFailure(fn () => $provider->parseConfig(str_replace('0.0.0.0/0, ::/0', '::/0', $protonIpv4), '', true), 'AllowedIPs');
     expectFailure(fn () => $provider->parseConfig(str_replace('[2001:db8::91]:51820', 'vpn.example:70000', $config)), 'UDP port');
     expectFailure(fn () => $provider->parseConfig($config . "\n[Peer]\n"), 'one WireGuard interface');
     echo "Mullvad provider fixtures passed.\n";

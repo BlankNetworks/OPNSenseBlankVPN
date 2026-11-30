@@ -502,7 +502,7 @@ class Mullvad
         }
     }
 
-    public function parseConfig(string $text, string $dnsOverride = ''): array
+    public function parseConfig(string $text, string $dnsOverride = '', bool $protonIpv4 = false): array
     {
         if (strlen($text) > 16384 || str_contains($text, "\0")) {
             throw new InvalidArgumentException('Invalid WireGuard configuration size or format.');
@@ -558,10 +558,10 @@ class Mullvad
         sort($allowed);
         $v4 = ['0.0.0.0/0'];
         $dual = ['0.0.0.0/0', '::/0'];
-        // Proton can advertise ::/0 in an IPv4-only profile. The tunnel below
-        // installs IPv6 routes only when it has an IPv6 interface address.
-        if ($addresses[4] === '' || !in_array($allowed, [$v4, $dual], true) ||
-            ($addresses[6] !== '' && $allowed !== $dual)) {
+        // Proton can advertise ::/0 in an IPv4-only profile. Keep the stricter
+        // check for other providers, including Mysterium's issued templates.
+        if ($addresses[4] === '' || ($addresses[6] !== '' ? $allowed !== $dual :
+            ($allowed !== $v4 && (!$protonIpv4 || $allowed !== $dual)))) {
             throw new InvalidArgumentException('Import requires an IPv4 tunnel address and full-tunnel AllowedIPs for each configured family.');
         }
 

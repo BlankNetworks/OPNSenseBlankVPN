@@ -1001,7 +1001,7 @@ class ServiceController extends ApiControllerBase
     public function replaceProtonProfileAction()
     {
         return $this->respond(function () {
-            $config = (new Mullvad())->parseConfig($this->input('config', 16384), trim($this->input('dns', 128)));
+            $config = (new Mullvad())->parseConfig($this->input('config', 16384), trim($this->input('dns', 128)), true);
             return $this->updateProtonProfile($config);
         }, true, true, true);
     }
@@ -1232,11 +1232,12 @@ class ServiceController extends ApiControllerBase
         return $this->respond(fn () => Operations::exclusive(function () {
             WireGuard::preflight();
             $mullvad = new Mullvad();
-            $config = $mullvad->parseConfig($this->input('config', 16384), trim($this->input('dns', 128)));
+            $provider = VpnProviders::validate($this->input('provider', 32, 'other'));
+            $config = $mullvad->parseConfig($this->input('config', 16384), trim($this->input('dns', 128)),
+                $provider === 'proton');
             $identity = $config;
             $identity['publicKey'] = $mullvad->derivePublicKey($config['privateKey']);
             $dnsPort = Resolver::freePort(Policy::routes(new BlankVpn()));
-            $provider = VpnProviders::validate($this->input('provider', 32, 'other'));
             $location = '';
             if ($provider === 'proton') {
                 $this->requireImportedProtonGateway();
