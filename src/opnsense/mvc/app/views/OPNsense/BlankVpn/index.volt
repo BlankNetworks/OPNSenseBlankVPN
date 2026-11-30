@@ -248,6 +248,7 @@
                         <label>WireGuard configuration
                             <textarea id="bv-import-config" maxlength="16384" rows="5" spellcheck="false" class="form-control bv-config-text" required></textarea>
                         </label>
+                        <p class="text-muted">Paste the entire .conf, including its PrivateKey and PublicKey lines, or choose the downloaded file above. Keep the keys private.</p>
                         <div id="bv-proton-import-options" hidden>
                             <label class="bv-check"><input id="bv-proton-import-ipv4" type="checkbox"> Use IPv4 only for this tunnel</label>
                         </div>

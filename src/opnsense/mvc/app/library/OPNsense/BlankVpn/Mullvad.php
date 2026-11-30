@@ -542,8 +542,14 @@ class Mullvad
         $privateKey = $interface['privatekey'] ?? '';
         $publicKey = $peer['publickey'] ?? '';
         $presharedKey = $peer['presharedkey'] ?? '';
-        if (($presharedKey !== '' && !$this->validKey($presharedKey)) || !$this->validKey($privateKey) || !$this->validKey($publicKey)) {
-            throw new InvalidArgumentException('Import requires a valid WireGuard private key and peer public key.');
+        if (!$this->validKey($privateKey)) {
+            throw new InvalidArgumentException('WireGuard PrivateKey is missing or malformed. Paste the complete .conf file or choose it with WireGuard file.');
+        }
+        if (!$this->validKey($publicKey)) {
+            throw new InvalidArgumentException('WireGuard peer PublicKey is missing or malformed. Paste the complete .conf file or choose it with WireGuard file.');
+        }
+        if ($presharedKey !== '' && !$this->validKey($presharedKey)) {
+            throw new InvalidArgumentException('WireGuard peer PresharedKey is malformed.');
         }
         $addresses = [4 => '', 6 => ''];
         foreach ($this->commaList($interface['address'] ?? '') as $item) {
