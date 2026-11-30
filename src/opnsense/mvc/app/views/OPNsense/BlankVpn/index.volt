@@ -452,6 +452,7 @@
             </div>
             <p id="bv-tor-check-status" role="status" aria-live="polite"></p>
             <p class="text-muted">Tor builds circuits and chooses relays and exits automatically; there is no server list to select. Check Connection confirms the router's current Tor exit. Assign Tor in Local Network, Tailscale Network, or Multi-Path, then test from that device. Tor routes TCP only; UDP is blocked.</p>
+            <p class="text-muted">For an iPhone Tailscale test, select this router as the exit node in Tailscale and compare the IP shown by <a href="https://api.ipify.org/" target="_blank" rel="noopener noreferrer">api.ipify.org</a> with Check Connection. Safari on iPhone may reject `.onion` addresses before asking the router for DNS; use a Tor-aware browser for onion sites. A browser that starts its own Tor connection does not test this router route. <a href="https://support.torproject.org/tor-browser/getting-started/installing/" target="_blank" rel="noopener noreferrer">Tor's iOS browser guidance</a></p>
         </section>
         <section class="bv-panel" aria-labelledby="bv-tor-host-title">
             <h2 id="bv-tor-host-title">Host Exit Node</h2>
