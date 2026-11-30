@@ -14,6 +14,7 @@ final class Resolver
     public const SERVICE_PORT = 46668;
     public const PROTECTED_MULTI_PORT = 46669;
     public const COMBINED_FALLBACK_PORT = 46670;
+    public const TOR_ONION_DNS_PORT = 9053;
     private const MATCHER_PORT_START = 49100;
     private const MATCHER_PORT_LIMIT = 200;
     private const MATCHER_SCRIPT = '/usr/local/opnsense/scripts/OPNsense/BlankVpn/dns_matcher.py';
@@ -75,7 +76,9 @@ final class Resolver
     private static function profilePorts(): array
     {
         return [...self::vpnPorts(),
-            ...range(ProxyRuntime::FIRST_DNS_PORT, ProxyRuntime::FIRST_DNS_PORT + ProxyRuntime::SLOTS - 1)];
+            ...array_map(static fn (int $slot): int => ProxyRuntime::FIRST_DNS_PORT + $slot,
+                ProxyRuntime::savedSlots()),
+            ProxyRuntime::FIRST_DNS_PORT + ProxyRuntime::TOR_SLOT];
     }
 
     public static function combinedPort(array $profile): int
@@ -571,7 +574,14 @@ final class Resolver
     private static function profileUpstreams(array $profile): array
     {
         if (($profile['kind'] ?? '') === 'proxy') {
-            return isset($profile['proxyDns']) ? ['server=127.0.0.1#' . $profile['proxyDns']] : [];
+            if (!isset($profile['proxyDns'])) {
+                return [];
+            }
+            $upstreams = ['server=127.0.0.1#' . $profile['proxyDns']];
+            if (($profile['slot'] ?? -1) === ProxyRuntime::TOR_SLOT) {
+                $upstreams[] = 'server=/onion/127.0.0.1#' . self::TOR_ONION_DNS_PORT;
+            }
+            return $upstreams;
         }
         $source = explode('/', $profile['address'] ?? '', 2)[0];
         if (!in_array((int)($profile['dnsPort'] ?? 0), self::vpnPorts(), true) ||

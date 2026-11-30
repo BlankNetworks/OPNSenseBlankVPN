@@ -275,14 +275,28 @@ assertProxy(ProxyCores::uses(['core' => 'xray'], 'mihomo') && !ProxyCores::uses(
     'A core update must only affect the exits that use it.');
 
 $route = ProxyRuntime::route('proxy-exit', 0, proxyNode($ss)['id'], 'test', 'mihomo', 'ss');
+$dedicatedTor = ProxyRuntime::route('tor-exit', ProxyRuntime::TOR_SLOT, ProxyCatalog::torId(),
+    'Tor network', 'mihomo', 'socks5');
+assertProxy($dedicatedTor['interface'] === 'tun211' && $dedicatedTor['dnsPort'] === 46671 &&
+    $dedicatedTor['socksPort'] === 47231,
+    'Tor keeps its dedicated route outside saved proxy slots.');
+$routeSchema = file_get_contents(__DIR__ . '/../src/opnsense/mvc/app/models/OPNsense/BlankVpn/BlankVpn.xml');
+assertProxy(is_string($routeSchema) &&
+    preg_match('/<proxyRoutes>.*?<slot type="IntegerField">.*?<MaximumValue>(\d+)<\/MaximumValue>.*?<\/slot>/s',
+        $routeSchema, $slotLimit) === 1 && (int)$slotLimit[1] >= ProxyRuntime::TOR_SLOT,
+    'The OPNsense route model must allow the dedicated Tor slot before saving an assignment.');
 $testSlots = (new ReflectionClassConstant(ProxyRuntime::class, 'TEST_SLOTS'))->getValue();
 $testRoutes = array_map(static fn (int $slot): array => ProxyRuntime::route(
     'proxy-test', $slot, str_repeat('a', 64), 'test', 'mihomo', 'ss'
 ), $testSlots);
-assertProxy($testSlots === [ProxyRuntime::SLOTS, ProxyRuntime::SLOTS + 1] &&
+assertProxy($testSlots === [8, 9] && ProxyRuntime::SLOTS === 16 &&
+    count(ProxyRuntime::savedSlots()) === ProxyRuntime::SLOTS &&
+    !array_intersect([8, 9, 10, ProxyRuntime::TOR_SLOT], ProxyRuntime::savedSlots()) &&
+    max(ProxyRuntime::savedSlots()) === 19 &&
     count(array_unique(array_column($testRoutes, 'socksPort'))) === 2 &&
-    count(array_unique(array_column($testRoutes, 'adapterPort'))) === 2,
-    'Bounded parallel proxy pings use separate temporary listener slots beyond the eight saved exits.');
+    count(array_unique(array_column($testRoutes, 'adapterPort'))) === 2 &&
+    !in_array($dedicatedTor['socksPort'], array_column($testRoutes, 'socksPort'), true),
+    'Sixteen saved routes preserve the bounded test slots, reserved DNS services and Tor slot.');
 $chicagoRoute = ProxyRuntime::route('nord-chicago', 1, $chicagoId, 'Nord Chicago', 'mihomo', 'wireguard');
 $tokyoRoute = ProxyRuntime::route('nord-tokyo', 2, $tokyoId, 'Nord Tokyo', 'mihomo', 'wireguard');
 $chicagoConfig = ProxyRuntime::configuration($chicagoRoute, $chicago)['mihomo'];
@@ -294,6 +308,24 @@ assertProxy($chicagoRoute['address'] !== $tokyoRoute['address'] &&
     'Keep router-visible addresses, listeners and NordVPN endpoints isolated across exits.');
 $ssConfig = ProxyRuntime::configuration($route, proxyNode($ss));
 assertProxy($ssConfig['mihomo']['rules'] === ['MATCH,blankvpn-upstream'], 'Single exit without direct fallback.');
+$torNode = ProxyImport::manual('Tor network', 'socks5', '127.0.0.1', '9050', '', '', '', '');
+$torNode['id'] = ProxyCatalog::torId();
+$torNode['config']['udp'] = false;
+$torNode['provider'] = 'tor';
+$torNode['sources'] = ['managed-tor'];
+$torData = ['nodes' => [$torNode['id'] => $torNode]];
+$torPublic = (new ReflectionMethod(ProxyCatalog::class, 'publicNode'))->invoke(null, $torNode);
+assertProxy($torPublic['provider'] === 'tor' && !isset($torPublic['config']),
+    'Show a Tor route in the VPN choices without exposing its internal proxy configuration.');
+$replaceNodes->invokeArgs(null, [&$torData, 'feed', [$torNode['id'] => ['name' => 'Feed override'] + $torNode], []]);
+assertProxy($torData['nodes'][$torNode['id']]['name'] === 'Tor network',
+    'A subscription cannot replace the managed Tor route.');
+$torConfig = ProxyRuntime::configuration(ProxyRuntime::route('tor-route', 3, $torNode['id'],
+    'Tor network', 'mihomo', 'socks5'), $torNode)['mihomo'];
+assertProxy($torConfig['proxies'][0]['server'] === '127.0.0.1' &&
+    $torConfig['proxies'][0]['port'] === 9050 && $torConfig['proxies'][0]['udp'] === false &&
+    $torConfig['dns']['nameserver'] === ['https://1.1.1.1/dns-query#blankvpn-upstream'],
+    'The Tor route must use the local SOCKS listener, reject UDP, and send DNS through its upstream.');
 assertProxy($ssConfig['mihomo']['allow-lan'] === false && !$ssConfig['mihomo']['tun']['enable'], 'No core-managed routing or exposed SOCKS port.');
 assertProxy($ssConfig['mihomo']['dns']['default-nameserver'] === ['tls://1.1.1.1', 'tls://9.9.9.9'] &&
     $ssConfig['mihomo']['dns']['proxy-server-nameserver'] === ['tls://1.1.1.1', 'tls://9.9.9.9'],
@@ -401,6 +433,7 @@ if (isset($argv[1])) {
         'vmess' => ProxyRuntime::configuration($route, proxyNode($vmess))['mihomo'],
         'ss2022' => ProxyRuntime::configuration($route, proxyNode($ss2022))['mihomo'], 'reality' => $realityConfig,
         'adapter-bridge' => $xray['mihomo'], 'nord-chicago' => $chicagoConfig, 'nord-tokyo' => $tokyoConfig,
+        'tor' => $torConfig,
         'xray' => $xray['adapter'], 'xray-reality' => $xrayRealityConfig,
         'sing-box' => $sing['adapter'], 'anytls-reality' => $anytlsRealityConfig['adapter']] as $name => $config) {
         file_put_contents($dir . '/' . $name . '.json', json_encode($config, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));

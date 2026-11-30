@@ -1023,6 +1023,14 @@ namespace {
         $direct->nat[0]['from'] === Policy::TAILSCALE_V4 && $direct->nat[0]['interface'] === 'wan',
         'Ordinary exit-node Internet runs after device and firewall rules with its own WAN NAT.');
     $disabledScope = new Plugin();
+    (new ReflectionMethod(Firewall::class, 'registerTailnetDnsAccess'))->invoke(null, $disabledScope, '100.109.125.31');
+    $tailnetDns = $disabledScope->rules[Policy::marker('tailnet_dns_access', Policy::TAILSCALE_DEVICE)];
+    checkRouting($tailnetDns['interface'] === Policy::TAILSCALE_DEVICE &&
+        $tailnetDns['from'] === Policy::TAILSCALE_V4 &&
+        $tailnetDns['to'] === '100.109.125.31' &&
+        $tailnetDns['to_port'] === '53' && $tailnetDns['protocol'] === 'tcp/udp' &&
+        $tailnetDns['priority'] > Policy::PRIORITY + 7,
+        'Tailnet peers can query router DNS after protected-peer DNS guards.');
     (new ReflectionMethod(Firewall::class, 'registerDirectTailnetInternet'))->invoke(null, $disabledScope, $wan);
     $wanOutput = Policy::marker('tailnet_output', 'wan:inet:blankvpn_tailnet_wan');
     checkRouting(isset($disabledScope->rules[Policy::marker('tailnet_internet', $directId . ':inet')]) &&
@@ -1143,6 +1151,18 @@ namespace {
     checkRouting(\OPNsense\BlankVpn\Resolver::freePort(array_map(
         static fn (int $port): array => ['dnsPort' => $port], range(46651, 46655)
     )) === 46680, 'Additional native profiles use ports outside the service and proxy ranges.');
+    checkRouting(Resolver::allowedPort(\OPNsense\BlankVpn\ProxyRuntime::FIRST_DNS_PORT +
+        \OPNsense\BlankVpn\ProxyRuntime::TOR_SLOT) &&
+        Resolver::allowedPort(Resolver::scopedPort(\OPNsense\BlankVpn\ProxyRuntime::FIRST_DNS_PORT +
+            \OPNsense\BlankVpn\ProxyRuntime::TOR_SLOT, true)),
+        'The dedicated Tor route has distinct local and Tailscale DNS listeners.');
+    $proxyUpstreams = new \ReflectionMethod(Resolver::class, 'profileUpstreams');
+    $torUpstreams = $proxyUpstreams->invoke(null, [
+        'kind' => 'proxy', 'slot' => \OPNsense\BlankVpn\ProxyRuntime::TOR_SLOT, 'proxyDns' => 47211
+    ]);
+    checkRouting(in_array('server=127.0.0.1#47211', $torUpstreams, true) &&
+        in_array('server=/onion/127.0.0.1#9053', $torUpstreams, true),
+        'Tor routes must resolve .onion names through Tor DNSPort while keeping ordinary DNS on the proxy.');
     $blocked = new Plugin();
     $compileDevice->invoke(null, $blocked, $settings, $interfaces, ['device-a' => array_replace($assignment,
         ['mode' => 'blocked', 'profile' => '', 'ipv6' => '2001:db8::23'])], $profiles, [], $diag);

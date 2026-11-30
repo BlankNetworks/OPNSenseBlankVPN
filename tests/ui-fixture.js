@@ -65,6 +65,13 @@ const reply = {
     account: {ok:true, devices:[{name:'Test router'}], maxDevices:5, expiresAt:'2027-01-01'},
     proxyCatalog: {nodes:[{id:'proxy-1', name:'Example proxy', serverName:'Example proxy', host:'192.0.2.9', port:1080, core:'mihomo',
         protocol:'socks5', legacy:true, sources:['feed-1'], options:{udp:true, tls:{serverName:'proxy.example.test'}}}], feeds:[{id:'feed-1', name:'Test feed', count:1, auto:true, usage:{upload:1024,download:1024,total:1048576,expire:1798761600}}]},
+    torStatus: {ok:true, installed:true, clientEnabled:false, hostEnabled:false, running:false,
+        bootstrapProgress:null, orReachable:null, socksPort:9050, orPort:9001, exitCountry:'', exitCountryApplied:false,
+        nickname:'', contact:'', address:'', bandwidth:2048,
+        lanSocksConfigured:false, lanSocksEnabled:false, lanSocksHost:'192.0.2.1',
+        lanSocksNetwork:'192.0.2.0/24', lanSocksPort:9050, lanLinkUp:true,
+        tailnetSocksEnabled:false, tailnetSocksHost:'100.64.0.42', tailnetSocksPort:19050},
+    checkTor: {ok:true, connected:true, exitIp:'198.51.100.25', message:'Tor connection confirmed.'},
     importProxies: {ok:true, imported:1, skipped:0},
     mullvadAccountStatus: {ok:true, devices:[{name:'Test router'}], maxDevices:5, availableSlots:1, canAddDevices:true},
     providerServers: {ok:true, servers:[{id:'chicago',name:'Chicago'}]},
@@ -92,6 +99,34 @@ window.jQuery.ajax = async (request) => {
     const data = request.data ? JSON.parse(request.data) : null;
     requests.push({controller, action, method:request.method, data});
     if (action === 'dashboard' && dashboardFailure) return dashboardFailure;
+    if (action === 'setTorClient') {
+        reply.torStatus.clientEnabled = data.enabled;
+        reply.torStatus.exitCountry = data.exitCountry;
+        reply.torStatus.exitCountryApplied = data.enabled;
+        reply.torStatus.running = data.enabled || reply.torStatus.hostEnabled;
+        reply.torStatus.tailnetSocksEnabled = data.enabled;
+        reply.torStatus.bootstrapProgress = reply.torStatus.running ? 100 : null;
+        reply.proxyCatalog.nodes = reply.proxyCatalog.nodes.filter(node => node.provider !== 'tor');
+        reply.dashboard.profiles = reply.dashboard.profiles.filter(profile => profile.provider !== 'tor');
+        if (data.enabled) {
+            reply.proxyCatalog.nodes.push({id:'tor-node', name:'Tor network', provider:'tor', core:'mihomo',
+                protocol:'socks5', host:'127.0.0.1', port:9050});
+            reply.dashboard.profiles.push({id:'proxy-tor-node', name:'Tor network', provider:'tor', kind:'proxy', node:'tor-node'});
+        }
+        return {ok:true};
+    }
+    if (action === 'setTorLanAccess') {
+        reply.torStatus.lanSocksConfigured = data.enabled;
+        reply.torStatus.lanSocksEnabled = data.enabled && reply.torStatus.running;
+        return {ok:true};
+    }
+    if (action === 'setTorHost') {
+        Object.assign(reply.torStatus, {hostEnabled:data.enabled, running:data.enabled || reply.torStatus.clientEnabled,
+            orReachable:data.enabled ? false : null,
+            nickname:data.nickname, contact:data.contact, address:data.address, orPort:Number(data.port),
+            bandwidth:Number(data.bandwidth)});
+        return {ok:true};
+    }
     if (action === 'dashboardUpdateAccess') return {ok:true, ...recoveryAccess};
     if (controller === 'core' && action === 'status' && coreStatusError) {
         coreStatusError = false;
@@ -451,9 +486,70 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('saved-vpn-title').nextElementSibling.textContent.includes('Local Network or Tailscale Network'),
         'Adding and managing saved servers must appear in separate VPN Login sections.');
     assert([...document.querySelectorAll('.bv-navigation [data-bv-section]')].map(button => button.textContent.trim()).join(',') ===
-        'VPN Login,Proxy Login,Group Lists,Multi-Path Settings,Local Network,Tailscale Network,System Settings' &&
+        'VPN Login,Proxy Login,TOR Login,Group Lists,Multi-Path Settings,Local Network,Tailscale Network,System Settings' &&
         bv('routing-scope').hidden,
         'Navigation order and the separate Local and Tailscale pages must match the requested layout.');
+    document.querySelector('[data-bv-section="tor"]').click();
+    await wait();
+    assert(!bv('tor-page').hidden && !bv('tor-client').checked && !bv('tor-host').checked &&
+        requests.some(x => x.action === 'torStatus'), 'TOR Login must load independently with both controls off.');
+    bv('tor-client').click();
+    bv('tor-exit-country').value = 'ca';
+    bv('tor-save').click();
+    await wait();
+    assert(requests.some(x => x.action === 'setTorClient' && x.data.enabled === true && x.data.exitCountry === 'ca') &&
+        bv('tor-client').checked && !bv('tor-host').checked && bv('tor-status').textContent.includes('100% bootstrapped'),
+        'Enabling Tor routing must leave exit hosting off and show bootstrap progress.');
+    assert(bv('tor-exit-country').value === 'ca', 'Tor exit country preference must survive a status refresh.');
+    const statusChecks = requests.filter(x => x.action === 'torStatus').length;
+    bv('tor-refresh').click();
+    await wait();
+    assert(requests.filter(x => x.action === 'torStatus').length > statusChecks,
+        'TOR Login must allow a fresh bootstrap check without reloading the page.');
+    bv('tor-check').click();
+    await wait();
+    assert(bv('tor-check-status').textContent.includes('198.51.100.25'), 'The Tor connection check must report the verified exit IP.');
+    assert(bv('tor-lan-status').textContent.includes('Disabled') &&
+        bv('tor-lan-host').value === '192.0.2.1' && bv('tor-lan-port').value === '9050' &&
+        bv('tor-lan-network').textContent.includes('192.0.2.0/24') &&
+        bv('tor-tailnet-status').textContent.includes('tailnet only') &&
+        bv('tor-tailnet-host').value === '100.64.0.42' && bv('tor-tailnet-port').value === '19050' &&
+        bv('tor-internal-endpoint').textContent === '127.0.0.1:9050',
+        'Tor browser setup must identify LAN, Tailscale and router-only SOCKS endpoints separately.');
+    bv('tor-lan-enable').click();
+    bv('tor-lan-save').click();
+    await wait();
+    assert(requests.some(x => x.action === 'setTorLanAccess' && x.data.enabled === true) &&
+        bv('tor-lan-status').textContent === 'Enabled', 'LAN SOCKS access must be explicitly enabled.');
+    bv('tor-lan-enable').click();
+    bv('tor-lan-save').click();
+    await wait();
+    assert(requests.some(x => x.action === 'setTorLanAccess' && x.data.enabled === false) &&
+        bv('tor-lan-status').textContent === 'Disabled', 'LAN SOCKS access must be removable.');
+    document.querySelector('[data-bv-section="groups"]').click();
+    await wait();
+    assert([...bv('group-vpn-list').querySelectorAll('[data-group-choice]')].some(item => item.value === 'proxy-tor-node') &&
+        ![...bv('group-proxy-list').querySelectorAll('[data-group-choice]')].some(item => item.value === 'proxy-tor-node'),
+        'Tor must appear as a route in VPN groups, not in Proxy Login groups.');
+    assert(bv('group-vpn-list').textContent.includes('Tor network (Tor)'), 'Tor routes need a clear Group Lists label.');
+    bv('tor-host').click();
+    assert(!bv('tor-host-fields').hidden, 'Exit hosting settings must be visible only when selected.');
+    bv('tor-nickname').value = 'TestExit';
+    bv('tor-contact').value = 'operator@example.test';
+    bv('tor-address').value = '198.51.100.5';
+    bv('tor-acknowledged').click();
+    bv('tor-host-save').click();
+    await wait();
+    assert(requests.some(x => x.action === 'setTorHost' && x.data.enabled === true && x.data.acknowledged === true) &&
+        bv('tor-client').checked && bv('tor-host').checked &&
+        bv('tor-host-activity').textContent.includes('not confirmed'),
+        'Exit hosting must be independent from Tor client routing and report reachability honestly.');
+    bv('tor-host').click();
+    bv('tor-host-save').click();
+    await wait();
+    bv('tor-client').click();
+    bv('tor-save').click();
+    await wait();
     assert(!requests.some(x => x.action === 'relays'), 'server list loaded before sign-in');
     assert(getComputedStyle(bv('appearance')).backgroundImage === 'none', 'host select decoration was not suppressed');
     document.querySelector('[data-bv-section="groups"]').click();
@@ -1718,8 +1814,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('service-list').firstElementChild === renderedService &&
         !bv('service-list').textContent.includes('YouTube'), 'Refresh must defer rendering the hidden Multi-Path panel.');
     document.querySelector('[data-bv-section="smart"]').click();
-    assert(bv('service-scope').value === 'local',
-        'Multi-Path offers independent list coverage.');
+    assert(bv('service-scope').value === 'both',
+        'New Multi-Path lists must cover both Local and Tailscale by default.');
     let chinaRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('China Rules'));
     const getChinaRules = chinaRow.querySelector('[aria-label="Update China Rules"]');
     assert(chinaRow.cells[0].textContent.includes('Update required') && getChinaRules.textContent === 'Get Rules',

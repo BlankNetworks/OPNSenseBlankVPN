@@ -7,6 +7,8 @@
             <pattern>api/blankvpn/service/deviceAvailability*</pattern>
             <pattern>api/blankvpn/service/relays*</pattern>
             <pattern>api/blankvpn/service/connections*</pattern>
+            <pattern>api/blankvpn/service/torStatus*</pattern>
+            <pattern>api/blankvpn/service/checkTor*</pattern>
         </patterns>
     </page-blankvpn-dashboard>
     <page-blankvpn-manage>

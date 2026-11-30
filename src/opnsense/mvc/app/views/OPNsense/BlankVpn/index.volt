@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.95" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.95" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.96" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.96" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -15,6 +15,7 @@
     <nav class="bv-navigation" aria-label="Blank VPN &amp; Proxy pages">
         <button type="button" data-bv-section="vpns" aria-controls="bv-tunnels" aria-pressed="true">VPN Login</button>
         <button type="button" data-bv-section="proxies" aria-controls="bv-proxies" aria-pressed="false" data-manage-only>Proxy Login</button>
+        <button type="button" data-bv-section="tor" aria-controls="bv-tor-page" aria-pressed="false">TOR Login</button>
         <button type="button" data-bv-section="groups" aria-controls="bv-groups-page" aria-pressed="false" data-manage-only>Group Lists</button>
         <button type="button" data-bv-section="smart" aria-controls="bv-smart-page" aria-pressed="false">Multi-Path Settings</button>
         <button type="button" data-bv-section="network" aria-controls="bv-network-page" aria-pressed="false">Local Network</button>
@@ -439,6 +440,83 @@
         <p class="text-muted">Imported servers are ready to assign. A proxy tunnel starts when a routing rule uses it.</p>
     </section>
 
+    <div id="bv-tor-page" data-bv-panel="tor" hidden>
+        <section class="bv-panel" aria-labelledby="bv-tor-title">
+            <h2 id="bv-tor-title">TOR Login</h2>
+            <p id="bv-tor-status" role="status" aria-live="polite"></p>
+            <label class="bv-check" data-manage-only><input id="bv-tor-client" type="checkbox"> Enable TOR</label>
+            <label data-manage-only>Exit country preference
+                <select id="bv-tor-exit-country" class="form-control">
+                    <option value="">Automatic (recommended)</option>
+                    <option value="at">Austria</option><option value="be">Belgium</option>
+                    <option value="ca">Canada</option><option value="ch">Switzerland</option>
+                    <option value="de">Germany</option><option value="dk">Denmark</option>
+                    <option value="fi">Finland</option><option value="fr">France</option>
+                    <option value="gb">United Kingdom</option><option value="ie">Ireland</option>
+                    <option value="is">Iceland</option><option value="it">Italy</option>
+                    <option value="jp">Japan</option><option value="nl">Netherlands</option>
+                    <option value="no">Norway</option><option value="se">Sweden</option>
+                    <option value="sg">Singapore</option><option value="us">United States</option>
+                </select>
+            </label>
+            <div class="bv-actions" data-manage-only>
+                <button id="bv-tor-save" type="button" class="btn btn-primary">Save</button>
+                <button id="bv-tor-check" type="button" class="btn btn-default">Check Connection</button>
+                <button id="bv-tor-refresh" type="button" class="btn btn-default">Refresh status</button>
+            </div>
+            <p id="bv-tor-check-status" role="status" aria-live="polite"></p>
+            <p class="text-muted">Automatic lets Tor choose each circuit. A country narrows exit selection for new connections; Tor may have no suitable exit there, and selecting a country can reduce anonymity and reliability. This choice applies to all Blank VPN Tor routes. Check Connection confirms the current router exit IP. Tor routes TCP only; UDP is blocked.</p>
+            <p class="text-muted">Tor's IP check confirms an ordinary website exits through Tor. To test an onion site, select one of the SOCKS5 profiles below in a browser that supports onion addresses.</p>
+        </section>
+        <section class="bv-panel" aria-labelledby="bv-tor-browser-title">
+            <h2 id="bv-tor-browser-title">Tor SOCKS5 access</h2>
+            <p>Enter the host and port for your current network in a SOCKS5-capable app. Send hostname lookups through the proxy for onion sites. No username or password is required. In Blank Browser, select this SOCKS5 profile and leave <strong>Allow direct fallback if proxy fails</strong> off.</p>
+            <div class="bv-grid">
+                <section class="bv-panel" aria-labelledby="bv-tor-lan-title">
+                    <h3 id="bv-tor-lan-title">Local Wi-Fi</h3>
+                    <p id="bv-tor-lan-status" role="status" aria-live="polite"></p>
+                    <div class="bv-fields">
+                        <label>SOCKS5 host <input id="bv-tor-lan-host" class="form-control" readonly aria-label="Local Wi-Fi SOCKS5 host"></label>
+                        <label>Port <input id="bv-tor-lan-port" class="form-control" readonly aria-label="Local Wi-Fi SOCKS5 port"></label>
+                    </div>
+                    <p>Credentials: None. Use on this router's LAN Wi-Fi. Turn Tailscale off when testing this path.</p>
+                    <p id="bv-tor-lan-network" class="text-muted"></p>
+                    <label class="bv-check" data-manage-only><input id="bv-tor-lan-enable" type="checkbox"> Enable LAN access to Tor SOCKS5</label>
+                    <div class="bv-actions" data-manage-only><button id="bv-tor-lan-save" type="button" class="btn btn-default">Save LAN access</button></div>
+                    <p id="bv-tor-lan-save-status" role="status" aria-live="polite"></p>
+                </section>
+                <section class="bv-panel" aria-labelledby="bv-tor-tailnet-title">
+                    <h3 id="bv-tor-tailnet-title">Tailscale</h3>
+                    <p id="bv-tor-tailnet-status" role="status" aria-live="polite"></p>
+                    <div class="bv-fields">
+                        <label>SOCKS5 host <input id="bv-tor-tailnet-host" class="form-control" readonly aria-label="Tailscale SOCKS5 host"></label>
+                        <label>Port <input id="bv-tor-tailnet-port" class="form-control" readonly aria-label="Tailscale SOCKS5 port"></label>
+                    </div>
+                    <p>Credentials: None. Use from an authorized Tailscale device, including over cellular. Access stays within your tailnet.</p>
+                    <p id="bv-tor-tailnet-guide" class="text-muted"></p>
+                </section>
+            </div>
+            <p class="text-muted"><strong>Router internal only:</strong> <code id="bv-tor-internal-endpoint">127.0.0.1:9050</code>. Do not enter this loopback address on another device. For a real onion check, open <a href="https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/" target="_blank" rel="noopener noreferrer">DuckDuckGo's HTTPS onion</a> with the SOCKS5 profile selected.</p>
+        </section>
+        <section class="bv-panel" aria-labelledby="bv-tor-host-title">
+            <h2 id="bv-tor-host-title">Host Exit Node</h2>
+            <p class="text-muted">The Tor Project advises against running an exit relay at home. Exit traffic and abuse reports use your public IP. Use a public address and forward the relay port from any upstream modem. This page limits exit traffic to TCP ports 80 and 443 and shows Tor's relay-port reachability result. <a href="https://community.torproject.org/relay/setup/exit/" target="_blank" rel="noopener noreferrer">Tor exit guide</a></p>
+            <p id="bv-tor-host-activity" role="status" aria-live="polite"></p>
+            <p class="text-muted">Tor does not report a reliable number of people using an exit relay. One person can open many connections, so this page does not show a misleading user count.</p>
+            <label class="bv-check" data-manage-only><input id="bv-tor-host" type="checkbox"> Host Exit Node</label>
+            <div id="bv-tor-host-fields" class="bv-fields" data-manage-only hidden>
+                <label>Relay nickname <input id="bv-tor-nickname" class="form-control" maxlength="19" autocomplete="off"></label>
+                <label>Contact email <input id="bv-tor-contact" class="form-control" type="email" maxlength="255" autocomplete="email"></label>
+                <label>Public IPv4 address <input id="bv-tor-address" class="form-control" inputmode="decimal" autocomplete="off"></label>
+                <label>Relay port <input id="bv-tor-port" class="form-control" type="number" min="1" max="65535" value="9001"></label>
+                <label>Bandwidth limit (KB/s) <input id="bv-tor-bandwidth" class="form-control" type="number" min="1250" max="1000000" value="2048"></label>
+                <label class="bv-check"><input id="bv-tor-acknowledged" type="checkbox"> I understand that exit traffic and abuse reports will be associated with my public IP.</label>
+            </div>
+            <div class="bv-actions" data-manage-only><button id="bv-tor-host-save" type="button" class="btn btn-primary">Save hosting</button></div>
+            <p id="bv-tor-host-status" role="status" aria-live="polite"></p>
+        </section>
+    </div>
+
     <section id="bv-groups-page" class="bv-panel" data-bv-panel="groups" aria-labelledby="bv-groups-title" data-manage-only hidden>
         <h2 id="bv-groups-title">Group Lists</h2>
         <p class="text-muted">Select servers and save them in failover order. The active server stays selected until its health check fails, then the next reachable server takes over. If every server fails, the Kill Switch follows your routing setting while checks continue; routing resumes when a server recovers.</p>
@@ -681,6 +759,7 @@
                             <option value="blocked">Blocked</option>
                         </select>
                     </label>
+                    <p class="text-muted">For normal R86S WAN traffic plus service-specific exits, choose Multi-Path and leave Kill Switch off. For a saved VPN as the usual exit, choose Base VPN + Multi-Path. The device must use OPNsense as its LAN gateway or Tailscale exit node.</p>
                     <label id="bv-profile-field"><span id="bv-profile-label">Saved server</span>
                         <select id="bv-profile" class="form-control"></select>
                     </label>
@@ -735,9 +814,9 @@
                 </label>
                 <label>Apply to
                     <select id="bv-service-scope" class="form-control">
+                        <option value="both">Local and Tailscale</option>
                         <option value="local">Local</option>
                         <option value="tailscale">Tailscale</option>
-                        <option value="both">Local and Tailscale</option>
                     </select>
                 </label>
             </div>

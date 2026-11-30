@@ -19,6 +19,7 @@ use OPNsense\BlankVpn\ProxyRuntime;
 use OPNsense\BlankVpn\RouteGroups;
 use OPNsense\BlankVpn\Resolver;
 use OPNsense\BlankVpn\SmartRouting;
+use OPNsense\BlankVpn\TorService;
 use OPNsense\BlankVpn\WireGuard;
 
 try {
@@ -93,6 +94,7 @@ try {
             break;
         case 'post_install':
             Operations::exclusive(function () {
+                TorService::reconcileExitCountry();
                 Operations::change(static function (BlankVpn $model): array {
                     ChinaRules::ensureList($model);
                     return [];
@@ -124,6 +126,7 @@ try {
             break;
         case 'maintain':
             Operations::exclusive(function () {
+                TorService::reconcileExitCountry();
                 $model = new BlankVpn();
                 if (MullvadRecovery::due($model)) {
                     // A restored identity changed native WireGuard configuration.

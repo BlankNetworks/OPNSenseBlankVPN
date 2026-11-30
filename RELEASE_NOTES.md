@@ -1,3 +1,28 @@
+## 0.8.97
+
+- Show separate Local Wi-Fi and Tailscale SOCKS5 endpoints in TOR Login for any SOCKS5-capable app, including access status, host, port, credentials, and a short Blank Browser example. Label the loopback address as router internal only.
+- Add an explicit LAN access control that binds Tor's existing SOCKS port to OPNsense LAN and accepts only the configured LAN IPv4 subnet in Tor's SOCKS policy. Keep the Tailscale Serve forward separate and tailnet-only.
+- Confirm DuckDuckGo's HTTPS onion through the router and a Tailscale-connected iPhone in Blank Browser Standard and Private tabs. With the SOCKS forward disabled, fresh browser requests in both tabs failed instead of connecting directly. A router reboot restored the LAN listener, Tor access policy, and Tailscale forward; router requests through both SOCKS endpoints reached the onion after Tor established their circuits, and the iPhone loaded it again in both tab modes. The LAN port has no carrier, so a Wi-Fi client test remains open.
+
+## 0.8.96
+
+- Add TOR Login after Proxy Login. Enable the OPNsense Tor client independently of exit hosting, check the Tor exit from the router, and select its route for local devices, Tailscale peers, Group Lists, and Multi-Path.
+- Show Tor bootstrap progress and relay-port reachability from Tor's control port, with a refresh button. Explain automatic circuit selection and why an exit relay cannot report a trustworthy count of connected people.
+- Use the native os-tor plugin for exit hosting. Require an explicit acknowledgement, public IPv4 address, contact, relay port, and bandwidth. Restrict the exit policy to IPv4 TCP ports 80 and 443, and open only the selected inbound relay port on OPNsense. The upstream modem still needs a port forward; Blank VPN cannot verify outside reachability.
+- Require a Kill Switch when Tor is chosen as a base or device route. Tor supports TCP streams; unsupported traffic must not fall back to the ISP when the Tor route fails.
+- Clarify the difference between **Multi-Path** with normal R86S WAN traffic and **Base VPN + Multi-Path** with a saved VPN base. Explain that a Tailscale peer needs its service list to apply to Tailscale.
+- Default new Multi-Path destination lists to **Local and Tailscale**, while preserving the saved scope of existing lists.
+- Allow tailnet peers to query the router's current Tailscale IP on TCP/UDP port 53 when the native exit node is configured. Protected peers' earlier DNS redirects and Kill Switch rules still take priority.
+- Normalize fresh os-tor 1.10 log levels to its accepted `notice` value before saving Tor settings. Its declared `notifications` default otherwise fails model validation on a new installation.
+- Add Tor SOCKS access rules for `127.0.0.1/32` and `::1/128` when enabling the client. A newly installed os-tor plugin otherwise generates a deny-all SOCKS policy even after reaching 100% bootstrap.
+- Give Tor a dedicated proxy tunnel slot so selecting a Tor route does not remove a saved proxy server. Keep the two short-lived proxy test slots separate.
+- Expand saved proxy route capacity from eight to 16 while preserving existing slot assignments, Tor's dedicated slot, and the two ping test slots. Group Lists can now hold additional Mysterium nodes in failover order; only the selected group member needs to run.
+- Allow Tor's dedicated slot in the OPNsense settings model. The old 0–7 model limit rejected a Tailscale device assignment before it could save.
+- Resolve modern `.onion` names from assigned devices through Tor DNSPort and keep the resulting virtual addresses on the same Tor route. Ordinary Tor egress already worked, but the proxy DNS listener returned NXDOMAIN for onion names.
+- Let TOR Login save a global exit country preference, with Automatic recommended. The selected country narrows exits for new circuits and is reapplied after Tor restarts; the connection check still reports the observed exit IP.
+- Explain that iPhone Safari did not send `.onion` lookups to the router in the live test. Verify a Tailscale Tor route with a normal HTTPS IP check; a compatible browser must send onion requests through the assigned route, since a separate Tor connection does not test Blank VPN.
+- Accept FreeBSD `pkg create`'s numeric archive owner placeholder only when payload entries still name `root:wheel`; this lets the native build verify without relaxing file content, mode, or manifest checks.
+
 ## 0.8.95
 
 - Combine Tailscale connection status, dashboard addresses, settings link, and the collapsed setup guide in one Tailscale Network panel. Show the address only in the dashboard link and remove repeated explanatory copy.

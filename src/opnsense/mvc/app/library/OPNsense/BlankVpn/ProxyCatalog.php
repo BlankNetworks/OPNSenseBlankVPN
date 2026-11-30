@@ -14,6 +14,7 @@ final class ProxyCatalog
     private const REFRESH_STATE = 'proxy-refresh.json';
     private const MANAGED_NORD = 'managed-nord';
     private const MANAGED_MYST = 'managed-mysterium';
+    private const MANAGED_TOR = 'managed-tor';
     private const MAX_FEEDS = 12;
     private const MAX_CATALOG_BYTES = 25165824;
     private const REFRESH_INTERVAL = 21600;
@@ -93,6 +94,7 @@ final class ProxyCatalog
             'names' => $names,
             'managedNord' => self::managedNordNodes($data, null),
             'managedMysterium' => self::managedMysteriumNodes($data, null),
+            'managedTor' => array_map(self::publicNode(...), array_filter($data['nodes'], self::isManagedTor(...))),
         ];
     }
 
@@ -162,6 +164,28 @@ final class ProxyCatalog
         return self::publicNode($data['nodes'][$id]);
     }
 
+    public static function torId(): string
+    {
+        return hash('sha256', 'blankvpn-local-tor-socks');
+    }
+
+    public static function setManagedTor(bool $enabled, int $port): void
+    {
+        $data = self::read();
+        $id = self::torId();
+        if (!$enabled && !isset($data['nodes'][$id])) {
+            return;
+        }
+        $node = ProxyImport::manual('Tor network', 'socks5', '127.0.0.1', (string)$port, '', '', '', '');
+        $node['id'] = $id;
+        $node['config']['udp'] = false;
+        $node['provider'] = 'tor';
+        $node['sources'] = [self::MANAGED_TOR];
+        $node['disabled'] = !$enabled;
+        $data['nodes'][$id] = $node;
+        self::save($data);
+    }
+
     public static function removeManagedNord(string $id): void
     {
         $data = self::read();
@@ -220,7 +244,15 @@ final class ProxyCatalog
 
     private static function isManagedVpn(array $node): bool
     {
-        return self::isManagedNord($node) || self::isManagedMysterium($node);
+        return self::isManagedNord($node) || self::isManagedMysterium($node) || self::isManagedTor($node);
+    }
+
+    private static function isManagedTor(array $node): bool
+    {
+        return ($node['id'] ?? '') === self::torId() && ($node['provider'] ?? '') === 'tor' &&
+            in_array(self::MANAGED_TOR, $node['sources'] ?? [], true) &&
+            ($node['core'] ?? '') === 'mihomo' && ($node['protocol'] ?? '') === 'socks5' &&
+            ($node['host'] ?? '') === '127.0.0.1';
     }
 
     private static function mysteriumLocation(mixed $id): bool
@@ -265,6 +297,9 @@ final class ProxyCatalog
         if (!isset($data['nodes'][$id])) {
             throw new DomainException('This proxy server is no longer saved.');
         }
+        if (self::isManagedTor($data['nodes'][$id])) {
+            throw new DomainException('Manage the Tor route under Tor Login.');
+        }
         $data['nodes'][$id]['serverName'] = self::originalServerName($data['nodes'][$id]);
         $data['nodes'][$id]['name'] = self::serverName($name);
         $data['nodes'][$id]['customName'] = true;
@@ -291,6 +326,9 @@ final class ProxyCatalog
             }
             if (in_array($id, $pinned, true)) {
                 throw new DomainException('Remove the selected servers from their proxy exits before deleting them.');
+            }
+            if (self::isManagedTor($before['nodes'][$id])) {
+                throw new DomainException('Manage the Tor route under Tor Login.');
             }
             if ($managedVpn) {
                 self::dropManagedVpn($after, $id);
@@ -477,6 +515,9 @@ final class ProxyCatalog
         if (!isset($data['nodes'][$id])) {
             throw new DomainException('This proxy server is no longer saved.');
         }
+        if (self::isManagedTor($data['nodes'][$id])) {
+            throw new DomainException('Manage the Tor route under Tor Login.');
+        }
         $data['nodes'][$id]['disabled'] = !$enabled;
         self::save($data);
     }
@@ -487,6 +528,9 @@ final class ProxyCatalog
             throw new DomainException('Remove this server’s proxy exit before deleting the saved node.');
         }
         $data = self::read();
+        if (self::isManagedTor($data['nodes'][$id] ?? [])) {
+            throw new DomainException('Manage the Tor route under Tor Login.');
+        }
         unset($data['nodes'][$id]);
         self::save($data);
     }
@@ -494,7 +538,7 @@ final class ProxyCatalog
     private static function replaceNodes(array &$data, string $source, array $nodes, array $pinned): void
     {
         foreach ($data['nodes'] as $id => &$entry) {
-            if (!in_array($source, ['manual', self::MANAGED_NORD, self::MANAGED_MYST], true) && !isset($nodes[$id])) {
+            if (!in_array($source, ['manual', self::MANAGED_NORD, self::MANAGED_MYST, self::MANAGED_TOR], true) && !isset($nodes[$id])) {
                 $entry['sources'] = array_values(array_diff($entry['sources'], [$source]));
                 if ($entry['sources'] === [] && !in_array($id, $pinned, true)) {
                     unset($data['nodes'][$id]);
@@ -505,7 +549,7 @@ final class ProxyCatalog
         foreach ($nodes as $id => $node) {
             $existing = $data['nodes'][$id] ?? [];
             $node['serverName'] = self::originalServerName($node);
-            if (!in_array($source, [self::MANAGED_NORD, self::MANAGED_MYST], true)) {
+            if (!in_array($source, [self::MANAGED_NORD, self::MANAGED_MYST, self::MANAGED_TOR], true)) {
                 if (self::isManagedVpn($existing)) {
                     // A generic import of the same endpoint cannot replace the managed exit.
                     continue;

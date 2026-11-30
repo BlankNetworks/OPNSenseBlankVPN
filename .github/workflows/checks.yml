@@ -41,7 +41,11 @@ jobs:
           python3 build/package.py --cross --arch amd64
           python3 build/package.py --cross --arch aarch64
           (cd dist && sha256sum -c ./*.pkg.sha256)
-          python3 build/release_notes.py --dist dist --repository "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/blank-vpn-release.md"
+          if [ "$GITHUB_REF" = refs/heads/main ] || grep -qx "version=$(python3 build/package.py --version)" scripts/install.sh; then
+            python3 build/release_notes.py --dist dist --repository "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/blank-vpn-release.md"
+          else
+            echo 'Draft package: release notes wait for the pinned installer version.'
+          fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: blank-vpn-opnsense-ce-26.7-source-packages

@@ -29,6 +29,16 @@ final class Firewall
         $profiles = Policy::routes($model, false);
         $health = self::health();
         $interfaces = iterator_to_array($firewall->getInterfaceMapping());
+        $torHost = TorService::hostConfig();
+        if ($torHost['enabled'] && !empty($interfaces['wan']['if']) &&
+            ($torHost['port'] ?? 0) >= 1 && $torHost['port'] <= 65535) {
+            $firewall->registerFilterRule(Policy::PRIORITY + 2, [
+                'type' => 'pass', 'direction' => 'in', 'interface' => 'wan', 'ipprotocol' => 'inet',
+                'protocol' => 'tcp', 'to' => 'wanip', 'to_port' => (string)$torHost['port'],
+                'quick' => true, 'statetype' => 'keep',
+                'label' => Policy::marker('tor_orport', (string)$torHost['port'])
+            ]);
+        }
         $nativeTailnet = Policy::nativeTailnetConfigured();
         if ((string)(Config::getInstance()->object()->OPNsense->tailscale->settings->enabled ?? '') === '1') {
             // Keep Tailscale's native NAT anchor after OPNsense and VPN source NAT rules.
@@ -42,6 +52,9 @@ final class Firewall
                 'descr' => 'Tailscale', 'virtual' => true
             ];
             $firewall->setInterfaceMapping($interfaces);
+        }
+        if ($nativeTailnet) {
+            self::registerTailnetDnsAccess($firewall);
         }
         $proxyGateways = [];
         $pausedCore = $settings['enabled'] ? ProxyCores::pausedCore() : null;
@@ -756,6 +769,35 @@ final class Firewall
         ], $wan);
     }
 
+    private static function registerTailnetDnsAccess(Plugin $firewall, ?string $address = null): void
+    {
+        // Tailnet DNS clients need to reach the router even when Blank VPN routing is disabled.
+        // Protected peers are redirected or blocked by earlier quick rules.
+        if ($address === null) {
+            $address = '';
+            foreach ((net_get_interfaces() ?: [])[Policy::TAILSCALE_DEVICE]['unicast'] ?? [] as $entry) {
+                $candidate = (string)($entry['address'] ?? '');
+                if (filter_var($candidate, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) &&
+                    Policy::tailnetAddress($candidate)) {
+                    $address = $candidate;
+                    break;
+                }
+            }
+        }
+        if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ||
+            !Policy::tailnetAddress($address)) {
+            return;
+        }
+        $firewall->registerFilterRule(self::TAILNET_DEFAULT_PRIORITY, [
+            'type' => 'pass', 'direction' => 'in', 'interface' => Policy::TAILSCALE_DEVICE,
+            'ipprotocol' => 'inet', 'protocol' => 'tcp/udp',
+            'from' => Policy::TAILSCALE_V4, 'to' => $address,
+            'to_port' => '53', 'quick' => true, 'statetype' => 'keep',
+            'disablereplyto' => true, 'state-policy' => 'floating',
+            'label' => Policy::marker('tailnet_dns_access', Policy::TAILSCALE_DEVICE)
+        ]);
+    }
+
     private static function hasAssignmentIdentity(array $settings, array $row, Diagnostics $diagnostics): bool
     {
         if (($row['kind'] ?? '') === 'tailnet') {
@@ -1156,7 +1198,7 @@ final class Firewall
     private static function gatewayAvailable(Plugin $firewall, array $profile): bool
     {
         if (($profile['kind'] ?? '') === 'proxy') {
-            if (empty($profile['owned']) || !preg_match('/^tun20[0-7]$/D', $profile['interface'] ?? '')) {
+            if (empty($profile['owned']) || !preg_match('/^(?:tun20[0-7]|tun211)$/D', $profile['interface'] ?? '')) {
                 return false;
             }
             $gateway = @$firewall->getGateway($profile['gateway']) ?? [];
@@ -1395,7 +1437,7 @@ final class Firewall
     {
         $rule = $loaded[$marker] ?? [];
         if ($rule !== [] && (($rule['action'] ?? '') !== 'pass' ||
-            !preg_match('/^(?:wg[0-9]+|ovpnc[0-9]+|tun20[0-7])$/D', $rule['gateway'] ?? '') ||
+            !preg_match('/^(?:wg[0-9]+|ovpnc[0-9]+|tun20[0-7]|tun211)$/D', $rule['gateway'] ?? '') ||
             !in_array($rule['tag'] ?? '', [self::VPN_EGRESS_TAG, self::TAILNET_TUNNEL_TAG], true))) {
             throw new \RuntimeException('A protected route is not pinned to a VPN or proxy interface.');
         }

@@ -3,6 +3,7 @@
 
 import argparse
 import hashlib
+import re
 from pathlib import Path
 
 from package import LEGACY_ARCHES, NAME, ROOT, SERIES, VERSION, abi
@@ -11,6 +12,9 @@ from package import LEGACY_ARCHES, NAME, ROOT, SERIES, VERSION, abi
 def install_instructions(directory, repository):
     release = f"https://github.com/{repository}/releases"
     installer = ROOT / "scripts/install.sh"
+    match = re.search(r"^version=([0-9]+\.[0-9]+\.[0-9]+)$", installer.read_text(encoding="utf-8"), re.M)
+    if match is None or match.group(1) != VERSION:
+        raise ValueError(f"Pinned installer version must match package version {VERSION} before release")
     installer_name = f"blankvpn-install-{VERSION}.sh"
     installer_url = f"https://raw.githubusercontent.com/{repository}/v{VERSION}/scripts/install.sh"
     installer_digest = hashlib.sha256(installer.read_bytes()).hexdigest()
@@ -37,8 +41,8 @@ def install_instructions(directory, repository):
         "",
         "The helper selects the matching architecture and verifies the selected release's published installer digest.",
         "",
-        "For a version-pinned install, replace `root@ROUTER` with your existing SSH target. This command "
-        "It checks the installer digest, detects the router's package ABI, verifies the package checksum, "
+        "For a version-pinned install, replace `root@ROUTER` with your existing SSH target. "
+        "The command checks the installer digest, detects the router's package ABI, verifies the package checksum, "
         "saves a protected configuration backup, and installs the matching package.",
         "",
         "```sh",
@@ -110,7 +114,7 @@ def main():
     args = parser.parse_args()
     notes = (ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8").strip()
     print(f"# Blank VPN & Proxy {VERSION}\n\n"
-          f"This lab prerelease targets OPNsense Community Edition {SERIES} and bundles the proxy runtimes. "
+          f"This public testing release targets OPNsense Community Edition {SERIES} and bundles the proxy runtimes. "
           "The ARM64 package requires a compatible community OPNsense build. "
           "Live forwarding, core rollback, and tunnel-drop behavior still need lab validation.\n")
     print(install_instructions(args.dist, args.repository))
