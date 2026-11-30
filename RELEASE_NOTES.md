@@ -1,3 +1,8 @@
+## 0.8.100
+
+- Accept WireGuard key lines copied with harmless Unicode whitespace, hidden format marks, surrounding quotes, or omitted Base64 padding while preserving the same decoded 32-byte key.
+- Distinguish a missing PrivateKey or PublicKey from an invalid one and report only the normalized character count. No key contents are included in errors or logs.
+
 ## 0.8.99
 
 - Identify whether a pasted or uploaded WireGuard configuration has a missing or malformed PrivateKey, PublicKey, or PresharedKey, without displaying key material. Keep the complete text in the form after a failed import so it can be corrected or replaced with the downloaded `.conf` file.

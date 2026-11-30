@@ -539,17 +539,21 @@ class Mullvad
 
         $interface = $config['interface'] ?? [];
         $peer = $config['peer'] ?? [];
-        $privateKey = $interface['privatekey'] ?? '';
-        $publicKey = $peer['publickey'] ?? '';
-        $presharedKey = $peer['presharedkey'] ?? '';
+        $privateKey = $this->importedKey($interface['privatekey'] ?? '');
+        $publicKey = $this->importedKey($peer['publickey'] ?? '');
+        $presharedKey = $this->importedKey($peer['presharedkey'] ?? '');
         if (!$this->validKey($privateKey)) {
-            throw new InvalidArgumentException('WireGuard PrivateKey is missing or malformed. Paste the complete .conf file or choose it with WireGuard file.');
+            throw new InvalidArgumentException($privateKey === ''
+                ? 'WireGuard PrivateKey is missing from [Interface]. Choose the complete downloaded .conf file.'
+                : 'WireGuard PrivateKey is invalid (' . strlen($privateKey) . ' characters after removing copy whitespace; expected a 32-byte Base64 key). Choose a fresh downloaded .conf file.');
         }
         if (!$this->validKey($publicKey)) {
-            throw new InvalidArgumentException('WireGuard peer PublicKey is missing or malformed. Paste the complete .conf file or choose it with WireGuard file.');
+            throw new InvalidArgumentException($publicKey === ''
+                ? 'WireGuard peer PublicKey is missing from [Peer]. Choose the complete downloaded .conf file.'
+                : 'WireGuard peer PublicKey is invalid (' . strlen($publicKey) . ' characters after removing copy whitespace; expected a 32-byte Base64 key). Choose a fresh downloaded .conf file.');
         }
         if ($presharedKey !== '' && !$this->validKey($presharedKey)) {
-            throw new InvalidArgumentException('WireGuard peer PresharedKey is malformed.');
+            throw new InvalidArgumentException('WireGuard peer PresharedKey is invalid (' . strlen($presharedKey) . ' characters after removing copy whitespace).');
         }
         $addresses = [4 => '', 6 => ''];
         foreach ($this->commaList($interface['address'] ?? '') as $item) {
@@ -944,6 +948,15 @@ class Mullvad
                 @unlink($temporary);
             }
         }
+    }
+
+    /** Normalize only copy artifacts; never change decoded WireGuard key bytes. */
+    private function importedKey(string $key): string
+    {
+        $key = trim($key, " \t\r\n\"'");
+        $compact = preg_replace('/[\p{Z}\p{Cf}\s]+/u', '', $key);
+        $key = $compact ?? $key;
+        return strlen($key) === 43 ? $key . '=' : $key;
     }
 
     private function validKey(mixed $key): bool
