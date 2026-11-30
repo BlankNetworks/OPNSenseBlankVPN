@@ -16,6 +16,14 @@ use RuntimeException;
 final class TorService
 {
     public const ONION_VIRTUAL_NETWORK = '198.18.0.0/16';
+    private const EXIT_COUNTRIES = ['at', 'be', 'ca', 'ch', 'de', 'dk', 'fi', 'fr', 'gb',
+        'ie', 'is', 'it', 'jp', 'nl', 'no', 'se', 'sg', 'us'];
+
+    public static function exitCountry(): string
+    {
+        $country = strtolower((string)(new BlankVpn())->tor->exitCountry);
+        return in_array($country, self::EXIT_COUNTRIES, true) ? $country : '';
+    }
 
     public static function installed(): bool
     {
@@ -74,6 +82,7 @@ final class TorService
         $relay = new Relay();
         $running = str_contains((new Backend())->configdRun('tor status', false, 8), 'is running');
         $control = $running ? self::controlStatus($general) : [];
+        $exitCountry = self::exitCountry();
         return [
             'installed' => true, 'clientEnabled' => self::clientEnabled(),
             'hostEnabled' => (string)$relay->enabled === '1' && (string)$relay->exitenabled === '1',
@@ -82,7 +91,9 @@ final class TorService
             'contact' => (string)$relay->contact_info, 'address' => (string)$relay->address,
             'bandwidth' => (int)(string)$relay->bandwithrate,
             'bootstrapProgress' => $control['bootstrapProgress'] ?? null,
-            'orReachable' => $control['orReachable'] ?? null
+            'orReachable' => $control['orReachable'] ?? null,
+            'exitCountry' => $exitCountry,
+            'exitCountryApplied' => $running ? self::activeExitCountry($general) === $exitCountry : false
         ];
     }
 
@@ -124,9 +135,13 @@ final class TorService
         }
     }
 
-    public static function setClient(bool $enabled): array
+    public static function setClient(bool $enabled, string $exitCountry = ''): array
     {
         self::requirePlugin();
+        $exitCountry = strtolower($exitCountry);
+        if ($exitCountry !== '' && !in_array($exitCountry, self::EXIT_COUNTRIES, true)) {
+            throw new DomainException('Choose a listed Tor exit country or Automatic.');
+        }
         if (!$enabled && self::routeInUse()) {
             throw new DomainException('Remove Tor from saved routing rules and Group Lists before disabling it.');
         }
@@ -150,8 +165,12 @@ final class TorService
         self::prepareGeneral($general);
         self::ensureControlKey($general);
         self::saveModels($general, socksPolicy: self::loopbackSocksPolicy());
+        self::saveExitCountry($exitCountry);
         self::apply($enabled || $host);
         ProxyCatalog::setManagedTor($enabled, $port);
+        if ($enabled) {
+            self::reconcileExitCountry(true);
+        }
         Operations::sync(new BlankVpn());
         return self::status();
     }
@@ -192,6 +211,9 @@ final class TorService
         self::ensureControlKey($general);
         self::saveModels($general, $relay, $policy, self::loopbackSocksPolicy());
         self::apply($client || $enabled);
+        if ($client) {
+            self::reconcileExitCountry(true);
+        }
         Operations::sync(new BlankVpn());
         return self::status();
     }
@@ -224,7 +246,11 @@ final class TorService
             !filter_var($result['IP'] ?? '', FILTER_VALIDATE_IP)) {
             return ['connected' => false, 'message' => 'The Tor Project did not confirm a Tor exit. Check bootstrap status and try again.'];
         }
-        return ['connected' => true, 'exitIp' => $result['IP'], 'message' => 'Tor connection confirmed.'];
+        $country = self::exitIpCountry((string)$result['IP']);
+        $preferred = self::exitCountry();
+        return ['connected' => true, 'exitIp' => $result['IP'], 'exitCountry' => $country,
+            'matchesPreference' => $preferred === '' || $country === '' ? null : $country === $preferred,
+            'message' => 'Tor connection confirmed.'];
     }
 
     private static function routeInUse(): bool
@@ -258,6 +284,112 @@ final class TorService
             }
         }
         return false;
+    }
+
+    private static function saveExitCountry(string $country): void
+    {
+        $model = new BlankVpn();
+        $model->tor->exitCountry = $country;
+        if ($model->performValidation()->count() !== 0) {
+            throw new DomainException('OPNsense rejected the Tor exit preference.');
+        }
+        $config = Config::getInstance();
+        $config->lock();
+        try {
+            $model->serializeToConfig();
+            $config->save(['description' => 'Blank VPN & Proxy Tor exit preference changed']);
+        } finally {
+            $config->unlock();
+        }
+    }
+
+    private static function controlReply(General $general, string $command): ?array
+    {
+        $port = (int)(string)$general->control_port;
+        $password = (string)$general->control_port_password;
+        if ($port < 1 || $port > 65535 || $password === '') {
+            return null;
+        }
+        $socket = @stream_socket_client('tcp://127.0.0.1:' . $port, $errno, $error, 2);
+        if ($socket === false) {
+            return null;
+        }
+        try {
+            stream_set_timeout($socket, 2);
+            fwrite($socket, 'AUTHENTICATE ' . json_encode($password, JSON_THROW_ON_ERROR) . "\r\n");
+            if (trim((string)fgets($socket)) !== '250 OK') {
+                return null;
+            }
+            fwrite($socket, $command . "\r\n");
+            $reply = [];
+            for ($i = 0; $i < 12; $i++) {
+                $line = fgets($socket, 1024);
+                if ($line === false) {
+                    return null;
+                }
+                $reply[] = trim($line);
+                if (preg_match('/^\d{3} /', $line) === 1) {
+                    return $reply;
+                }
+            }
+            return null;
+        } finally {
+            fclose($socket);
+        }
+    }
+
+    private static function activeExitCountry(General $general): ?string
+    {
+        $reply = self::controlReply($general, 'GETCONF ExitNodes');
+        if ($reply === null || !str_starts_with((string)end($reply), '250 ')) {
+            return null;
+        }
+        foreach ($reply as $line) {
+            if (preg_match('/^250(?:-| )ExitNodes=\{([a-z]{2})\}$/i', $line, $match) === 1) {
+                return strtolower($match[1]);
+            }
+        }
+        return '';
+    }
+
+    private static function exitIpCountry(string $ip): string
+    {
+        $reply = self::controlReply(new General(), 'GETINFO ip-to-country/' . $ip);
+        if ($reply === null) {
+            return '';
+        }
+        foreach ($reply as $line) {
+            if (preg_match('/^250(?:-| )ip-to-country\/[^=]+=([a-z]{2})$/i', $line, $match) === 1) {
+                return strtolower($match[1]);
+            }
+        }
+        return '';
+    }
+
+    public static function reconcileExitCountry(bool $required = false): void
+    {
+        if (!self::installed() || !self::clientEnabled()) {
+            return;
+        }
+        $general = new General();
+        $expected = self::exitCountry();
+        $active = self::activeExitCountry($general);
+        if ($active === $expected) {
+            return;
+        }
+        if ($active === null && !$required) {
+            return; // Tor may still be bootstrapping after a service restart.
+        }
+        $command = $expected === '' ? 'RESETCONF ExitNodes' : 'SETCONF ExitNodes={' . $expected . '}';
+        $reply = self::controlReply($general, $command);
+        if ($reply === null || end($reply) !== '250 OK' || self::activeExitCountry($general) !== $expected) {
+            if ($required) {
+                throw new RuntimeException('Tor could not apply the exit country preference. Check its control port.');
+            }
+            syslog(LOG_WARNING, 'Blank VPN could not restore the Tor exit country preference.');
+            return;
+        }
+        self::controlReply($general, 'SIGNAL NEWNYM');
     }
 
     private static function requirePlugin(): void

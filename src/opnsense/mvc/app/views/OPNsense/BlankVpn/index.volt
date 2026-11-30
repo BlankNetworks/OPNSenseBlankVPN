@@ -445,14 +445,28 @@
             <h2 id="bv-tor-title">TOR Login</h2>
             <p id="bv-tor-status" role="status" aria-live="polite"></p>
             <label class="bv-check" data-manage-only><input id="bv-tor-client" type="checkbox"> Enable TOR</label>
+            <label data-manage-only>Exit country preference
+                <select id="bv-tor-exit-country" class="form-control">
+                    <option value="">Automatic (recommended)</option>
+                    <option value="at">Austria</option><option value="be">Belgium</option>
+                    <option value="ca">Canada</option><option value="ch">Switzerland</option>
+                    <option value="de">Germany</option><option value="dk">Denmark</option>
+                    <option value="fi">Finland</option><option value="fr">France</option>
+                    <option value="gb">United Kingdom</option><option value="ie">Ireland</option>
+                    <option value="is">Iceland</option><option value="it">Italy</option>
+                    <option value="jp">Japan</option><option value="nl">Netherlands</option>
+                    <option value="no">Norway</option><option value="se">Sweden</option>
+                    <option value="sg">Singapore</option><option value="us">United States</option>
+                </select>
+            </label>
             <div class="bv-actions" data-manage-only>
                 <button id="bv-tor-save" type="button" class="btn btn-primary">Save</button>
                 <button id="bv-tor-check" type="button" class="btn btn-default">Check Connection</button>
                 <button id="bv-tor-refresh" type="button" class="btn btn-default">Refresh status</button>
             </div>
             <p id="bv-tor-check-status" role="status" aria-live="polite"></p>
-            <p class="text-muted">Tor builds circuits and chooses relays and exits automatically; there is no server list to select. Check Connection confirms the router's current Tor exit. Assign Tor in Local Network, Tailscale Network, or Multi-Path, then test from that device. Tor routes TCP only; UDP is blocked.</p>
-            <p class="text-muted">For an iPhone Tailscale test, select this router as the exit node in Tailscale and compare the IP shown by <a href="https://api.ipify.org/" target="_blank" rel="noopener noreferrer">api.ipify.org</a> with Check Connection. Safari on iPhone may reject `.onion` addresses before asking the router for DNS; use a Tor-aware browser for onion sites. A browser that starts its own Tor connection does not test this router route. <a href="https://support.torproject.org/tor-browser/getting-started/installing/" target="_blank" rel="noopener noreferrer">Tor's iOS browser guidance</a></p>
+            <p class="text-muted">Automatic lets Tor choose each circuit. A country narrows exit selection for new connections; Tor may have no suitable exit there, and selecting a country can reduce anonymity and reliability. This choice applies to all Blank VPN Tor routes. Check Connection confirms the current router exit IP. Tor routes TCP only; UDP is blocked.</p>
+            <p class="text-muted">For an iPhone Tailscale test, select this router as the exit node in Tailscale and compare the IP shown by <a href="https://api.ipify.org/" target="_blank" rel="noopener noreferrer">api.ipify.org</a> with Check Connection. Safari on iPhone may reject `.onion` addresses before asking the router for DNS. A compatible browser must handle the onion name and send its request through this route; a browser that starts its own Tor connection tests a separate path.</p>
         </section>
         <section class="bv-panel" aria-labelledby="bv-tor-host-title">
             <h2 id="bv-tor-host-title">Host Exit Node</h2>

@@ -763,6 +763,7 @@
             if (!status) return;
             byId('tor-status').textContent = !status.installed ? status.message :
                 !status.running ? 'Tor service is stopped or still starting.' :
+                status.clientEnabled && status.exitCountryApplied === false ? 'Tor is running, but its saved exit country preference is not applied yet. Refresh status or save again.' :
                 status.bootstrapProgress === 100 ? 'Tor is ready (100% bootstrapped). Check Connection to confirm the current exit IP.' :
                 Number.isInteger(status.bootstrapProgress) ? 'Tor is connecting (' + status.bootstrapProgress + '% bootstrapped).' :
                 'Tor service is running. Bootstrap status is unavailable.';
@@ -772,6 +773,8 @@
                 status.orReachable === false ? 'Tor has not confirmed the relay port is reachable. Check the upstream port forward.' :
                 'Tor relay reachability is unavailable.';
             byId('tor-client').checked = status.clientEnabled === true;
+            byId('tor-exit-country').value = status.exitCountry || '';
+            byId('tor-exit-country').disabled = !status.installed || !state.canManage;
             byId('tor-host').checked = status.hostEnabled === true;
             byId('tor-host-fields').hidden = !byId('tor-host').checked;
             byId('tor-nickname').value = status.nickname || '';
@@ -3923,7 +3926,8 @@
         });
         byId('tor-save').addEventListener('click', async (event) => {
             const enabled = byId('tor-client').checked;
-            const done = await mutate(event.currentTarget, () => api('setTorClient', {enabled}),
+            const exitCountry = byId('tor-exit-country').value;
+            const done = await mutate(event.currentTarget, () => api('setTorClient', {enabled, exitCountry}),
                 enabled ? 'Tor routing enabled.' : 'Tor routing disabled.');
             if (done) {
                 await reloadProxyCatalog();
@@ -3952,7 +3956,11 @@
             status.textContent = 'Checking Tor exit…';
             try {
                 const result = await api('checkTor');
-                status.textContent = result.connected ? 'Tor connection confirmed. Exit IP: ' + result.exitIp : result.message;
+                status.textContent = result.connected
+                    ? 'Tor connection confirmed. Exit IP: ' + result.exitIp +
+                      (result.exitCountry ? ' · Country: ' + result.exitCountry.toUpperCase() : '') +
+                      (result.matchesPreference === false ? ' · The exit does not match the preferred country.' : '')
+                    : result.message;
             } catch (error) {
                 status.textContent = error.message;
             } finally {

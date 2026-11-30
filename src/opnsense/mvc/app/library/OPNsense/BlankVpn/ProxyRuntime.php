@@ -9,10 +9,16 @@ use RuntimeException;
 
 final class ProxyRuntime
 {
-    public const SLOTS = 8;
+    public const SLOTS = 16;
     public const TOR_SLOT = 11;
     public const FIRST_DNS_PORT = 46660;
-    private const TEST_SLOTS = [self::SLOTS, self::SLOTS + 1];
+    private const TEST_SLOTS = [8, 9];
+
+    /** Keep the original eight slots, DNS service ports 8-10 and Tor slot 11 stable. */
+    public static function savedSlots(): array
+    {
+        return [...range(0, 7), ...range(12, 19)];
+    }
     private const CONFIG_VERSION = 4;
     private const RETRY_LIMIT = 900;
     private const STATUS_FILE = 'proxy-status.json';
@@ -42,7 +48,7 @@ final class ProxyRuntime
             $tor = $slot === self::TOR_SLOT && ($values['node'] ?? '') === ProxyCatalog::torId() &&
                 ($values['core'] ?? '') === 'mihomo' && ($values['protocol'] ?? '') === 'socks5';
             if (!in_array($values['core'] ?? '', ['mihomo', 'xray', 'sing-box'], true) ||
-                (($slot < 0 || $slot >= self::SLOTS) && !$tor) || isset($slots[$slot]) ||
+                (!in_array($slot, self::savedSlots(), true) && !$tor) || isset($slots[$slot]) ||
                 !preg_match('/^[a-f0-9]{64}$/D', $values['node'])) {
                 continue;
             }
@@ -299,7 +305,7 @@ final class ProxyRuntime
         $errors = [];
         $active = [];
         $retries = [];
-        foreach ([...range(0, self::SLOTS - 1), self::TOR_SLOT] as $slot) {
+        foreach ([...self::savedSlots(), self::TOR_SLOT] as $slot) {
             $route = $desired[$slot] ?? null;
             if ($route !== null && self::ready($route)) {
                 $active[] = $route['id'];
@@ -865,7 +871,7 @@ final class ProxyRuntime
                 throw new RuntimeException('A proxy core is still stopping. Retry after it exits.');
             }
         }
-        if (($slot < self::SLOTS || $slot === self::TOR_SLOT) && is_string($owner['id'] ?? null)) {
+        if ((in_array($slot, self::savedSlots(), true) || $slot === self::TOR_SLOT) && is_string($owner['id'] ?? null)) {
             $device = 'tun' . (200 + $slot);
             if (self::ownedInterface(['id' => $owner['id']], self::ifconfig($device))) {
                 Resolver::command(['/sbin/ifconfig', $device, 'destroy']);

@@ -397,7 +397,7 @@ class ServiceController extends ApiControllerBase
     public function setTorClientAction()
     {
         return $this->respond(fn () => Operations::exclusive(
-            fn () => TorService::setClient($this->flag('enabled'))
+            fn () => TorService::setClient($this->flag('enabled'), trim($this->input('exitCountry', 2)))
         ), true, true);
     }
 
@@ -2834,7 +2834,7 @@ class ServiceController extends ApiControllerBase
             }
         }
         $free = $tor ? [ProxyRuntime::TOR_SLOT]
-            : array_diff(range(0, ProxyRuntime::SLOTS - 1), array_column($routes, 'slot'));
+            : array_diff(ProxyRuntime::savedSlots(), array_column($routes, 'slot'));
         if (!$tor && $free === []) {
             $settings = Policy::settings($model);
             $used = [...$keep, $settings['networkProfile'], $settings['tailnetNetworkProfile']];
@@ -2854,7 +2854,7 @@ class ServiceController extends ApiControllerBase
             }
         }
         if ($free === []) {
-            throw new \DomainException('Eight proxy servers are already assigned. Remove an assignment to use another server.');
+            throw new \DomainException('All 16 proxy route slots are assigned. Remove an unused server assignment to add another.');
         }
         $route = $model->proxyRoutes->route->add();
         $route->name = $node['name'];

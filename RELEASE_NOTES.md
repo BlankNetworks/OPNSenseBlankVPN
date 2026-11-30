@@ -9,10 +9,12 @@
 - Allow tailnet peers to query the router's current Tailscale IP on TCP/UDP port 53 when the native exit node is configured. Protected peers' earlier DNS redirects and Kill Switch rules still take priority.
 - Normalize fresh os-tor 1.10 log levels to its accepted `notice` value before saving Tor settings. Its declared `notifications` default otherwise fails model validation on a new installation.
 - Add Tor SOCKS access rules for `127.0.0.1/32` and `::1/128` when enabling the client. A newly installed os-tor plugin otherwise generates a deny-all SOCKS policy even after reaching 100% bootstrap.
-- Give Tor a dedicated proxy tunnel slot so selecting a Tor route does not remove one of eight saved proxy servers. Keep the two short-lived proxy test slots separate.
+- Give Tor a dedicated proxy tunnel slot so selecting a Tor route does not remove a saved proxy server. Keep the two short-lived proxy test slots separate.
+- Expand saved proxy route capacity from eight to 16 while preserving existing slot assignments, Tor's dedicated slot, and the two ping test slots. Group Lists can now hold additional Mysterium nodes in failover order; only the selected group member needs to run.
 - Allow Tor's dedicated slot in the OPNsense settings model. The old 0–7 model limit rejected a Tailscale device assignment before it could save.
 - Resolve modern `.onion` names from assigned devices through Tor DNSPort and keep the resulting virtual addresses on the same Tor route. Ordinary Tor egress already worked, but the proxy DNS listener returned NXDOMAIN for onion names.
-- Explain that iPhone Safari did not send `.onion` lookups to the router in the live test. Verify a Tailscale Tor route with a normal HTTPS IP check; use a Tor-aware iOS browser for onion browsing, recognizing that its own Tor connection is a separate path.
+- Let TOR Login save a global exit country preference, with Automatic recommended. The selected country narrows exits for new circuits and is reapplied after Tor restarts; the connection check still reports the observed exit IP.
+- Explain that iPhone Safari did not send `.onion` lookups to the router in the live test. Verify a Tailscale Tor route with a normal HTTPS IP check; a compatible browser must send onion requests through the assigned route, since a separate Tor connection does not test Blank VPN.
 - Accept FreeBSD `pkg create`'s numeric archive owner placeholder only when payload entries still name `root:wheel`; this lets the native build verify without relaxing file content, mode, or manifest checks.
 
 ## 0.8.95

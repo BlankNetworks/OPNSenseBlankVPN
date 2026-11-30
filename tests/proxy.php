@@ -279,7 +279,7 @@ $dedicatedTor = ProxyRuntime::route('tor-exit', ProxyRuntime::TOR_SLOT, ProxyCat
     'Tor network', 'mihomo', 'socks5');
 assertProxy($dedicatedTor['interface'] === 'tun211' && $dedicatedTor['dnsPort'] === 46671 &&
     $dedicatedTor['socksPort'] === 47231,
-    'Tor has a dedicated route with ports outside the eight saved proxy slots.');
+    'Tor keeps its dedicated route outside saved proxy slots.');
 $routeSchema = file_get_contents(__DIR__ . '/../src/opnsense/mvc/app/models/OPNsense/BlankVpn/BlankVpn.xml');
 assertProxy(is_string($routeSchema) &&
     preg_match('/<proxyRoutes>.*?<slot type="IntegerField">.*?<MaximumValue>(\d+)<\/MaximumValue>.*?<\/slot>/s',
@@ -289,11 +289,14 @@ $testSlots = (new ReflectionClassConstant(ProxyRuntime::class, 'TEST_SLOTS'))->g
 $testRoutes = array_map(static fn (int $slot): array => ProxyRuntime::route(
     'proxy-test', $slot, str_repeat('a', 64), 'test', 'mihomo', 'ss'
 ), $testSlots);
-assertProxy($testSlots === [ProxyRuntime::SLOTS, ProxyRuntime::SLOTS + 1] &&
+assertProxy($testSlots === [8, 9] && ProxyRuntime::SLOTS === 16 &&
+    count(ProxyRuntime::savedSlots()) === ProxyRuntime::SLOTS &&
+    !array_intersect([8, 9, 10, ProxyRuntime::TOR_SLOT], ProxyRuntime::savedSlots()) &&
+    max(ProxyRuntime::savedSlots()) === 19 &&
     count(array_unique(array_column($testRoutes, 'socksPort'))) === 2 &&
     count(array_unique(array_column($testRoutes, 'adapterPort'))) === 2 &&
     !in_array($dedicatedTor['socksPort'], array_column($testRoutes, 'socksPort'), true),
-    'Bounded parallel proxy pings use separate temporary listener slots beyond the eight saved exits.');
+    'Sixteen saved routes preserve the bounded test slots, reserved DNS services and Tor slot.');
 $chicagoRoute = ProxyRuntime::route('nord-chicago', 1, $chicagoId, 'Nord Chicago', 'mihomo', 'wireguard');
 $tokyoRoute = ProxyRuntime::route('nord-tokyo', 2, $tokyoId, 'Nord Tokyo', 'mihomo', 'wireguard');
 $chicagoConfig = ProxyRuntime::configuration($chicagoRoute, $chicago)['mihomo'];

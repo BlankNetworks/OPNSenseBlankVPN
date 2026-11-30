@@ -66,7 +66,7 @@ const reply = {
     proxyCatalog: {nodes:[{id:'proxy-1', name:'Example proxy', serverName:'Example proxy', host:'192.0.2.9', port:1080, core:'mihomo',
         protocol:'socks5', legacy:true, sources:['feed-1'], options:{udp:true, tls:{serverName:'proxy.example.test'}}}], feeds:[{id:'feed-1', name:'Test feed', count:1, auto:true, usage:{upload:1024,download:1024,total:1048576,expire:1798761600}}]},
     torStatus: {ok:true, installed:true, clientEnabled:false, hostEnabled:false, running:false,
-        bootstrapProgress:null, orReachable:null, socksPort:9050, orPort:9001,
+        bootstrapProgress:null, orReachable:null, socksPort:9050, orPort:9001, exitCountry:'', exitCountryApplied:false,
         nickname:'', contact:'', address:'', bandwidth:2048},
     checkTor: {ok:true, connected:true, exitIp:'198.51.100.25', message:'Tor connection confirmed.'},
     importProxies: {ok:true, imported:1, skipped:0},
@@ -98,6 +98,8 @@ window.jQuery.ajax = async (request) => {
     if (action === 'dashboard' && dashboardFailure) return dashboardFailure;
     if (action === 'setTorClient') {
         reply.torStatus.clientEnabled = data.enabled;
+        reply.torStatus.exitCountry = data.exitCountry;
+        reply.torStatus.exitCountryApplied = data.enabled;
         reply.torStatus.running = data.enabled || reply.torStatus.hostEnabled;
         reply.torStatus.bootstrapProgress = reply.torStatus.running ? 100 : null;
         reply.proxyCatalog.nodes = reply.proxyCatalog.nodes.filter(node => node.provider !== 'tor');
@@ -483,11 +485,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(!bv('tor-page').hidden && !bv('tor-client').checked && !bv('tor-host').checked &&
         requests.some(x => x.action === 'torStatus'), 'TOR Login must load independently with both controls off.');
     bv('tor-client').click();
+    bv('tor-exit-country').value = 'ca';
     bv('tor-save').click();
     await wait();
-    assert(requests.some(x => x.action === 'setTorClient' && x.data.enabled === true) &&
+    assert(requests.some(x => x.action === 'setTorClient' && x.data.enabled === true && x.data.exitCountry === 'ca') &&
         bv('tor-client').checked && !bv('tor-host').checked && bv('tor-status').textContent.includes('100% bootstrapped'),
         'Enabling Tor routing must leave exit hosting off and show bootstrap progress.');
+    assert(bv('tor-exit-country').value === 'ca', 'Tor exit country preference must survive a status refresh.');
     const statusChecks = requests.filter(x => x.action === 'torStatus').length;
     bv('tor-refresh').click();
     await wait();

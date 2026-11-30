@@ -1,8 +1,11 @@
 <model>
     <mount>//OPNsense/BlankVpn</mount>
-    <version>1.14.0</version>
+    <version>1.15.0</version>
     <description>Blank VPN &amp; Proxy configuration and native object ownership</description>
     <items>
+        <tor>
+            <exitCountry type="TextField"/>
+        </tor>
         <settings>
             <enabled type="BooleanField"><Default>0</Default></enabled>
             <interfaces type="TextField"/>
@@ -54,7 +57,7 @@
                 <node type="TextField"><Required>Y</Required></node>
                 <core type="TextField"><Required>Y</Required></core>
                 <protocol type="TextField"><Required>Y</Required></protocol>
-                <slot type="IntegerField"><MinimumValue>0</MinimumValue><MaximumValue>11</MaximumValue><Required>Y</Required></slot>
+                <slot type="IntegerField"><MinimumValue>0</MinimumValue><MaximumValue>19</MaximumValue><Required>Y</Required></slot>
             </route>
         </proxyRoutes>
         <assignments>

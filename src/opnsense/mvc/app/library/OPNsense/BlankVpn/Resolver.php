@@ -76,7 +76,8 @@ final class Resolver
     private static function profilePorts(): array
     {
         return [...self::vpnPorts(),
-            ...range(ProxyRuntime::FIRST_DNS_PORT, ProxyRuntime::FIRST_DNS_PORT + ProxyRuntime::SLOTS - 1),
+            ...array_map(static fn (int $slot): int => ProxyRuntime::FIRST_DNS_PORT + $slot,
+                ProxyRuntime::savedSlots()),
             ProxyRuntime::FIRST_DNS_PORT + ProxyRuntime::TOR_SLOT];
     }
 
