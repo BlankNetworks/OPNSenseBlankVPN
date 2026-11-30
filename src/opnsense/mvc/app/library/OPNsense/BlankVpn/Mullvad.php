@@ -558,7 +558,10 @@ class Mullvad
         sort($allowed);
         $v4 = ['0.0.0.0/0'];
         $dual = ['0.0.0.0/0', '::/0'];
-        if ($addresses[4] === '' || ($addresses[6] === '' ? $allowed !== $v4 : $allowed !== $dual)) {
+        // Proton can advertise ::/0 in an IPv4-only profile. The tunnel below
+        // installs IPv6 routes only when it has an IPv6 interface address.
+        if ($addresses[4] === '' || !in_array($allowed, [$v4, $dual], true) ||
+            ($addresses[6] !== '' && $allowed !== $dual)) {
             throw new InvalidArgumentException('Import requires an IPv4 tunnel address and full-tunnel AllowedIPs for each configured family.');
         }
 

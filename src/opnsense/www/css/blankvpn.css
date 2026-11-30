@@ -684,9 +684,7 @@
 }
 
 .blankvpn .bv-test-result[data-result="fail"]::before {
-    content: "Test failed";
-    display: block;
-    font-weight: 700;
+    content: none;
 }
 
 .blankvpn .bv-server-scroll {

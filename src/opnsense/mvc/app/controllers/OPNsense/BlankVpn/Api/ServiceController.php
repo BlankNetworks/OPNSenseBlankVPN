@@ -2766,7 +2766,24 @@ class ServiceController extends ApiControllerBase
     public function removeProxyNodeAction()
     {
         return $this->respond(fn () => Operations::exclusive(function () {
-            ProxyCatalog::removeNode($this->input('id', 64), array_column(ProxyRuntime::routes(new BlankVpn()), 'node'));
+            $id = $this->input('id', 64);
+            $routes = array_column(ProxyRuntime::routes(new BlankVpn()), null, 'node');
+            if (isset($routes[$id])) {
+                Operations::change(function (BlankVpn $model) use ($id) {
+                    $route = array_column(ProxyRuntime::routes($model), null, 'node')[$id] ?? null;
+                    if ($route !== null) {
+                        $this->requireUnusedByRouting($model, $route['id']);
+                        foreach (Policy::assignments($model) as $row) {
+                            if (in_array($route['id'], [$row['profile'], $row['backup']], true)) {
+                                throw new \DomainException('Remove this server from device rules before deleting it.');
+                            }
+                        }
+                        $model->proxyRoutes->route->del($route['id']);
+                    }
+                    return ['reload' => Policy::anyEnabled(Policy::settings($model))];
+                });
+            }
+            ProxyCatalog::removeNode($id, array_column(ProxyRuntime::routes(new BlankVpn()), 'node'));
             return [];
         }), true, true);
     }

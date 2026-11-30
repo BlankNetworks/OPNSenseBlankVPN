@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.97** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.98** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.97.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.97/scripts/install.sh && sha256 -c 603b9473c8847195d4e39af4135e068106932907491a2a2c713a498f3bbc1560 /tmp/blankvpn-install-0.8.97.sh && sh /tmp/blankvpn-install-0.8.97.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.98.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.98/scripts/install.sh && sha256 -c d1e830e4b53b01f19c2dff27f7fc1ee3a41c517a80d5b58712b4ab9ebdb73cc2 /tmp/blankvpn-install-0.8.98.sh && sh /tmp/blankvpn-install-0.8.98.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.97 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.97), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.98 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.98), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -252,6 +252,8 @@ Under **Devices and Routing Rules**, choose a saved server in a Local or Tailsca
 1. Open **VPN Login** in the HTTPS WebGUI. Choose **Proton VPN**, then **Apply**. Blank VPN remembers the last VPN service you selected in this browser. In **Router Config key**, follow **Sign in to Proton VPN** to Proton’s account website. Open **Downloads → WireGuard configuration**, create a router configuration for the server you want, and download its `.conf` file. The file contains a private key; keep it private. [Proton WireGuard configuration guide](https://protonvpn.com/support/wireguard-configurations)
 2. Open **Upload router config**, name the tunnel, select the file, and choose **Upload router config**. To change locations or renew a revoked config, generate a new configuration for the desired server, select the saved tunnel, open **Upload replacement router config**, and upload the new file. The tunnel keeps its name and routing assignments. Use **Remove selected tunnel** to delete one manually; assigned tunnels may require removing their routing rules first. [Proton’s router guide](https://protonvpn.com/support/installing-protonvpn-on-a-router)
 3. Free accounts should use one active Proton connection and replace its router config when needed. Paid accounts can keep valid tunnels and upload a separate config for each simultaneous connection. Use **Test** under **Saved VPN servers** to check a connection. **Restore imported gateway** appears only for a tunnel switched by an older Blank VPN version; it returns to that tunnel’s last uploaded config.
+
+Proton sometimes downloads an IPv4-only file with both `0.0.0.0/0` and `::/0` in `AllowedIPs`. Blank VPN accepts it and configures only IPv4, because the file has no IPv6 tunnel address. Enable the Kill Switch on assigned routes to block IPv6 fallback. Saved VPN and proxy rows offer **Test**, **Edit**, and **Remove**; the test result is a latency in milliseconds or **Fail**. Saved Group Lists and Multi-Path group tests try servers in their saved order and stop at the first reply.
 
 The Proton website login is separate from the router's WireGuard tunnel. Blank VPN keeps the imported tunnel credential until you remove or replace that tunnel, even if the website session expires or a server is offline. WireGuard refreshes its traffic session keys automatically; there is no Proton website session to keep alive on the router. If Proton revokes the imported configuration, generate a new one on Proton's website and replace that tunnel's credentials. [Proton WireGuard key rotation](https://protonvpn.com/support/wireguard-key-rotation)
 
