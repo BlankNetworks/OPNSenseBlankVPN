@@ -3735,6 +3735,7 @@
             byId('proton-credentials').open = false;
             byId('proton-replace').reset();
             byId('proton-replace-error').textContent = '';
+            byId('proton-replace-file-status').textContent = '';
             delete byId('proton-replace').dataset.profile;
         }
 
@@ -3749,10 +3750,11 @@
             const profile = byId('proton-profile').value;
             if (state.busy || insecureWebGui || state.provider !== 'proton' || !profile ||
                 byId('proton-replace').dataset.profile !== profile) return;
-            const payload = {profile, config: byId('proton-replace-config').value, ...protonConfigOptions('replace')};
+            const payload = {profile, ...protonConfigOptions('replace')};
             byId('proton-replace-error').textContent = '';
             void mutate(byId('proton-replace-save'), async () => {
                 try {
+                    payload.config = await readConfigFile('proton-replace-file', 'proton-replace-config');
                     return await api('replaceProtonProfile', payload);
                 } catch (error) {
                     if (byId('proton-replace').dataset.profile === profile) {
@@ -3783,36 +3785,71 @@
                 byId('provider-server').value = '';
             }).then(renderProvider);
         });
-        function bindConfigFile(inputId, configId) {
+        async function readConfigFile(inputId, configId) {
+            const file = byId(inputId).files[0];
+            if (!file) {
+                const config = byId(configId).value;
+                if (!config.trim()) throw new Error('Choose a WireGuard file or paste its complete configuration.');
+                return config;
+            }
+            if (file.size > 16384) throw new Error('Choose a WireGuard configuration under 16 KiB.');
+            return file.text();
+        }
+        function configFileStatus(config) {
+            const line = config.match(/^\s*PrivateKey\s*=\s*([^\r\n#]*)/im);
+            if (!line) return 'Selected file has no PrivateKey line. Choose a complete WireGuard .conf file.';
+            const length = line[1].replace(/[\s\u200b-\u200d\ufeff'\"]/g, '').length;
+            return length >= 43 && length <= 44
+                ? 'Selected file loaded. PrivateKey length looks complete (' + length + ' characters).'
+                : 'Selected file has a ' + length + '-character PrivateKey; expected 43–44 Base64 characters. Download a fresh .conf file.';
+        }
+        function bindConfigFile(inputId, configId, statusId) {
             const input = byId(inputId);
             const field = byId(configId);
+            const status = byId(statusId);
+            let revision = 0;
+            field.addEventListener('input', () => {
+                revision++;
+                input.value = '';
+                status.textContent = '';
+            });
             input.addEventListener('change', async () => {
                 const file = input.files[0];
                 const provider = state.provider;
+                const current = ++revision;
+                status.textContent = '';
                 if (!file) return;
                 field.value = '';
                 if (file.size > 16384) {
-                    notice('Choose a WireGuard configuration under 16 KiB.', 'danger');
+                    status.textContent = 'Choose a WireGuard configuration under 16 KiB.';
+                    input.value = '';
                     return;
                 }
                 try {
                     const config = await file.text();
-                    if (state.provider === provider && input.files[0] === file && !field.value) field.value = config;
+                    if (state.provider === provider && current === revision && input.files.length && !field.value) {
+                        field.value = config;
+                        status.textContent = configFileStatus(config);
+                    }
                 } catch (error) {
-                    notice(errorMessage(error, 'The configuration file could not be read.'), 'danger');
+                    status.textContent = errorMessage(error, 'The configuration file could not be read.');
                 }
             });
         }
-        bindConfigFile('import-file', 'import-config');
-        bindConfigFile('proton-replace-file', 'proton-replace-config');
+        bindConfigFile('import-file', 'import-config', 'import-file-status');
+        bindConfigFile('proton-replace-file', 'proton-replace-config', 'proton-replace-file-status');
         byId('provider-import').addEventListener('submit', (event) => {
             event.preventDefault();
             const payload = {provider: state.provider, name: byId('import-name').value.trim(),
-                dns: byId('import-dns').value.trim(), config: byId('import-config').value,
+                dns: byId('import-dns').value.trim(),
                 ...(state.provider === 'proton' ? protonConfigOptions('import') : {})};
             let added;
-            void mutate(event.submitter, () => api('importProfile', payload), 'WireGuard tunnel saved.', (result) => {
+            void mutate(event.submitter, async () => {
+                payload.config = await readConfigFile('import-file', 'import-config');
+                return api('importProfile', payload);
+            }, 'WireGuard tunnel saved.', (result) => {
                 byId('provider-import').reset();
+                byId('import-file-status').textContent = '';
                 if (payload.provider === 'proton') {
                     added = result.profile;
                     byId('provider-manual').open = false;

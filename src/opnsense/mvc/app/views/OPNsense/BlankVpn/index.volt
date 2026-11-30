@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.100" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.100" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.101" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.101" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -168,8 +168,9 @@
                         <label>New WireGuard file
                             <input id="bv-proton-replace-file" type="file" accept=".conf,.txt" class="form-control">
                         </label>
+                        <p id="bv-proton-replace-file-status" class="text-muted" role="status"></p>
                         <label>New WireGuard configuration
-                            <textarea id="bv-proton-replace-config" maxlength="16384" rows="5" spellcheck="false" autocomplete="off" class="form-control bv-config-text" required></textarea>
+                            <textarea id="bv-proton-replace-config" maxlength="16384" rows="5" spellcheck="false" autocomplete="off" class="form-control bv-config-text"></textarea>
                         </label>
                         <label class="bv-check"><input id="bv-proton-replace-ipv4" type="checkbox"> Use IPv4 only for this tunnel</label>
                         <button id="bv-proton-replace-save" type="submit" class="btn btn-primary">Upload replacement config</button>
@@ -245,8 +246,9 @@
                                 <input id="bv-import-dns" type="text" maxlength="128" class="form-control">
                             </label>
                         </div>
+                        <p id="bv-import-file-status" class="text-muted" role="status"></p>
                         <label>WireGuard configuration
-                            <textarea id="bv-import-config" maxlength="16384" rows="5" spellcheck="false" class="form-control bv-config-text" required></textarea>
+                            <textarea id="bv-import-config" maxlength="16384" rows="5" spellcheck="false" class="form-control bv-config-text"></textarea>
                         </label>
                         <p class="text-muted">Paste the entire .conf, including its PrivateKey and PublicKey lines, or choose the downloaded file above. Keep the keys private.</p>
                         <div id="bv-proton-import-options" hidden>

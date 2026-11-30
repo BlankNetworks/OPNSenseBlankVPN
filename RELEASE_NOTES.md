@@ -1,3 +1,9 @@
+## 0.8.101
+
+- Read a selected WireGuard `.conf` file again when importing or replacing a tunnel, so stale text in the form cannot override the uploaded file.
+- Show the selected file's PrivateKey length without revealing the key. A five-character placeholder is identified before upload; users can choose a fresh complete configuration.
+- Let pasted configuration text take precedence when edited after file selection. Keep both upload paths covered by browser fixtures.
+
 ## 0.8.100
 
 - Accept WireGuard key lines copied with harmless Unicode whitespace, hidden format marks, surrounding quotes, or omitted Base64 padding while preserving the same decoded 32-byte key.
