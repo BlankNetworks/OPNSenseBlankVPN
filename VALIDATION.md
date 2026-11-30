@@ -96,6 +96,8 @@ The R86S installed the rebuilt `os-blank-vpn-0.8.96` draft from commit `3062845f
 
 The iPhone reported Tor exit IP `192.42.116.52` while on 5G through the R86S Tailscale exit node. The router resolved Mullvad's v3 onion through its protected Tor DNS listener to `198.18.155.57`, and its loopback SOCKS listener returned HTTP 302 for that site. The Tor Project forum v3 onion returned HTTPS 200 through the same SOCKS listener. Two scoped iPhone captures saw ordinary DNS traffic but no `.onion` query or connection to Tor's mapped address range. The browser's retry timing within those captures was not confirmed, so the iPhone onion failure remains under investigation. No capture remains running.
 
+The installed TOR Login connection check later confirmed a different Tor exit IP, `109.70.100.2` in Austria, with Automatic selected. Separate Tor circuits can exit at different IPs, so the guide now asks the client to confirm `IsTor: true` rather than match the router's exact exit IP.
+
 The same router's Tailscale DNS address `100.109.125.31` initially timed out from a Mac tailnet peer because OPNsense allowed TCP but not UDP DNS. The draft package now loads TCP and UDP port 53 rules restricted to its current Tailscale address and authenticated tailnet range. After removing the temporary manual rule, PF showed only the package rules. The Mac received a UDP DNS answer, and the iPhone loaded `example.com` with Tailscale DNS enabled. The iPhone's Multi-Path rule was restored with the R86S WAN as its ordinary exit and YouTube directed to Trinidad; the user confirmed both sites loaded, and the YouTube PF route counted packets. A separate public IP measurement for the YouTube traffic is still required.
 
 ## Required OPNsense lab checks

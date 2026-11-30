@@ -466,7 +466,7 @@
             </div>
             <p id="bv-tor-check-status" role="status" aria-live="polite"></p>
             <p class="text-muted">Automatic lets Tor choose each circuit. A country narrows exit selection for new connections; Tor may have no suitable exit there, and selecting a country can reduce anonymity and reliability. This choice applies to all Blank VPN Tor routes. Check Connection confirms the current router exit IP. Tor routes TCP only; UDP is blocked.</p>
-            <p class="text-muted">For an iPhone Tailscale test, select this router as the exit node in Tailscale and compare the IP shown by <a href="https://api.ipify.org/" target="_blank" rel="noopener noreferrer">api.ipify.org</a> with Check Connection. Safari on iPhone may reject `.onion` addresses before asking the router for DNS. A compatible browser must handle the onion name and send its request through this route; a browser that starts its own Tor connection tests a separate path.</p>
+            <p class="text-muted">For an iPhone Tailscale test, select this router as the exit node in Tailscale, then open <a href="https://check.torproject.org/api/ip" target="_blank" rel="noopener noreferrer">Tor's IP check</a> in an ordinary browser and confirm `IsTor: true`. The exit IP can differ from this router's Check Connection because Tor uses separate circuits. Safari on iPhone may reject `.onion` addresses before asking the router for DNS. A compatible browser must handle the onion name and send its request through this route; a browser that starts its own Tor connection tests a separate path.</p>
         </section>
         <section class="bv-panel" aria-labelledby="bv-tor-host-title">
             <h2 id="bv-tor-host-title">Host Exit Node</h2>
