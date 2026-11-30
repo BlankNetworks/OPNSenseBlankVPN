@@ -687,6 +687,11 @@ final class WireGuard
             CURLOPT_HTTPHEADER => ['Accept: application/dns-json'],
             CURLOPT_SSL_VERIFYPEER => true,
             CURLOPT_SSL_VERIFYHOST => 2,
+            // PF route-to selects the tunnel after the local TCP stack chooses its
+            // segment size from the WAN route. A large hybrid TLS ClientHello can
+            // exceed the tunnel MTU and fail with EMSGSIZE despite a healthy peer.
+            // Keep TLS 1.3 available while bounding this diagnostic handshake.
+            CURLOPT_SSL_EC_CURVES => 'X25519',
             CURLOPT_CONNECTTIMEOUT => 3,
             CURLOPT_TIMEOUT => 4,
             CURLOPT_WRITEFUNCTION => static function ($handle, $chunk) use (&$body) {
