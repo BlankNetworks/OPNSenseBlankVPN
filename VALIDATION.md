@@ -98,6 +98,8 @@ The iPhone reported Tor exit IP `192.42.116.52` while on 5G through the R86S Tai
 
 The installed TOR Login connection check later confirmed a different Tor exit IP, `109.70.100.2` in Austria, with Automatic selected. Separate Tor circuits can exit at different IPs, so the guide now asks the client to confirm `IsTor: true` rather than match the router's exact exit IP.
 
+The final dashboard wording rebuild from commit `79e7a482f4bb01429241d065e64c5eb4e2259db4` was installed on the R86S (SHA-256 `2e18a0f2d43775c46479b91c8c197a2a236e1421b3fa68ffa6a3e65d4a97079b`). The package integrity check and GitHub workflow run 243 passed. The four-member Trinidad and Tobago group survived reinstall, and Tor stayed enabled with 100% bootstrap and Automatic exit selection applied.
+
 The same router's Tailscale DNS address `100.109.125.31` initially timed out from a Mac tailnet peer because OPNsense allowed TCP but not UDP DNS. The draft package now loads TCP and UDP port 53 rules restricted to its current Tailscale address and authenticated tailnet range. After removing the temporary manual rule, PF showed only the package rules. The Mac received a UDP DNS answer, and the iPhone loaded `example.com` with Tailscale DNS enabled. The iPhone's Multi-Path rule was restored with the R86S WAN as its ordinary exit and YouTube directed to Trinidad; the user confirmed both sites loaded, and the YouTube PF route counted packets. A separate public IP measurement for the YouTube traffic is still required.
 
 ## Required OPNsense lab checks
