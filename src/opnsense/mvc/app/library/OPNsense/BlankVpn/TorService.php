@@ -15,6 +15,8 @@ use RuntimeException;
 
 final class TorService
 {
+    public const ONION_VIRTUAL_NETWORK = '198.18.0.0/16';
+
     public static function installed(): bool
     {
         return class_exists(General::class) && class_exists(Relay::class) &&
@@ -136,6 +138,15 @@ final class TorService
             $general->socks_listen_port = (string)$port;
         }
         $general->enabled = $enabled || $host ? '1' : '0';
+        // Tor's DNSPort maps .onion names to temporary addresses that its SOCKS
+        // listener can translate back. Routed devices cannot send hostnames
+        // directly to SOCKS, so their DNS listener must use this mapping.
+        $general->enable_transparent = $enabled ? '1' : '0';
+        if ($enabled) {
+            $general->transparent_dns = (string)Resolver::TOR_ONION_DNS_PORT;
+            $general->transparent_ip_pool = self::ONION_VIRTUAL_NETWORK;
+            $general->dns_map_hosts = '1';
+        }
         self::prepareGeneral($general);
         self::ensureControlKey($general);
         self::saveModels($general, socksPolicy: self::loopbackSocksPolicy());

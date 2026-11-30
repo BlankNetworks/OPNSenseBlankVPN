@@ -1156,6 +1156,13 @@ namespace {
         Resolver::allowedPort(Resolver::scopedPort(\OPNsense\BlankVpn\ProxyRuntime::FIRST_DNS_PORT +
             \OPNsense\BlankVpn\ProxyRuntime::TOR_SLOT, true)),
         'The dedicated Tor route has distinct local and Tailscale DNS listeners.');
+    $proxyUpstreams = new \ReflectionMethod(Resolver::class, 'profileUpstreams');
+    $torUpstreams = $proxyUpstreams->invoke(null, [
+        'kind' => 'proxy', 'slot' => \OPNsense\BlankVpn\ProxyRuntime::TOR_SLOT, 'proxyDns' => 47211
+    ]);
+    checkRouting(in_array('server=127.0.0.1#47211', $torUpstreams, true) &&
+        in_array('server=/onion/127.0.0.1#9053', $torUpstreams, true),
+        'Tor routes must resolve .onion names through Tor DNSPort while keeping ordinary DNS on the proxy.');
     $blocked = new Plugin();
     $compileDevice->invoke(null, $blocked, $settings, $interfaces, ['device-a' => array_replace($assignment,
         ['mode' => 'blocked', 'profile' => '', 'ipv6' => '2001:db8::23'])], $profiles, [], $diag);

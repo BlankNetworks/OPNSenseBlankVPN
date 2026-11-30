@@ -11,6 +11,7 @@
 - Add Tor SOCKS access rules for `127.0.0.1/32` and `::1/128` when enabling the client. A newly installed os-tor plugin otherwise generates a deny-all SOCKS policy even after reaching 100% bootstrap.
 - Give Tor a dedicated proxy tunnel slot so selecting a Tor route does not remove one of eight saved proxy servers. Keep the two short-lived proxy test slots separate.
 - Allow Tor's dedicated slot in the OPNsense settings model. The old 0–7 model limit rejected a Tailscale device assignment before it could save.
+- Resolve modern `.onion` names from assigned devices through Tor DNSPort and keep the resulting virtual addresses on the same Tor route. Ordinary Tor egress already worked, but the proxy DNS listener returned NXDOMAIN for onion names.
 - Accept FreeBSD `pkg create`'s numeric archive owner placeholder only when payload entries still name `root:wheel`; this lets the native build verify without relaxing file content, mode, or manifest checks.
 
 ## 0.8.95
