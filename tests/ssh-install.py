@@ -3,6 +3,7 @@
 
 import hashlib
 import os
+import re
 import runpy
 import stat
 import subprocess
@@ -13,8 +14,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTALLER = ROOT / "scripts/install.sh"
-VERSION = runpy.run_path(str(ROOT / "build/package.py"))["VERSION"]
+PACKAGE_VERSION = runpy.run_path(str(ROOT / "build/package.py"))["VERSION"]
 SCRIPT = INSTALLER.read_text(encoding="utf-8")
+VERSION_MATCH = re.search(r"^version=([0-9]+\.[0-9]+\.[0-9]+)$", SCRIPT, re.M)
+VERSION = VERSION_MATCH.group(1) if VERSION_MATCH is not None else ""
 
 
 def check(condition, message):
@@ -120,7 +123,7 @@ else:
 
 
 def main():
-    check(f"version={VERSION}" in SCRIPT, "Installer and package versions differ")
+    check(VERSION != "", "The pinned installer version is missing")
     digest = hashlib.sha256(INSTALLER.read_bytes()).hexdigest()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     check(f"sha256 -c {digest} /tmp/blankvpn-install-{VERSION}.sh" in readme,
@@ -135,16 +138,24 @@ def main():
     with tempfile.TemporaryDirectory(prefix="blankvpn-release-notes-") as directory:
         release = Path(directory)
         for arch in ("amd64", "aarch64"):
-            package = f"os-blank-vpn-{VERSION}-{arch}.pkg"
+            package = f"os-blank-vpn-{PACKAGE_VERSION}-{arch}.pkg"
             body = f"fixture for {arch}".encode("ascii")
             (release / package).write_bytes(body)
             (release / f"{package}.sha256").write_text(
                 f"{hashlib.sha256(body).hexdigest()}  {package}\n", encoding="ascii"
             )
-        notes = install_instructions(release, "BlankNetworks/OPNSenseBlankVPN")
-        check(f"sha256 -c {digest} /tmp/blankvpn-install-{VERSION}.sh" in notes and
-              all(f"pkg add -f ./os-blank-vpn-{VERSION}-{arch}.pkg" in notes for arch in ("amd64", "aarch64")),
-              "Release notes must contain the verified SSH and manual package install paths")
+        if PACKAGE_VERSION != VERSION:
+            try:
+                install_instructions(release, "BlankNetworks/OPNSenseBlankVPN")
+            except ValueError as error:
+                check("Pinned installer version" in str(error), "Draft release guard reported the wrong error")
+            else:
+                raise AssertionError("Draft release notes must reject the older pinned installer")
+        else:
+            notes = install_instructions(release, "BlankNetworks/OPNSenseBlankVPN")
+            check(f"sha256 -c {digest} /tmp/blankvpn-install-{VERSION}.sh" in notes and
+                  all(f"pkg add -f ./os-blank-vpn-{VERSION}-{arch}.pkg" in notes for arch in ("amd64", "aarch64")),
+                  "Release notes must contain the verified SSH and manual package install paths")
     print("SSH installer verified both ABIs, backup, checksum rejection, and release instructions.")
 
 
