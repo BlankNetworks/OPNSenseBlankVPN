@@ -73,6 +73,7 @@
             services: [],
             chinaRules: {available: false},
             serviceTests: new Map(),
+            groupTests: new Map(),
             proxyNodes: [],
             proxyFeeds: [],
             proxyCores: {},
@@ -1372,8 +1373,8 @@
             if (kind === 'vpn') {
                 return profileInUse(item.id) ? 'Remove this server from routing policies first.' : '';
             }
-            return state.profiles.some((profile) => profile.node === item.id)
-                ? 'Disable this server before removing it.' : '';
+            const exit = state.profiles.find((profile) => profile.node === item.id);
+            return exit && profileInUse(exit.id) ? 'Remove this server from routing policies first.' : '';
         }
 
         function serverSelection(kind) {
@@ -1531,15 +1532,6 @@
                             profile.relay ? (editor) => mullvadPortEditor(profile, editor) : null);
                         if (edit) {
                             actions.append(edit);
-                        }
-                        if (profile.relay) {
-                            const disabled = profile.disabled === true;
-                            const toggle = button(disabled ? 'Enable' : 'Disable', (event) =>
-                                void mutate(event.currentTarget, () => api('setMullvadEnabled', {id: profile.id, enabled: disabled}),
-                                    disabled ? 'Mullvad server enabled.' : 'Mullvad server disabled.',
-                                    () => state.tests.delete('exit:' + profile.id)));
-                            toggle.disabled = remove.disabled && !disabled;
-                            actions.append(toggle);
                         }
                         actions.append(remove);
                     }
@@ -1776,6 +1768,30 @@
                 });
                 const description = document.createElement('p'); description.className = 'text-muted';
                 description.textContent = names.join(' → '); row.append(description);
+                const testResult = document.createElement('small');
+                testResult.className = 'bv-service-ping';
+                testResult.setAttribute('role', 'status');
+                const signature = group.members.join('\0');
+                const previous = state.groupTests.get(group.id);
+                if (previous?.signature === signature) {
+                    testResult.textContent = previous.text;
+                    testResult.dataset.result = previous.kind;
+                }
+                row.append(button('Test', async (event) => {
+                    const control = event.currentTarget;
+                    control.disabled = true;
+                    testResult.textContent = 'Testing…';
+                    testResult.dataset.result = 'pending';
+                    try {
+                        const result = await testServerSequence(group.members);
+                        state.groupTests.set(group.id, {...result, signature});
+                        testResult.textContent = result.text;
+                        testResult.dataset.result = result.kind;
+                    } finally {
+                        control.disabled = false;
+                    }
+                }, 'Test ' + group.name));
+                row.append(testResult);
                 row.append(button('Edit', () => { state.groupDraft = {id: group.id, name: group.name, members: [...group.members]}; renderGroups(); }));
                 row.append(button('Remove', () => void mutate(null, () => api('removeGroup', {id: group.id}),
                     'Group removed.', () => {
@@ -1788,6 +1804,23 @@
                     })));
                 saved.append(row);
             }
+        }
+
+        async function testServerSequence(ids) {
+            for (const id of ids) {
+                const profile = state.profiles.find((item) => item.id === id);
+                const node = state.proxyNodes.find((item) => 'proxy-' + item.id === id);
+                if (!profile && !node) continue;
+                try {
+                    const reply = profile ? await api('testExit', {id}) : await api('testProxyNode', {id: node.id});
+                    if (reply.reachable === true && Number.isFinite(Number(reply.milliseconds))) {
+                        return {kind: 'pass', text: profileName(id) + ' · ' + reply.milliseconds + ' ms'};
+                    }
+                } catch (_) {
+                    // A failed member does not stop a saved group's ordered test.
+                }
+            }
+            return {kind: 'fail', text: 'Fail'};
         }
 
         function updateCoverage(tailnet = false) {
@@ -1923,8 +1956,8 @@
                     const entryCount = service.managed ? Number(service.entryCount || 0) : entries.length;
                     const saved = service.profile || '';
                     const group = state.groups.find((item) => item.id === saved);
-                    const pingTargetId = group ? group.members?.[0] : saved;
-                    const pingTargetName = pingTargetId ? profileName(pingTargetId) : profileName(saved);
+                    const pingTargets = group ? group.members : saved ? [saved] : [];
+                    const pingSignature = pingTargets.join('\0');
                     const scope = {local: 'Local', tailscale: 'Tailscale', both: 'Local and Tailscale'}[service.scope || 'both'];
                     const serviceName = service.managed ? 'China Rules' : service.name;
                     const managedDetail = service.managed
@@ -1975,7 +2008,7 @@
                     pingResult.className = 'bv-service-ping';
                     pingResult.setAttribute('role', 'status');
                     const previousTest = state.serviceTests.get(service.id);
-                    const testMatches = previousTest?.profile === saved && previousTest.target === pingTargetId;
+                    const testMatches = previousTest?.profile === saved && previousTest.target === pingSignature;
                     pingResult.textContent = testMatches ? previousTest.text : '';
                     pingResult.dataset.result = testMatches ? previousTest.kind : '';
                     const destination = row.insertCell();
@@ -2044,33 +2077,19 @@
                     if (state.canManage) {
                         const test = button('Ping', async () => {
                             test.disabled = true;
-                            const targetId = pingTargetId;
-                            pingResult.textContent = 'Testing ' + pingTargetName + '…';
+                            pingResult.textContent = 'Testing…';
                             pingResult.dataset.result = 'pending';
                             try {
-                                const profile = state.profiles.find((item) => item.id === targetId);
-                                const node = state.proxyNodes.find((item) => 'proxy-' + item.id === targetId);
-                                if (!profile && !node) {
-                                    throw new Error('The first server in this selection is unavailable.');
-                                }
-                                const reply = profile ? await api('testExit', {id: targetId})
-                                    : await api('testProxyNode', {id: node.id});
-                                const passed = reply.reachable === true;
-                                state.serviceTests.set(service.id, {profile: saved, target: targetId,
-                                    kind: passed ? 'pass' : 'fail',
-                                    text: passed ? pingTargetName + ' · HTTPS ' + reply.milliseconds + ' ms'
-                                        : reply.detail || 'The server did not respond.'});
-                            } catch (error) {
-                                state.serviceTests.set(service.id, {profile: saved, target: targetId, kind: 'fail',
-                                    text: errorMessage(error, 'The server test failed.')});
+                                const result = await testServerSequence(pingTargets);
+                                state.serviceTests.set(service.id, {profile: saved, target: pingSignature, ...result});
                             } finally {
                                 const result = state.serviceTests.get(service.id);
                                 pingResult.textContent = result.text;
                                 pingResult.dataset.result = result.kind;
                                 test.disabled = false;
                             }
-                        }, 'Ping ' + (group ? 'first server for ' : 'server for ') + serviceName);
-                        test.disabled = !saved || isBypass || !pingTargetId;
+                        }, 'Ping ' + (group ? 'group for ' : 'server for ') + serviceName);
+                        test.disabled = !saved || isBypass || !pingTargets.length;
                         actions.append(test);
                         if (!service.managed) {
                             actions.append(button('Edit', () => editService(service), 'Edit ' + service.name));
@@ -2421,16 +2440,6 @@
                 if (edit) {
                     actions.append(edit);
                 }
-                const disabled = node.disabled === true;
-                const enable = button(disabled ? 'Enable' : 'Disable', (event) =>
-                    void mutate(event.currentTarget, () => api(disabled ? 'enableProxyExit' : 'disableProxyNode', {id: node.id}),
-                        disabled ? 'Proxy enabled.' : 'Proxy disabled.', () => void reloadProxyCatalog()));
-                const assigned = exit && profileInUse(exit.id);
-                enable.disabled = !disabled && Boolean(assigned);
-                if (enable.disabled) {
-                    enable.title = 'Remove this server from routing rules first.';
-                }
-                actions.append(enable);
                 const remove = button('Remove', (event) => {
                     if (window.confirm('Remove “' + node.name + '” from the proxy list?')) {
                         void mutate(event.currentTarget, () => api('removeProxyNode', {id: node.id}),
@@ -3017,7 +3026,7 @@
             dismiss.className = 'bv-test-dismiss';
             let error;
             if (ping) {
-                error = button('Failed', () => {
+                error = button('Fail', () => {
                     const dialog = byId('ping-dialog');
                     const result = state.tests.get(key);
                     byId('ping-dialog-title').textContent = name + (result?.kind === 'fail' ? ' · Test failed' : ' · Route test');
@@ -3044,7 +3053,7 @@
             const failed = result?.kind === 'fail' && result.dismissed !== true;
             if (error) {
                 const routeTest = result?.routeTest === true && !result.dismissed && Boolean(result.latency);
-                const label = routeTest ? result.latency : failed ? 'Failed' : result?.kind === 'pass' ? result.latency
+                const label = routeTest ? result.latency : failed ? 'Fail' : result?.kind === 'pass' ? result.latency
                     : result?.kind === 'pending' ? 'Testing…' : '—';
                 detail.textContent = routeTest ? result.text : label;
                 detail.classList.toggle('bv-ping-announcement', failed || routeTest);
@@ -3058,7 +3067,8 @@
                 }
             } else {
                 status.hidden = !result || result.dismissed === true;
-                detail.textContent = result?.text || '';
+                detail.textContent = result?.routeTest ? result.text : failed ? 'Fail' : result?.latency || result?.text || '';
+                detail.title = failed && !result?.routeTest ? result.text : '';
             }
             dismiss.hidden = !failed;
             status.dataset.result = result?.dismissed ? '' : result?.kind || '';
@@ -3081,7 +3091,7 @@
                 state.proxyTestRunning = true;
             }
             const relay = action === 'testRelay';
-            state.tests.set(key, {kind: 'pending', text: relay ? 'Pinging from OPNsense…' : 'Testing HTTPS…'});
+            state.tests.set(key, {kind: 'pending', text: 'Testing…'});
             if (relay) {
                 renderRelayChoice();
             } else {
@@ -3117,10 +3127,10 @@
                     return;
                 }
                 state.tests.set(key, relay ? (result.replied
-                    ? {kind: 'pass', text: 'ICMP reply · ' + result.milliseconds + ' ms'}
+                    ? {kind: 'pass', text: result.milliseconds + ' ms', latency: result.milliseconds + ' ms'}
                     : {kind: 'fail', text: 'No ICMP reply. The WireGuard service may still be available.'})
                     : result.reachable === true
-                    ? {kind: 'pass', text: 'HTTPS passed · ' + result.milliseconds + ' ms',
+                    ? {kind: 'pass', text: result.milliseconds + ' ms',
                         latency: result.milliseconds + ' ms', milliseconds: Number(result.milliseconds)}
                     : result.reachable === null
                     ? {kind: 'unverified', text: result.detail || 'The test route could not be verified.'}
@@ -4213,7 +4223,7 @@
                     checked + ' of ' + items.length + ' servers.' +
                     (checked ? ' ' + passed + ' passed · ' + failed + ' failed' +
                         (unverified ? ' · ' + unverified + ' unverified' : '') + '.' : '') +
-                    (stopped ? '' : sort ? ' Lowest HTTPS latency first; failed tests last.' : ' Order unchanged.');
+                    (stopped ? '' : sort ? ' Lowest latency first; failed tests last.' : ' Order unchanged.');
                 if (sort && !stopped) {
                     if (kind === 'vpns') {
                         renderProfiles();

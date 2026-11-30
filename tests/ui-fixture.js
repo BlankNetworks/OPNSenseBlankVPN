@@ -3,6 +3,7 @@ let settingsError = null;
 let dashboardFailure = {ok:false, error:'Log reference fixture.'};
 const recoveryAccess = {canManageUpdates:true, canWriteUpdates:false};
 let exitTestError = null;
+let proxyTestSuccess = false;
 let bulkRemoveError = null;
 let registerError = null;
 let coreStatusError = false;
@@ -373,6 +374,7 @@ window.jQuery.ajax = async (request) => {
         await new Promise(resolve => setTimeout(resolve, 15));
         activeProxyPingRequests--;
         return data.id === 'sort-fast' ? {ok:true, reachable:true, milliseconds:8.4}
+            : data.id === 'proxy-1' && proxyTestSuccess ? {ok:true, reachable:true, milliseconds:18.6}
             : {ok:true, reachable:false, detail:'The proxy connection timed out.'};
     }
     if (action === 'renameProxyNode') {
@@ -612,6 +614,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(!bv('profile-list').textContent.includes('Test failover') &&
         !bv('proxy-list').textContent.includes('Test failover'),
         'Groups must stay out of VPN Login and Proxy Login server lists.');
+    const groupTest = bv('saved-groups').querySelector('[aria-label="Test Test failover"]');
+    const firstGroupTestStart = requests.length;
+    groupTest.click();
+    await wait();
+    assert(requests.slice(firstGroupTestStart).filter(x => ['testExit', 'testProxyNode'].includes(x.action))
+        .map(x => x.action + ':' + x.data.id).join(',') === 'testExit:vpn1' &&
+        bv('saved-groups').querySelector('.bv-service-ping').textContent === 'Canada · 45.2 ms',
+        'Group Test must stop at the first working server.');
+    const groupTestStart = requests.length;
+    exitTestError = 'First server failed';
+    proxyTestSuccess = true;
+    groupTest.click();
+    await wait();
+    assert(requests.slice(groupTestStart).filter(x => ['testExit', 'testProxyNode'].includes(x.action))
+        .map(x => x.action + ':' + x.data.id).join(',') === 'testExit:vpn1,testProxyNode:proxy-1' &&
+        bv('saved-groups').querySelector('.bv-service-ping').textContent === 'Example proxy · 18.6 ms',
+        'Group Test must continue in order after a failed first server and show the working server.');
+    proxyTestSuccess = false;
+    groupTest.click();
+    await wait();
+    assert(bv('saved-groups').querySelector('.bv-service-ping').textContent === 'Fail',
+        'Group Test must show Fail after every member fails.');
+    exitTestError = null;
     bv('group-form').requestSubmit(bv('group-save'));
     await wait();
     assert(reply.dashboard.groups.filter(group => group.name === 'Test failover').length === 1 &&
@@ -879,18 +904,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         !bv('profile-list').querySelector('.bv-ping-error:not([hidden])'),
         'Restoring a removed Mullvad device must keep its saved routing assignment and clear the stale Ping failure.');
     exitTestError = null;
-    [...bv('profile-list').querySelectorAll('button')].find(button => button.textContent === 'Disable').click();
-    await wait();
-    assert(reply.dashboard.profiles[0].disabled && vpnStatus('vpn1') === 'Disabled' &&
-        bv('register').disabled && bv('register').textContent === 'Already added' &&
-        ![...bv('network-profile').options].some(option => option.value === 'vpn1'),
-        'A disabled Mullvad server must stay saved and leave the routing picker.');
-    assert(textFitsOnOneLine(bv('profile-list').querySelector('[data-vpn-status="vpn1"]')),
-        'The Disabled status must stay on a single line.');
-    [...bv('profile-list').querySelectorAll('button')].find(button => button.textContent === 'Enable').click();
-    await wait();
-    assert(!reply.dashboard.profiles[0].disabled && vpnStatus('vpn1') === 'Standby',
-        'The existing Mullvad tunnel must be re-enabled without stale test status.');
+    assert(![...bv('profile-list').querySelectorAll('button')].some(button =>
+        ['Disable', 'Enable'].includes(button.textContent)),
+        'Saved VPN servers must have no Disable or Enable action.');
     bv('profile-list').querySelector('[data-test-key]').click();
     await wait();
     editMullvad('Canada home').click();
@@ -1019,6 +1035,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     let groupDestination = bv('service-list').querySelector('select');
     assert(groupDestination.value === savedGroup.id,
         'The saved Multi-Path destination must remain the selected group after refresh.');
+    const groupPingRow = bv('service-list').rows[0];
+    const groupPing = groupPingRow.querySelector('[aria-label="Ping group for Netflix"]');
+    const groupPingStart = requests.length;
+    exitTestError = 'First server failed';
+    proxyTestSuccess = true;
+    groupPing.click();
+    await wait();
+    assert(requests.slice(groupPingStart).filter(x => ['testExit', 'testProxyNode'].includes(x.action))
+        .map(x => x.action + ':' + x.data.id).join(',') === 'testExit:vpn1,testProxyNode:proxy-1' &&
+        groupPingRow.querySelector('.bv-service-ping').textContent === 'Example proxy · 18.6 ms',
+        'Multi-Path group Ping must continue to the next server and show its name and latency.');
+    proxyTestSuccess = false;
+    groupPing.click();
+    await wait();
+    assert(groupPingRow.querySelector('.bv-service-ping').textContent === 'Fail',
+        'Multi-Path group Ping must show Fail when every server fails.');
+    exitTestError = null;
     groupDestination.value = 'vpn1';
     groupDestination.dispatchEvent(new Event('change'));
     groupDestination.form.querySelector('button').click();
@@ -1146,10 +1179,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const failedTest = proxyPing.querySelector('.bv-ping-error');
     assert(requests.some(x => x.action === 'testProxyNode' && x.data.id === 'proxy-1') &&
         !failedTest.hidden && failedTest.title.includes('The proxy connection timed out.') &&
-        failedTest.textContent === 'Failed' && steady(proxyRow, beforeProxy),
+        failedTest.textContent === 'Fail' && steady(proxyRow, beforeProxy),
         'The proxy failure should remain in the Ping column without moving buttons.');
 
-    assert([...proxyTest.closest('td').querySelectorAll('button')].map(button => button.textContent).join(',') === 'Test,Edit,Disable,Remove',
+    assert([...proxyTest.closest('td').querySelectorAll('button')].map(button => button.textContent).join(',') === 'Test,Edit,Remove',
         'proxy row actions must use simple labels');
     assert(getComputedStyle(failedTest).color === 'rgb(142, 39, 60)',
         'Failed test result lost its warning color.');
@@ -1184,13 +1217,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(requests.some(x => x.action === 'addProxyNode' && x.data.protocol === 'socks5'), 'manual proxy was not submitted');
     const buttonByText = (id, label) => [...bv(id).querySelectorAll('button')].find((button) => button.textContent === label);
-    buttonByText('proxy-list', 'Disable').click();
-    await wait();
-    assert(requests.some(x => x.action === 'disableProxyNode' && x.data.id === 'proxy-1') &&
-        buttonByText('proxy-list', 'Enable'), 'imported proxies must start enabled and be switchable');
-    buttonByText('proxy-list', 'Enable').click();
-    await wait();
-    assert(requests.some(x => x.action === 'enableProxyExit' && x.data.id === 'proxy-1'), 'proxy could not be re-enabled');
+    assert(!buttonByText('proxy-list', 'Disable') && !buttonByText('proxy-list', 'Enable'),
+        'Saved proxy servers must have no Disable or Enable action.');
     reply.proxyCatalog.nodes.unshift(...Array.from({length:55}, (_, index) => ({
         id:'bulk-' + index, name:'Server ' + index, host:'192.0.2.6', port:1080, protocol:'vless', core:'mihomo'
     })));
@@ -1848,7 +1876,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     youtubeRow.querySelector('[aria-label="Ping server for YouTube"]').click();
     await wait();
     assert(requests.some(x => x.action === 'testExit' && x.data.id === 'vpn1') &&
-        youtubeRow.querySelector('.bv-service-ping').textContent.includes('HTTPS 45.2 ms') &&
+        youtubeRow.querySelector('.bv-service-ping').textContent.includes('45.2 ms') &&
         !document.getElementById('bv-service-test-dialog'),
         'Multi-Path Ping must show the selected server result inline without a popup.');
     let listDownload;
@@ -1875,7 +1903,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     exitTestError = 'Selected server unavailable. Matching traffic is blocked';
     downRow.querySelector('[aria-label="Ping server for Unavailable route"]').click();
     await wait();
-    assert(downRow.querySelector('.bv-service-ping').textContent.includes('Selected server unavailable') &&
+    assert(downRow.querySelector('.bv-service-ping').textContent === 'Fail' &&
         downRow.querySelector('.bv-service-ping').dataset.result === 'fail',
         'A failed Multi-Path ping must appear in the row.');
     exitTestError = null;

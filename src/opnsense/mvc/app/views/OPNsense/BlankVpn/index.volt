@@ -142,6 +142,7 @@
                         <li>To change location or renew a revoked configuration, generate a new config for that server and upload it as a replacement for the selected tunnel. You can also remove the tunnel manually.</li>
                     </ol>
                     <p class="text-muted">Free: use one active Proton connection; replace its router config when needed. Paid: keep valid tunnels and add a separate router config for each simultaneous connection. Proton router keys are tied to their downloaded configuration, so a new location requires a new file. Your website sign-in is separate from the saved router config. Blank VPN keeps saved credentials if an account expires or a server is offline, until you replace or remove them. If you use OpenVPN, configure it in OPNsense and attach its gateway below.</p>
+                    <p class="text-muted">A Proton file with an IPv4 Address and both <code>0.0.0.0/0</code> and <code>::/0</code> imports as an IPv4-only tunnel. It does not carry IPv6 traffic. Enable the Kill Switch on assigned routes to prevent IPv6 from using another connection.</p>
                 </div>
                 <div id="bv-proton-manage" hidden>
                     <div class="bv-fields">

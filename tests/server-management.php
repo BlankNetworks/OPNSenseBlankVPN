@@ -234,6 +234,20 @@ namespace {
         'Deduplicate VPN selections and retire all owned tunnels in one configuration transaction.');
     verifyServers(WireGuard::$removed === [$first, $second], 'Native references must not delete externally managed tunnels.');
 
+    seedServers($data);
+    $proxyRoute = '33333333-3333-4333-8333-333333333333';
+    Policy::$routes = [$proxyRoute => ['id' => $proxyRoute, 'kind' => 'proxy', 'node' => $id]];
+    Policy::$assignments = [['profile' => $proxyRoute, 'backup' => '']];
+    $blockedProxyRemoval = (new ServiceController(['id' => $id]))->removeProxyNodeAction();
+    verifyServers(!$blockedProxyRemoval['ok'] && isset(Policy::$routes[$proxyRoute]) &&
+        isset(ProxyCatalog::read()['nodes'][$id]),
+        'Remove must preserve a proxy exit that is assigned to a device.');
+    Policy::$assignments = [];
+    $removedProxy = (new ServiceController(['id' => $id]))->removeProxyNodeAction();
+    verifyServers($removedProxy === ['ok' => true] && Policy::$routes === [] &&
+        !isset(ProxyCatalog::read()['nodes'][$id]),
+        'Remove must retire an unused proxy exit and delete its saved node without a Disable step.');
+
     $nord = array_replace($node, ['provider' => 'nord', 'providerLocation' => 'us123.nordvpn.com', 'sources' => ['managed-nord']]);
     seedServers(['nodes' => [$id => $nord], 'feeds' => []]);
     Policy::$routes = [$first => ['id' => $first, 'kind' => 'proxy', 'node' => $id]];

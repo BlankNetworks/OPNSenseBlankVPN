@@ -1,3 +1,9 @@
+## 0.8.98
+
+- Import Proton WireGuard files that advertise IPv6 in AllowedIPs but provide only an IPv4 tunnel address. Configure the tunnel for IPv4 only and explain the Kill Switch needed to block IPv6 fallback.
+- Remove Disable and Enable actions from saved VPN and proxy server rows. Let Remove retire an unused proxy exit before deleting its node.
+- Show test latency in milliseconds without an HTTPS prefix. Test saved groups and Multi-Path group destinations in order, stop on the first working server, and show Fail if all members fail.
+
 ## 0.8.97
 
 - Show separate Local Wi-Fi and Tailscale SOCKS5 endpoints in TOR Login for any SOCKS5-capable app, including access status, host, port, credentials, and a short Blank Browser example. Label the loopback address as router internal only.
