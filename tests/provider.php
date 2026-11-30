@@ -329,8 +329,13 @@ try {
     check($protonParsed['address'] === '10.2.0.2/32' && $protonParsed['address6'] === '' &&
         $protonParsed['host'] === '91.207.174.2' && $protonParsed['dns'] === ['10.2.0.1'],
         'IPv4-only Proton profiles advertising ::/0 must import without configuring an IPv6 tunnel.');
-    expectFailure(fn () => $provider->parseConfig(str_replace("PrivateKey = $privateKey", 'PrivateKey = incomplete', $protonIpv4), '', true), 'PrivateKey is missing or malformed');
-    expectFailure(fn () => $provider->parseConfig(str_replace("PublicKey = $publicKey", 'PublicKey = incomplete', $protonIpv4), '', true), 'PublicKey is missing or malformed');
+    expectFailure(fn () => $provider->parseConfig(str_replace("PrivateKey = $privateKey", 'PrivateKey = incomplete', $protonIpv4), '', true), 'PrivateKey is invalid (10 characters');
+    expectFailure(fn () => $provider->parseConfig(str_replace("PrivateKey = $privateKey", '', $protonIpv4), '', true), 'PrivateKey is missing from [Interface]');
+    expectFailure(fn () => $provider->parseConfig(str_replace("PublicKey = $publicKey", 'PublicKey = incomplete', $protonIpv4), '', true), 'PublicKey is invalid (10 characters');
+    $copiedKey = "\u{200B}" . substr($privateKey, 0, 12) . " \u{00A0}" . rtrim(substr($privateKey, 12), '=');
+    $copiedConfig = str_replace("PrivateKey = $privateKey", 'PrivateKey = "' . $copiedKey . '"', $protonIpv4);
+    check($provider->parseConfig($copiedConfig, '', true)['privateKey'] === $privateKey,
+        'Harmless spaces, invisible paste marks, quotes, and missing padding must preserve the decoded private key.');
     expectFailure(fn () => $provider->parseConfig(str_replace('0.0.0.0/0, ::/0', '::/0', $protonIpv4), '', true), 'AllowedIPs');
     expectFailure(fn () => $provider->parseConfig(str_replace('[2001:db8::91]:51820', 'vpn.example:70000', $config)), 'UDP port');
     expectFailure(fn () => $provider->parseConfig($config . "\n[Peer]\n"), 'one WireGuard interface');

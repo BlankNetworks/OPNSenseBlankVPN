@@ -518,6 +518,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('tor-tailnet-host').value === '100.64.0.42' && bv('tor-tailnet-port').value === '19050' &&
         bv('tor-internal-endpoint').textContent === '127.0.0.1:9050',
         'Tor browser setup must identify LAN, Tailscale and router-only SOCKS endpoints separately.');
+    for (const network of ['lan', 'tailnet']) {
+        const host = bv('tor-' + network + '-host');
+        const port = bv('tor-' + network + '-port');
+        const hostLabel = host.closest('label').getBoundingClientRect();
+        const portLabel = port.closest('label').getBoundingClientRect();
+        assert(Math.abs(hostLabel.top - portLabel.top) < 2 &&
+            Math.abs(host.getBoundingClientRect().top - port.getBoundingClientRect().top) < 2 &&
+            hostLabel.right <= portLabel.left + 2,
+            'Tor ' + network + ' SOCKS5 host and port labels must align with their values directly below.');
+    }
     bv('tor-lan-enable').click();
     bv('tor-lan-save').click();
     await wait();
@@ -1877,6 +1887,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(requests.some(x => x.action === 'testExit' && x.data.id === 'vpn1') &&
         youtubeRow.querySelector('.bv-service-ping').textContent.includes('45.2 ms') &&
+        !youtubeRow.querySelector('.bv-service-ping').textContent.includes('HTTPS') &&
         !document.getElementById('bv-service-test-dialog'),
         'Multi-Path Ping must show the selected server result inline without a popup.');
     let listDownload;
