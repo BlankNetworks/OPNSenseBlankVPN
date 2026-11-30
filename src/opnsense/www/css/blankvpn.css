@@ -224,6 +224,16 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
 }
 
+.blankvpn .bv-tor-endpoint-fields {
+    grid-template-columns: minmax(0, 1fr) minmax(5.5rem, 7rem);
+}
+
+.blankvpn .bv-tor-endpoint-fields > label,
+.blankvpn .bv-tor-endpoint-fields .form-control {
+    min-width: 0;
+    width: 100%;
+}
+
 .blankvpn .bv-inline-form {
     display: flex;
     flex-wrap: wrap;

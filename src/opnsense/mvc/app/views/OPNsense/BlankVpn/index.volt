@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.96" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.96" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.100" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.100" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -477,7 +477,7 @@
                 <section class="bv-panel" aria-labelledby="bv-tor-lan-title">
                     <h3 id="bv-tor-lan-title">Local Wi-Fi</h3>
                     <p id="bv-tor-lan-status" role="status" aria-live="polite"></p>
-                    <div class="bv-fields">
+                    <div class="bv-fields bv-tor-endpoint-fields">
                         <label>SOCKS5 host <input id="bv-tor-lan-host" class="form-control" readonly aria-label="Local Wi-Fi SOCKS5 host"></label>
                         <label>Port <input id="bv-tor-lan-port" class="form-control" readonly aria-label="Local Wi-Fi SOCKS5 port"></label>
                     </div>
@@ -490,7 +490,7 @@
                 <section class="bv-panel" aria-labelledby="bv-tor-tailnet-title">
                     <h3 id="bv-tor-tailnet-title">Tailscale</h3>
                     <p id="bv-tor-tailnet-status" role="status" aria-live="polite"></p>
-                    <div class="bv-fields">
+                    <div class="bv-fields bv-tor-endpoint-fields">
                         <label>SOCKS5 host <input id="bv-tor-tailnet-host" class="form-control" readonly aria-label="Tailscale SOCKS5 host"></label>
                         <label>Port <input id="bv-tor-tailnet-port" class="form-control" readonly aria-label="Tailscale SOCKS5 port"></label>
                     </div>
