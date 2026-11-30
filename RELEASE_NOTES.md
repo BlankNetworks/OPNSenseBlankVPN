@@ -1,3 +1,8 @@
+## 0.8.102
+
+- Keep TLS 1.3 available in protected WireGuard health probes while using an X25519 key exchange to avoid oversized ClientHello packets on paths with a smaller MTU. A Proton tunnel that handshakes and carries traffic can otherwise show Fail when the router's probe receives `Message too long`.
+- Confirmed on the R86S that the Canada Proton tunnel completed a handshake and protected HTTPS returned 200 with this probe setting. The firewall recorded bidirectional traffic through the selected WireGuard interface.
+
 ## 0.8.101
 
 - Read a selected WireGuard `.conf` file again when importing or replacing a tunnel, so stale text in the form cannot override the uploaded file.
