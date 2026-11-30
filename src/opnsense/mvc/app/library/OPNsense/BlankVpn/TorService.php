@@ -80,6 +80,9 @@ final class TorService
         }
         $general = new General();
         $relay = new Relay();
+        $lan = self::lanEndpoint();
+        $lanConfigured = self::lanConfigured($general);
+        $tailnet = self::tailnetEndpoint((int)(string)$general->socks_listen_port);
         $running = str_contains((new Backend())->configdRun('tor status', false, 8), 'is running');
         $control = $running ? self::controlStatus($general) : [];
         $exitCountry = self::exitCountry();
@@ -93,8 +96,118 @@ final class TorService
             'bootstrapProgress' => $control['bootstrapProgress'] ?? null,
             'orReachable' => $control['orReachable'] ?? null,
             'exitCountry' => $exitCountry,
-            'exitCountryApplied' => $running ? self::activeExitCountry($general) === $exitCountry : false
+            'exitCountryApplied' => $running ? self::activeExitCountry($general) === $exitCountry : false,
+            'lanSocksConfigured' => $lanConfigured,
+            'lanSocksEnabled' => $running && $lanConfigured && $lan['host'] !== '',
+            'lanSocksHost' => $lan['host'], 'lanSocksNetwork' => $lan['network'],
+            'lanSocksPort' => (int)(string)$general->socks_listen_port,
+            'lanLinkUp' => $lan['linkUp'],
+            'tailnetSocksEnabled' => $running && $tailnet['enabled'],
+            'tailnetSocksHost' => $tailnet['host'], 'tailnetSocksPort' => 19050
         ];
+    }
+
+    private static function lanEndpoint(): array
+    {
+        $lan = Config::getInstance()->object()->interfaces->lan ?? null;
+        $host = (string)($lan->ipaddr ?? '');
+        $prefix = (int)($lan->subnet ?? 0);
+        if (!filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || $prefix < 8 || $prefix > 30) {
+            return ['host' => '', 'network' => '', 'linkUp' => null];
+        }
+        $mask = (0xffffffff << (32 - $prefix)) & 0xffffffff;
+        $interface = (string)($lan->if ?? '');
+        $details = preg_match('/^[a-zA-Z0-9_.-]{1,16}$/D', $interface) === 1
+            ? self::shortCommand(['/sbin/ifconfig', $interface]) : null;
+        $linkUp = is_string($details) && str_contains($details, 'status: active') ? true :
+            (is_string($details) && str_contains($details, 'status: no carrier') ? false : null);
+        return ['host' => $host, 'network' => long2ip((int)ip2long($host) & $mask) . '/' . $prefix,
+            'linkUp' => $linkUp];
+    }
+
+    private static function lanConfigured(General $general): bool
+    {
+        return in_array('lan', explode(',', (string)$general->socks_listen_ip), true);
+    }
+
+    private static function tailnetEndpoint(int $socksPort): array
+    {
+        $result = ['enabled' => false, 'host' => ''];
+        if (!is_executable('/usr/local/bin/tailscale')) {
+            return $result;
+        }
+        $ip = trim(self::shortCommand(['/usr/local/bin/tailscale', 'ip', '-4']) ?? '');
+        if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $result['host'] = $ip;
+        }
+        $raw = self::shortCommand(['/usr/local/bin/tailscale', 'serve', 'status', '--json']);
+        $status = is_string($raw) ? json_decode($raw, true) : null;
+        $target = is_array($status) ? ($status['TCP']['19050']['TCPForward'] ?? '') : '';
+        $result['enabled'] = $result['host'] !== '' && $socksPort > 0 &&
+            $target === '127.0.0.1:' . $socksPort;
+        return $result;
+    }
+
+    private static function shortCommand(array $command): ?string
+    {
+        $pipes = [];
+        $process = @proc_open(['/bin/timeout', '4', ...$command],
+            [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
+            $pipes);
+        if (!is_resource($process)) {
+            return null;
+        }
+        $output = stream_get_contents($pipes[1], 8192);
+        fclose($pipes[1]);
+        return proc_close($process) === 0 && is_string($output) ? $output : null;
+    }
+
+    public static function setLanAccess(bool $enabled): array
+    {
+        self::requirePlugin();
+        if ($enabled && !self::clientEnabled()) {
+            throw new DomainException('Enable Tor before allowing local Wi-Fi access.');
+        }
+        $general = new General();
+        $listeners = array_filter(explode(',', (string)$general->socks_listen_ip));
+        if (array_diff($listeners, ['lan']) !== []) {
+            throw new DomainException('Tor already listens on another interface. Review Services → Tor → General before changing LAN access.');
+        }
+        $lan = self::lanEndpoint();
+        if ($enabled && $lan['network'] === '') {
+            throw new DomainException('Configure a static IPv4 address and subnet for the OPNsense LAN interface first.');
+        }
+        $model = new BlankVpn();
+        $policy = self::loopbackSocksPolicy();
+        $oldId = (string)$model->tor->lanSocksPolicyId;
+        if ($oldId !== '') {
+            foreach ($policy->policy->iterateItems() as $id => $row) {
+                if ((string)$id === $oldId) {
+                    $policy->policy->del($oldId);
+                    break;
+                }
+            }
+        }
+        $model->tor->lanSocksPolicyId = '';
+        $model->tor->lanSocksNetwork = '';
+        if ($enabled) {
+            $row = $policy->policy->add();
+            $row->enabled = '1';
+            $row->type = 'v4';
+            $row->network = $lan['network'];
+            $row->action = 'accept';
+            $model->tor->lanSocksPolicyId = (string)$row->getAttribute('uuid');
+            $model->tor->lanSocksNetwork = $lan['network'];
+        }
+        $general->socks_listen_ip = $enabled ? 'lan' : '';
+        self::prepareGeneral($general);
+        self::ensureControlKey($general);
+        self::saveModels($general, socksPolicy: $policy, blankVpn: $model);
+        self::apply((string)$general->enabled === '1');
+        if (self::clientEnabled()) {
+            self::reconcileExitCountry(true);
+        }
+        return self::status();
     }
 
     private static function controlStatus(General $general): array
@@ -146,6 +259,9 @@ final class TorService
             throw new DomainException('Remove Tor from saved routing rules and Group Lists before disabling it.');
         }
         $general = new General();
+        if (!$enabled && self::lanConfigured($general)) {
+            throw new DomainException('Disable local Wi-Fi Tor access before disabling Tor.');
+        }
         $host = self::hostConfig()['enabled'];
         $port = (int)(string)$general->socks_listen_port;
         if ($port < 1 || $port > 65535) {
@@ -482,9 +598,9 @@ final class TorService
     }
 
     private static function saveModels(General $general, ?Relay $relay = null, ?ACLExitPolicy $policy = null,
-        ?ACLSocksPolicy $socksPolicy = null): void
+        ?ACLSocksPolicy $socksPolicy = null, ?BlankVpn $blankVpn = null): void
     {
-        foreach ([$general, $relay, $policy, $socksPolicy] as $model) {
+        foreach ([$general, $relay, $policy, $socksPolicy, $blankVpn] as $model) {
             if ($model !== null && $model->performValidation()->count() !== 0) {
                 throw new DomainException('OPNsense rejected the Tor settings.');
             }
@@ -496,6 +612,7 @@ final class TorService
             $relay?->serializeToConfig();
             $policy?->serializeToConfig();
             $socksPolicy?->serializeToConfig();
+            $blankVpn?->serializeToConfig();
             $config->save(['description' => 'Blank VPN & Proxy Tor settings changed']);
         } finally {
             $config->unlock();

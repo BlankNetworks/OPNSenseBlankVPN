@@ -1,3 +1,9 @@
+## 0.8.97 (draft)
+
+- Show separate Local Wi-Fi and Tailscale SOCKS5 endpoints in TOR Login for any SOCKS5-capable app, including access status, host, port, credentials, and a short Blank Browser example. Label the loopback address as router internal only.
+- Add an explicit LAN access control that binds Tor's existing SOCKS port to OPNsense LAN and accepts only the configured LAN IPv4 subnet in Tor's SOCKS policy. Keep the Tailscale Serve forward separate and tailnet-only.
+- Confirm DuckDuckGo's HTTPS onion through the router and a Tailscale-connected iPhone in Blank Browser Standard and Private tabs. With the SOCKS forward disabled, fresh browser requests in both tabs failed instead of connecting directly. A router reboot restored the LAN listener, Tor access policy, and Tailscale forward; the Tailscale onion path passed again after Tor bootstrapped. The LAN port has no carrier, so a Wi-Fi client test remains open.
+
 ## 0.8.96
 
 - Add TOR Login after Proxy Login. Enable the OPNsense Tor client independently of exit hosting, check the Tor exit from the router, and select its route for local devices, Tailscale peers, Group Lists, and Multi-Path.

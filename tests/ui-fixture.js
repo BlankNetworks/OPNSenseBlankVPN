@@ -67,7 +67,10 @@ const reply = {
         protocol:'socks5', legacy:true, sources:['feed-1'], options:{udp:true, tls:{serverName:'proxy.example.test'}}}], feeds:[{id:'feed-1', name:'Test feed', count:1, auto:true, usage:{upload:1024,download:1024,total:1048576,expire:1798761600}}]},
     torStatus: {ok:true, installed:true, clientEnabled:false, hostEnabled:false, running:false,
         bootstrapProgress:null, orReachable:null, socksPort:9050, orPort:9001, exitCountry:'', exitCountryApplied:false,
-        nickname:'', contact:'', address:'', bandwidth:2048},
+        nickname:'', contact:'', address:'', bandwidth:2048,
+        lanSocksConfigured:false, lanSocksEnabled:false, lanSocksHost:'192.0.2.1',
+        lanSocksNetwork:'192.0.2.0/24', lanSocksPort:9050, lanLinkUp:true,
+        tailnetSocksEnabled:false, tailnetSocksHost:'100.64.0.42', tailnetSocksPort:19050},
     checkTor: {ok:true, connected:true, exitIp:'198.51.100.25', message:'Tor connection confirmed.'},
     importProxies: {ok:true, imported:1, skipped:0},
     mullvadAccountStatus: {ok:true, devices:[{name:'Test router'}], maxDevices:5, availableSlots:1, canAddDevices:true},
@@ -101,6 +104,7 @@ window.jQuery.ajax = async (request) => {
         reply.torStatus.exitCountry = data.exitCountry;
         reply.torStatus.exitCountryApplied = data.enabled;
         reply.torStatus.running = data.enabled || reply.torStatus.hostEnabled;
+        reply.torStatus.tailnetSocksEnabled = data.enabled;
         reply.torStatus.bootstrapProgress = reply.torStatus.running ? 100 : null;
         reply.proxyCatalog.nodes = reply.proxyCatalog.nodes.filter(node => node.provider !== 'tor');
         reply.dashboard.profiles = reply.dashboard.profiles.filter(profile => profile.provider !== 'tor');
@@ -109,6 +113,11 @@ window.jQuery.ajax = async (request) => {
                 protocol:'socks5', host:'127.0.0.1', port:9050});
             reply.dashboard.profiles.push({id:'proxy-tor-node', name:'Tor network', provider:'tor', kind:'proxy', node:'tor-node'});
         }
+        return {ok:true};
+    }
+    if (action === 'setTorLanAccess') {
+        reply.torStatus.lanSocksConfigured = data.enabled;
+        reply.torStatus.lanSocksEnabled = data.enabled && reply.torStatus.running;
         return {ok:true};
     }
     if (action === 'setTorHost') {
@@ -500,6 +509,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('tor-check').click();
     await wait();
     assert(bv('tor-check-status').textContent.includes('198.51.100.25'), 'The Tor connection check must report the verified exit IP.');
+    assert(bv('tor-lan-status').textContent.includes('Disabled') &&
+        bv('tor-lan-host').value === '192.0.2.1' && bv('tor-lan-port').value === '9050' &&
+        bv('tor-lan-network').textContent.includes('192.0.2.0/24') &&
+        bv('tor-tailnet-status').textContent.includes('tailnet only') &&
+        bv('tor-tailnet-host').value === '100.64.0.42' && bv('tor-tailnet-port').value === '19050' &&
+        bv('tor-internal-endpoint').textContent === '127.0.0.1:9050',
+        'Tor browser setup must identify LAN, Tailscale and router-only SOCKS endpoints separately.');
+    bv('tor-lan-enable').click();
+    bv('tor-lan-save').click();
+    await wait();
+    assert(requests.some(x => x.action === 'setTorLanAccess' && x.data.enabled === true) &&
+        bv('tor-lan-status').textContent === 'Enabled', 'LAN SOCKS access must be explicitly enabled.');
+    bv('tor-lan-enable').click();
+    bv('tor-lan-save').click();
+    await wait();
+    assert(requests.some(x => x.action === 'setTorLanAccess' && x.data.enabled === false) &&
+        bv('tor-lan-status').textContent === 'Disabled', 'LAN SOCKS access must be removable.');
     document.querySelector('[data-bv-section="groups"]').click();
     await wait();
     assert([...bv('group-vpn-list').querySelectorAll('[data-group-choice]')].some(item => item.value === 'proxy-tor-node') &&

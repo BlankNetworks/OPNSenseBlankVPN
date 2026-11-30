@@ -1,10 +1,12 @@
 <model>
     <mount>//OPNsense/BlankVpn</mount>
-    <version>1.15.0</version>
+    <version>1.16.0</version>
     <description>Blank VPN &amp; Proxy configuration and native object ownership</description>
     <items>
         <tor>
             <exitCountry type="TextField"/>
+            <lanSocksPolicyId type="TextField"/>
+            <lanSocksNetwork type="TextField"/>
         </tor>
         <settings>
             <enabled type="BooleanField"><Default>0</Default></enabled>

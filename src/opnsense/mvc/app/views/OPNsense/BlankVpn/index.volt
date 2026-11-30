@@ -466,7 +466,37 @@
             </div>
             <p id="bv-tor-check-status" role="status" aria-live="polite"></p>
             <p class="text-muted">Automatic lets Tor choose each circuit. A country narrows exit selection for new connections; Tor may have no suitable exit there, and selecting a country can reduce anonymity and reliability. This choice applies to all Blank VPN Tor routes. Check Connection confirms the current router exit IP. Tor routes TCP only; UDP is blocked.</p>
-            <p class="text-muted">For an iPhone Tailscale test, select this router as the exit node in Tailscale, then open <a href="https://check.torproject.org/api/ip" target="_blank" rel="noopener noreferrer">Tor's IP check</a> in an ordinary browser and confirm `IsTor: true`. The exit IP can differ from this router's Check Connection because Tor uses separate circuits. Safari on iPhone may reject `.onion` addresses before asking the router for DNS. A compatible browser must handle the onion name and send its request through this route; a browser that starts its own Tor connection tests a separate path.</p>
+            <p class="text-muted">Tor's IP check confirms an ordinary website exits through Tor. To test an onion site, select one of the SOCKS5 profiles below in a browser that supports onion addresses.</p>
+        </section>
+        <section class="bv-panel" aria-labelledby="bv-tor-browser-title">
+            <h2 id="bv-tor-browser-title">Tor SOCKS5 access</h2>
+            <p>Enter the host and port for your current network in a SOCKS5-capable app. Send hostname lookups through the proxy for onion sites. No username or password is required. In Blank Browser, select this SOCKS5 profile and leave <strong>Allow direct fallback if proxy fails</strong> off.</p>
+            <div class="bv-grid">
+                <section class="bv-panel" aria-labelledby="bv-tor-lan-title">
+                    <h3 id="bv-tor-lan-title">Local Wi-Fi</h3>
+                    <p id="bv-tor-lan-status" role="status" aria-live="polite"></p>
+                    <div class="bv-fields">
+                        <label>SOCKS5 host <input id="bv-tor-lan-host" class="form-control" readonly aria-label="Local Wi-Fi SOCKS5 host"></label>
+                        <label>Port <input id="bv-tor-lan-port" class="form-control" readonly aria-label="Local Wi-Fi SOCKS5 port"></label>
+                    </div>
+                    <p>Credentials: None. Use on this router's LAN Wi-Fi. Turn Tailscale off when testing this path.</p>
+                    <p id="bv-tor-lan-network" class="text-muted"></p>
+                    <label class="bv-check" data-manage-only><input id="bv-tor-lan-enable" type="checkbox"> Enable LAN access to Tor SOCKS5</label>
+                    <div class="bv-actions" data-manage-only><button id="bv-tor-lan-save" type="button" class="btn btn-default">Save LAN access</button></div>
+                    <p id="bv-tor-lan-save-status" role="status" aria-live="polite"></p>
+                </section>
+                <section class="bv-panel" aria-labelledby="bv-tor-tailnet-title">
+                    <h3 id="bv-tor-tailnet-title">Tailscale</h3>
+                    <p id="bv-tor-tailnet-status" role="status" aria-live="polite"></p>
+                    <div class="bv-fields">
+                        <label>SOCKS5 host <input id="bv-tor-tailnet-host" class="form-control" readonly aria-label="Tailscale SOCKS5 host"></label>
+                        <label>Port <input id="bv-tor-tailnet-port" class="form-control" readonly aria-label="Tailscale SOCKS5 port"></label>
+                    </div>
+                    <p>Credentials: None. Use from an authorized Tailscale device, including over cellular. Access stays within your tailnet.</p>
+                    <p id="bv-tor-tailnet-guide" class="text-muted"></p>
+                </section>
+            </div>
+            <p class="text-muted"><strong>Router internal only:</strong> <code id="bv-tor-internal-endpoint">127.0.0.1:9050</code>. Do not enter this loopback address on another device. For a real onion check, open <a href="https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/" target="_blank" rel="noopener noreferrer">DuckDuckGo's HTTPS onion</a> with the SOCKS5 profile selected.</p>
         </section>
         <section class="bv-panel" aria-labelledby="bv-tor-host-title">
             <h2 id="bv-tor-host-title">Host Exit Node</h2>

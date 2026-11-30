@@ -401,6 +401,13 @@ class ServiceController extends ApiControllerBase
         ), true, true);
     }
 
+    public function setTorLanAccessAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(
+            fn () => TorService::setLanAccess($this->flag('enabled'))
+        ), true, true);
+    }
+
     public function setTorHostAction()
     {
         return $this->respond(fn () => Operations::exclusive(function () {

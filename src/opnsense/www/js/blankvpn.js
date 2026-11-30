@@ -775,6 +775,26 @@
             byId('tor-client').checked = status.clientEnabled === true;
             byId('tor-exit-country').value = status.exitCountry || '';
             byId('tor-exit-country').disabled = !status.installed || !state.canManage;
+            byId('tor-lan-enable').checked = status.lanSocksConfigured === true;
+            byId('tor-lan-enable').disabled = !status.installed || !status.clientEnabled || !state.canManage;
+            byId('tor-lan-save').disabled = !status.installed || !status.clientEnabled || !state.canManage;
+            byId('tor-lan-status').textContent = status.lanSocksEnabled ?
+                (status.lanLinkUp === false ? 'Enabled · LAN port disconnected' : 'Enabled') :
+                status.lanSocksConfigured ? 'Configured, but Tor is stopped.' : 'Disabled';
+            byId('tor-lan-host').value = status.lanSocksHost || '';
+            byId('tor-lan-port').value = status.lanSocksPort || '';
+            byId('tor-lan-network').textContent = status.lanSocksNetwork
+                ? 'Access is limited to ' + status.lanSocksNetwork + '. The router LAN port and Wi-Fi access point must be connected.'
+                : 'Configure a static LAN IPv4 address before enabling local access.';
+            byId('tor-tailnet-status').textContent = status.tailnetSocksEnabled ? 'Enabled · tailnet only' :
+                status.tailnetSocksHost ? 'Disabled or forwarded to a different Tor port.' : 'Tailscale is not connected.';
+            byId('tor-tailnet-host').value = status.tailnetSocksHost || '';
+            byId('tor-tailnet-port').value = status.tailnetSocksPort || 19050;
+            byId('tor-tailnet-guide').textContent = status.tailnetSocksEnabled ?
+                'The router forwards this tailnet port to its internal Tor SOCKS listener.' :
+                'To enable on the router, run: tailscale serve --bg --tcp=19050 tcp://127.0.0.1:' +
+                    (status.socksPort || 9050) + ' . Then refresh this status.';
+            byId('tor-internal-endpoint').textContent = '127.0.0.1:' + (status.socksPort || 9050);
             byId('tor-host').checked = status.hostEnabled === true;
             byId('tor-host-fields').hidden = !byId('tor-host').checked;
             byId('tor-nickname').value = status.nickname || '';
@@ -3934,6 +3954,15 @@
                 await refreshTor();
                 byId('tor-check-status').textContent = '';
             }
+        });
+        byId('tor-lan-save').addEventListener('click', async (event) => {
+            const enabled = byId('tor-lan-enable').checked;
+            const done = await mutate(event.currentTarget, () => api('setTorLanAccess', {enabled}),
+                enabled ? 'Local Wi-Fi Tor access enabled.' : 'Local Wi-Fi Tor access disabled.');
+            await refreshTor();
+            byId('tor-lan-save-status').textContent = done ? (enabled ?
+                'LAN access saved. Connect the router LAN port and use the displayed host and port.' :
+                'LAN access is off.') : 'LAN access settings were not applied.';
         });
         byId('tor-host-save').addEventListener('click', async (event) => {
             const enabled = byId('tor-host').checked;
