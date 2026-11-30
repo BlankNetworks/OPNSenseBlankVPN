@@ -2113,15 +2113,37 @@ document.addEventListener('DOMContentLoaded', async () => {
         'A legacy profile must return to its imported gateway without a server directory.');
     bv('provider-manual').open = true;
     bv('import-name').value = 'Second Proton tunnel';
-    bv('import-config').value = 'second issued config';
+    const originalProtonFileText = File.prototype.text;
+    File.prototype.text = async function () {
+        if (this.name === 'incomplete.conf') return '[Interface]\nPrivateKey = *****\n';
+        if (this.name === 'proton-japan.conf') return secondProtonConfig;
+        return originalProtonFileText.call(this);
+    };
+    const shortKeyFile = new DataTransfer();
+    shortKeyFile.items.add(new File(['[Interface]\nPrivateKey = *****\n'], 'incomplete.conf'));
+    bv('import-file').files = shortKeyFile.files;
+    bv('import-file').dispatchEvent(new Event('change'));
+    await wait();
+    assert(bv('import-file-status').textContent.includes('5-character PrivateKey'),
+        'An incomplete selected file must show the key length before upload.');
+    const secondProtonConfig = pastedProtonConfig.replace('192.0.2.91', '192.0.2.92');
+    const protonFile = new DataTransfer();
+    protonFile.items.add(new File([secondProtonConfig], 'proton-japan.conf'));
+    bv('import-file').files = protonFile.files;
+    bv('import-file').dispatchEvent(new Event('change'));
+    await wait();
+    assert(bv('import-file-status').textContent.includes('length looks complete'),
+        'File selection must report key length without showing its value.');
+    bv('import-config').value = 'PrivateKey = *****';
     bv('proton-import-ipv4').checked = true;
     bv('provider-import').requestSubmit();
     await wait();
+    File.prototype.text = originalProtonFileText;
     assert(bv('proton-profile').options.length === 3 && bv('proton-profile').value === 'proton-wg2' &&
         requests.some(x => x.action === 'importProfile' && x.data.name === 'Second Proton tunnel' &&
-            x.data.ipv4Only === '1' && !x.data.server) &&
+            x.data.config === secondProtonConfig && x.data.ipv4Only === '1' && !x.data.server) &&
         [...bv('network-profile').options].filter(option => ['proton-wg','proton-wg2'].includes(option.value)).length === 2,
-        'A second Proton configuration must create its own tunnel and assignments.');
+        'A selected Proton file must override stale textarea contents and create its own tunnel.');
     bv('proton-credentials').open = true;
     bv('proton-replace-config').value = 'wrong-target draft';
     bv('proton-profile').value = 'proton-wg';
@@ -2135,12 +2157,26 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(bv('proton-replace-error').textContent.includes('valid Proton configuration') && bv('proton-credentials').open,
         'Invalid replacement credentials must show a field error.');
-    bv('proton-replace-config').value = 'replacement issued config';
+    const replacementConfig = pastedProtonConfig.replace('192.0.2.91', '192.0.2.93');
+    const replacementFile = new DataTransfer();
+    replacementFile.items.add(new File([replacementConfig], 'proton-replacement.conf'));
+    bv('proton-replace-file').files = replacementFile.files;
+    const originalReplacementText = File.prototype.text;
+    File.prototype.text = async function () {
+        if (this.name === 'proton-replacement.conf') return replacementConfig;
+        return originalReplacementText.call(this);
+    };
+    bv('proton-replace-file').dispatchEvent(new Event('change'));
+    await wait();
+    assert(bv('proton-replace-file-status').textContent.includes('length looks complete'),
+        'Replacement file selection must report key length without showing its value.');
+    bv('proton-replace-config').value = 'PrivateKey = *****';
     bv('proton-replace-ipv4').checked = true;
     bv('proton-replace').requestSubmit();
     await wait();
+    File.prototype.text = originalReplacementText;
     assert(requests.some(x => x.action === 'replaceProtonProfile' && x.data.profile === 'proton-wg' &&
-        x.data.config === 'replacement issued config' && x.data.ipv4Only === '1' && !x.data.server) &&
+        x.data.config === replacementConfig && x.data.ipv4Only === '1' && !x.data.server) &&
         bv('proton-replace-config').value === '' && bv('proton-profile').value === 'proton-wg' &&
         bv('proton-profile').options.length === 3 && !bv('proton-credentials').open,
         'Replacing a Proton config must preserve the tunnel name and use the new file’s server.');
