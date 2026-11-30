@@ -54,7 +54,7 @@
                 <node type="TextField"><Required>Y</Required></node>
                 <core type="TextField"><Required>Y</Required></core>
                 <protocol type="TextField"><Required>Y</Required></protocol>
-                <slot type="IntegerField"><MinimumValue>0</MinimumValue><MaximumValue>7</MaximumValue><Required>Y</Required></slot>
+                <slot type="IntegerField"><MinimumValue>0</MinimumValue><MaximumValue>11</MaximumValue><Required>Y</Required></slot>
             </route>
         </proxyRoutes>
         <assignments>

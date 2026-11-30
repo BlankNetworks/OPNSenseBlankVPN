@@ -10,6 +10,7 @@
 - Normalize fresh os-tor 1.10 log levels to its accepted `notice` value before saving Tor settings. Its declared `notifications` default otherwise fails model validation on a new installation.
 - Add Tor SOCKS access rules for `127.0.0.1/32` and `::1/128` when enabling the client. A newly installed os-tor plugin otherwise generates a deny-all SOCKS policy even after reaching 100% bootstrap.
 - Give Tor a dedicated proxy tunnel slot so selecting a Tor route does not remove one of eight saved proxy servers. Keep the two short-lived proxy test slots separate.
+- Allow Tor's dedicated slot in the OPNsense settings model. The old 0–7 model limit rejected a Tailscale device assignment before it could save.
 - Accept FreeBSD `pkg create`'s numeric archive owner placeholder only when payload entries still name `root:wheel`; this lets the native build verify without relaxing file content, mode, or manifest checks.
 
 ## 0.8.95

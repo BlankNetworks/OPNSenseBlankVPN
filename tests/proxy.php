@@ -280,6 +280,11 @@ $dedicatedTor = ProxyRuntime::route('tor-exit', ProxyRuntime::TOR_SLOT, ProxyCat
 assertProxy($dedicatedTor['interface'] === 'tun211' && $dedicatedTor['dnsPort'] === 46671 &&
     $dedicatedTor['socksPort'] === 47231,
     'Tor has a dedicated route with ports outside the eight saved proxy slots.');
+$routeSchema = file_get_contents(__DIR__ . '/../src/opnsense/mvc/app/models/OPNsense/BlankVpn/BlankVpn.xml');
+assertProxy(is_string($routeSchema) &&
+    preg_match('/<proxyRoutes>.*?<slot type="IntegerField">.*?<MaximumValue>(\d+)<\/MaximumValue>.*?<\/slot>/s',
+        $routeSchema, $slotLimit) === 1 && (int)$slotLimit[1] >= ProxyRuntime::TOR_SLOT,
+    'The OPNsense route model must allow the dedicated Tor slot before saving an assignment.');
 $testSlots = (new ReflectionClassConstant(ProxyRuntime::class, 'TEST_SLOTS'))->getValue();
 $testRoutes = array_map(static fn (int $slot): array => ProxyRuntime::route(
     'proxy-test', $slot, str_repeat('a', 64), 'test', 'mihomo', 'ss'
