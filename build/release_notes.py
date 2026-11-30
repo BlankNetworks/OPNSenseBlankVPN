@@ -114,7 +114,7 @@ def main():
     args = parser.parse_args()
     notes = (ROOT / "RELEASE_NOTES.md").read_text(encoding="utf-8").strip()
     print(f"# Blank VPN & Proxy {VERSION}\n\n"
-          f"This lab prerelease targets OPNsense Community Edition {SERIES} and bundles the proxy runtimes. "
+          f"This public testing release targets OPNsense Community Edition {SERIES} and bundles the proxy runtimes. "
           "The ARM64 package requires a compatible community OPNsense build. "
           "Live forwarding, core rollback, and tunnel-drop behavior still need lab validation.\n")
     print(install_instructions(args.dist, args.repository))

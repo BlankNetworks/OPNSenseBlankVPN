@@ -1,4 +1,4 @@
-## 0.8.97 (draft)
+## 0.8.97
 
 - Show separate Local Wi-Fi and Tailscale SOCKS5 endpoints in TOR Login for any SOCKS5-capable app, including access status, host, port, credentials, and a short Blank Browser example. Label the loopback address as router internal only.
 - Add an explicit LAN access control that binds Tor's existing SOCKS port to OPNsense LAN and accepts only the configured LAN IPv4 subnet in Tor's SOCKS policy. Keep the Tailscale Serve forward separate and tailnet-only.
