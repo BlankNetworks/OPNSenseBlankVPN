@@ -2079,13 +2079,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         !document.getElementById('bv-proton-replace-gateway'),
         'Proton location changes must require a new configuration, without endpoint override controls.');
     bv('import-name').value = 'Proton router';
-    bv('import-config').value = '[Interface]';
+    const pastedProtonConfig = '[Interface]\nPrivateKey = ' + btoa('a'.repeat(32)) +
+        '\nAddress = 10.2.0.2/32\nDNS = 10.2.0.1\n[Peer]\nPublicKey = ' + btoa('b'.repeat(32)) +
+        '\nAllowedIPs = 0.0.0.0/0, ::/0\nEndpoint = 192.0.2.91:51820\n';
+    bv('import-config').value = pastedProtonConfig;
     bv('provider-import').requestSubmit();
     await wait();
     assert(!bv('proton-form').hidden && bv('proton-profile').value === 'proton-wg' &&
         bv('proton-profile').options.length === 2 && !bv('proton-remove').disabled &&
-        requests.some(x => x.action === 'importProfile' && x.data.provider === 'proton' && !x.data.server),
-        'Uploaded Proton configuration must keep its own server and exclude native exits.');
+        requests.some(x => x.action === 'importProfile' && x.data.provider === 'proton' &&
+            x.data.config === pastedProtonConfig && !x.data.server),
+        'Pasted Proton configuration must reach the router unchanged and exclude native exits.');
     reply.dashboard.profiles.find(profile => profile.id === 'proton-wg').protonCanRestore = true;
     reply.dashboard.profiles.find(profile => profile.id === 'proton-wg').providerServer = 'Previously switched gateway';
     bv('refresh').click();

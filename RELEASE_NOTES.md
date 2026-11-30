@@ -1,3 +1,8 @@
+## 0.8.99
+
+- Identify whether a pasted or uploaded WireGuard configuration has a missing or malformed PrivateKey, PublicKey, or PresharedKey, without displaying key material. Keep the complete text in the form after a failed import so it can be corrected or replaced with the downloaded `.conf` file.
+- Verify in the browser fixture that a pasted Proton configuration, including both key fields and IPv4-only `AllowedIPs`, reaches the router API unchanged.
+
 ## 0.8.98
 
 - Import Proton WireGuard files that advertise IPv6 in AllowedIPs but provide only an IPv4 tunnel address. Configure the tunnel for IPv4 only and explain the Kill Switch needed to block IPv6 fallback.
