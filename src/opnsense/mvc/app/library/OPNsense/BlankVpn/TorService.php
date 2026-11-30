@@ -71,14 +71,55 @@ final class TorService
         $general = new General();
         $relay = new Relay();
         $running = str_contains((new Backend())->configdRun('tor status', false, 8), 'is running');
+        $control = $running ? self::controlStatus($general) : [];
         return [
             'installed' => true, 'clientEnabled' => self::clientEnabled(),
             'hostEnabled' => (string)$relay->enabled === '1' && (string)$relay->exitenabled === '1',
             'running' => $running, 'socksPort' => (int)(string)$general->socks_listen_port,
             'orPort' => (int)(string)$relay->port, 'nickname' => (string)$relay->nick,
             'contact' => (string)$relay->contact_info, 'address' => (string)$relay->address,
-            'bandwidth' => (int)(string)$relay->bandwithrate
+            'bandwidth' => (int)(string)$relay->bandwithrate,
+            'bootstrapProgress' => $control['bootstrapProgress'] ?? null,
+            'orReachable' => $control['orReachable'] ?? null
         ];
+    }
+
+    private static function controlStatus(General $general): array
+    {
+        $port = (int)(string)$general->control_port;
+        $password = (string)$general->control_port_password;
+        if ($port < 1 || $port > 65535 || $password === '') {
+            return [];
+        }
+        $socket = @stream_socket_client('tcp://127.0.0.1:' . $port, $errno, $error, 2);
+        if ($socket === false) {
+            return [];
+        }
+        try {
+            stream_set_timeout($socket, 2);
+            fwrite($socket, 'AUTHENTICATE ' . json_encode($password, JSON_THROW_ON_ERROR) . "\r\n");
+            if (!str_starts_with((string)fgets($socket), '250 ')) {
+                return [];
+            }
+            fwrite($socket, "GETINFO status/bootstrap-phase status/reachability-succeeded/or\r\n");
+            $result = [];
+            for ($lineNumber = 0; $lineNumber < 8; $lineNumber++) {
+                $line = fgets($socket, 4096);
+                if ($line === false || str_starts_with($line, '250 ')) {
+                    break;
+                }
+                if (str_starts_with($line, '250-status/bootstrap-phase=') &&
+                    preg_match('/\bPROGRESS=(\d{1,3})\b/', $line, $match) === 1) {
+                    $result['bootstrapProgress'] = min(100, (int)$match[1]);
+                }
+                if (preg_match('/^250-status\/reachability-succeeded\/or=([01])\r?\n$/', $line, $match) === 1) {
+                    $result['orReachable'] = $match[1] === '1';
+                }
+            }
+            return $result;
+        } finally {
+            fclose($socket);
+        }
     }
 
     public static function setClient(bool $enabled): array

@@ -66,7 +66,8 @@ const reply = {
     proxyCatalog: {nodes:[{id:'proxy-1', name:'Example proxy', serverName:'Example proxy', host:'192.0.2.9', port:1080, core:'mihomo',
         protocol:'socks5', legacy:true, sources:['feed-1'], options:{udp:true, tls:{serverName:'proxy.example.test'}}}], feeds:[{id:'feed-1', name:'Test feed', count:1, auto:true, usage:{upload:1024,download:1024,total:1048576,expire:1798761600}}]},
     torStatus: {ok:true, installed:true, clientEnabled:false, hostEnabled:false, running:false,
-        socksPort:9050, orPort:9001, nickname:'', contact:'', address:'', bandwidth:2048},
+        bootstrapProgress:null, orReachable:null, socksPort:9050, orPort:9001,
+        nickname:'', contact:'', address:'', bandwidth:2048},
     checkTor: {ok:true, connected:true, exitIp:'198.51.100.25', message:'Tor connection confirmed.'},
     importProxies: {ok:true, imported:1, skipped:0},
     mullvadAccountStatus: {ok:true, devices:[{name:'Test router'}], maxDevices:5, availableSlots:1, canAddDevices:true},
@@ -98,6 +99,7 @@ window.jQuery.ajax = async (request) => {
     if (action === 'setTorClient') {
         reply.torStatus.clientEnabled = data.enabled;
         reply.torStatus.running = data.enabled || reply.torStatus.hostEnabled;
+        reply.torStatus.bootstrapProgress = reply.torStatus.running ? 100 : null;
         reply.proxyCatalog.nodes = reply.proxyCatalog.nodes.filter(node => node.provider !== 'tor');
         reply.dashboard.profiles = reply.dashboard.profiles.filter(profile => profile.provider !== 'tor');
         if (data.enabled) {
@@ -109,6 +111,7 @@ window.jQuery.ajax = async (request) => {
     }
     if (action === 'setTorHost') {
         Object.assign(reply.torStatus, {hostEnabled:data.enabled, running:data.enabled || reply.torStatus.clientEnabled,
+            orReachable:data.enabled ? false : null,
             nickname:data.nickname, contact:data.contact, address:data.address, orPort:Number(data.port),
             bandwidth:Number(data.bandwidth)});
         return {ok:true};
@@ -483,7 +486,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('tor-save').click();
     await wait();
     assert(requests.some(x => x.action === 'setTorClient' && x.data.enabled === true) &&
-        bv('tor-client').checked && !bv('tor-host').checked, 'Enabling Tor routing must leave exit hosting off.');
+        bv('tor-client').checked && !bv('tor-host').checked && bv('tor-status').textContent.includes('100% bootstrapped'),
+        'Enabling Tor routing must leave exit hosting off and show bootstrap progress.');
+    const statusChecks = requests.filter(x => x.action === 'torStatus').length;
+    bv('tor-refresh').click();
+    await wait();
+    assert(requests.filter(x => x.action === 'torStatus').length > statusChecks,
+        'TOR Login must allow a fresh bootstrap check without reloading the page.');
     bv('tor-check').click();
     await wait();
     assert(bv('tor-check-status').textContent.includes('198.51.100.25'), 'The Tor connection check must report the verified exit IP.');
@@ -502,7 +511,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('tor-host-save').click();
     await wait();
     assert(requests.some(x => x.action === 'setTorHost' && x.data.enabled === true && x.data.acknowledged === true) &&
-        bv('tor-client').checked && bv('tor-host').checked, 'Exit hosting must be independent from Tor client routing.');
+        bv('tor-client').checked && bv('tor-host').checked &&
+        bv('tor-host-activity').textContent.includes('not confirmed'),
+        'Exit hosting must be independent from Tor client routing and report reachability honestly.');
     bv('tor-host').click();
     bv('tor-host-save').click();
     await wait();

@@ -762,7 +762,15 @@
             const status = state.tor;
             if (!status) return;
             byId('tor-status').textContent = !status.installed ? status.message :
-                status.running ? 'Tor service is running.' : 'Tor service is stopped or still starting.';
+                !status.running ? 'Tor service is stopped or still starting.' :
+                status.bootstrapProgress === 100 ? 'Tor is ready (100% bootstrapped). Check Connection to confirm the current exit IP.' :
+                Number.isInteger(status.bootstrapProgress) ? 'Tor is connecting (' + status.bootstrapProgress + '% bootstrapped).' :
+                'Tor service is running. Bootstrap status is unavailable.';
+            byId('tor-host-activity').textContent = !status.installed || !status.hostEnabled ? 'Exit hosting is off.' :
+                !status.running ? 'Exit hosting is configured, but Tor is stopped.' :
+                status.orReachable === true ? 'Tor confirms the relay port is reachable.' :
+                status.orReachable === false ? 'Tor has not confirmed the relay port is reachable. Check the upstream port forward.' :
+                'Tor relay reachability is unavailable.';
             byId('tor-client').checked = status.clientEnabled === true;
             byId('tor-host').checked = status.hostEnabled === true;
             byId('tor-host-fields').hidden = !byId('tor-host').checked;
@@ -776,6 +784,7 @@
             byId('tor-host').disabled = !status.installed || !state.canManage;
             byId('tor-host-save').disabled = !status.installed || !state.canManage;
             byId('tor-check').disabled = !status.installed || !status.clientEnabled;
+            byId('tor-refresh').disabled = !status.installed;
         }
 
         function refreshTor() {
@@ -3950,6 +3959,7 @@
                 control.disabled = false;
             }
         });
+        byId('tor-refresh').addEventListener('click', () => { void refreshTor(); });
         byId('group-add').addEventListener('click', () => {
             const additions = [...root.querySelectorAll('[data-group-choice]:checked')].map((input) => input.value);
             state.groupDraft.members = [...new Set([...state.groupDraft.members, ...additions])];

@@ -448,13 +448,16 @@
             <div class="bv-actions" data-manage-only>
                 <button id="bv-tor-save" type="button" class="btn btn-primary">Save</button>
                 <button id="bv-tor-check" type="button" class="btn btn-default">Check Connection</button>
+                <button id="bv-tor-refresh" type="button" class="btn btn-default">Refresh status</button>
             </div>
             <p id="bv-tor-check-status" role="status" aria-live="polite"></p>
-            <p class="text-muted">Tor routes TCP only. UDP cannot use this route and is blocked. Select Tor in Local Network, Tailscale Network, or Multi-Path.</p>
+            <p class="text-muted">Tor builds circuits and chooses relays and exits automatically; there is no server list to select. Check Connection confirms the router's current Tor exit. Assign Tor in Local Network, Tailscale Network, or Multi-Path, then test from that device. Tor routes TCP only; UDP is blocked.</p>
         </section>
         <section class="bv-panel" aria-labelledby="bv-tor-host-title">
             <h2 id="bv-tor-host-title">Host Exit Node</h2>
-            <p class="text-muted">The Tor Project advises against running an exit relay at home. Exit traffic and abuse reports use your public IP. Use a public address and forward the relay port from any upstream modem. This page limits exit traffic to TCP ports 80 and 443; it cannot verify external reachability. <a href="https://community.torproject.org/relay/setup/exit/" target="_blank" rel="noopener noreferrer">Tor exit guide</a></p>
+            <p class="text-muted">The Tor Project advises against running an exit relay at home. Exit traffic and abuse reports use your public IP. Use a public address and forward the relay port from any upstream modem. This page limits exit traffic to TCP ports 80 and 443 and shows Tor's relay-port reachability result. <a href="https://community.torproject.org/relay/setup/exit/" target="_blank" rel="noopener noreferrer">Tor exit guide</a></p>
+            <p id="bv-tor-host-activity" role="status" aria-live="polite"></p>
+            <p class="text-muted">Tor does not report a reliable number of people using an exit relay. One person can open many connections, so this page does not show a misleading user count.</p>
             <label class="bv-check" data-manage-only><input id="bv-tor-host" type="checkbox"> Host Exit Node</label>
             <div id="bv-tor-host-fields" class="bv-fields" data-manage-only hidden>
                 <label>Relay nickname <input id="bv-tor-nickname" class="form-control" maxlength="19" autocomplete="off"></label>
