@@ -10,7 +10,7 @@ final class DeviceIdentity
      * Index configured DHCP reservations. A reservation is a configuration binding.
      * Runtime PF rules still match IP addresses, and cannot authenticate an Ethernet sender.
      */
-    public static function index(array $reservations): array
+    public static function index(array $reservations, array $assignments = []): array
     {
         $addresses = [];
         $owners = [];
@@ -29,8 +29,22 @@ final class DeviceIdentity
         $index = [];
         foreach ($addresses as $owner => $candidates) {
             $ip = array_key_first($candidates);
-            if (count($candidates) === 1 && count($owners[$ip]) === 1) {
+            if (count($candidates) === 1 && (count($owners[$ip]) === 1 ||
+                self::approvedOwners(array_keys($owners[$ip]), $assignments))) {
                 $index[$owner] = $ip;
+            }
+        }
+        foreach ($assignments as $assignment) {
+            if (!self::isLan($assignment) || !Policy::bindsMac($assignment) ||
+                count(self::macs($assignment)) !== 2) {
+                continue;
+            }
+            $pair = array_map(static fn (string $mac): string =>
+                (string)($assignment['interface'] ?? '') . '/' . $mac, self::macs($assignment));
+            if (count(array_intersect($pair, array_keys($addresses))) > count(array_intersect($pair, array_keys($index)))) {
+                foreach ($pair as $owner) {
+                    unset($index[$owner]);
+                }
             }
         }
         return $index;
@@ -45,7 +59,7 @@ final class DeviceIdentity
      * Suppress bindings contradicted by a live DHCP observation, indexed by interface/IP.
      * An absent claim cannot prove ownership, but preserves the configured reservation.
      */
-    public static function filterReservations(array $reservations, array $leaseClaims): array
+    public static function filterReservations(array $reservations, array $leaseClaims, array $assignments = []): array
     {
         if ($leaseClaims === []) {
             return $reservations;
@@ -53,7 +67,7 @@ final class DeviceIdentity
 
         // Resolve configuration ambiguity first. Removing one conflicting row must not
         // make the other row an eligible reservation.
-        $index = self::index($reservations);
+        $index = self::index($reservations, $assignments);
         $filtered = [];
         foreach ($reservations as $row) {
             $interface = (string)($row['interface'] ?? '');
@@ -69,8 +83,17 @@ final class DeviceIdentity
                     continue;
                 }
                 $mac = self::mac((string)$row['mac']);
+                $allowed = [$mac];
+                foreach ($assignments as $assignment) {
+                    if (($assignment['interface'] ?? '') === $interface &&
+                        self::effective($assignment, $index) === $address &&
+                        in_array($mac, self::macs($assignment), true)) {
+                        $allowed = self::macs($assignment);
+                        break;
+                    }
+                }
                 foreach ($claims as $claim) {
-                    if (!is_string($claim) || self::mac($claim) !== $mac) {
+                    if (!is_string($claim) || !in_array(self::mac($claim), $allowed, true)) {
                         continue 2;
                     }
                 }
@@ -99,11 +122,14 @@ final class DeviceIdentity
             return null;
         }
         $interface = (string)($assignment['interface'] ?? '');
-        $mac = self::mac((string)($assignment['mac'] ?? ''));
-        if ($mac === null || !Policy::interfaceId($interface)) {
+        $macs = self::macs($assignment);
+        if ($macs === [] || !Policy::interfaceId($interface)) {
             return null;
         }
-        return $index[$interface . '/' . $mac] ?? null;
+        $addresses = array_values(array_unique(array_filter(array_map(
+            static fn (string $mac): ?string => $index[$interface . '/' . $mac] ?? null, $macs
+        ))));
+        return count($addresses) === 1 ? $addresses[0] : null;
     }
 
     /** Return LAN assignment IDs with their current IPv4, including null for unresolved rows. */
@@ -134,6 +160,42 @@ final class DeviceIdentity
     private static function isLan(array $assignment): bool
     {
         return in_array($assignment['kind'] ?? '', ['', 'lan'], true);
+    }
+
+    public static function macs(array $assignment): array
+    {
+        $primary = self::mac((string)($assignment['mac'] ?? ''));
+        if ($primary === null) {
+            return [];
+        }
+        $alternate = self::mac((string)($assignment['alternateMac'] ?? ''));
+        return $alternate !== null && $alternate !== $primary ? [$primary, $alternate] : [$primary];
+    }
+
+    public static function validPair(string $primary, string $alternate): bool
+    {
+        return $alternate === '' || count(self::macs(['mac' => $primary, 'alternateMac' => $alternate])) === 2;
+    }
+
+    private static function approvedOwners(array $owners, array $assignments): bool
+    {
+        if (count($owners) !== 2) {
+            return false;
+        }
+        sort($owners);
+        foreach ($assignments as $assignment) {
+            if (!self::isLan($assignment) || !Policy::bindsMac($assignment) ||
+                count(self::macs($assignment)) !== 2) {
+                continue;
+            }
+            $expected = array_map(static fn (string $mac): string =>
+                (string)($assignment['interface'] ?? '') . '/' . $mac, self::macs($assignment));
+            sort($expected);
+            if ($owners === $expected) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static function ipv4(string $ip): bool

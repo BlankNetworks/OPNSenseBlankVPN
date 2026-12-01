@@ -13,6 +13,7 @@
             disabled: 'No VPN or Proxy · local ISP', blocked: 'Blocked'
         };
         const noRouteServer = '__blankvpn_no_route__';
+        const blockServer = '__blankvpn_block__';
 
         function usesBaseServer(mode) {
             return mode === 'full' || mode === 'full_multi';
@@ -40,10 +41,13 @@
         let providerLoadQueued = false;
         let savedProvider = 'mullvad';
         let savedMystType = 'hosting';
+        let savedDevicePins = [];
         try {
             savedProvider = localStorage.getItem('blankvpn-last-vpn-provider') || 'mullvad';
             const type = localStorage.getItem('blankvpn-mysterium-server-type');
             if (['hosting', 'residential'].includes(type)) savedMystType = type;
+            const pins = JSON.parse(localStorage.getItem('blankvpn-device-pins') || '[]');
+            if (Array.isArray(pins)) savedDevicePins = pins.filter((key) => typeof key === 'string' && key.length < 100);
         } catch {
             // Browser storage can be unavailable; the router remains the source of saved settings.
         }
@@ -56,6 +60,9 @@
             selectedProxies: new Set(),
             assignments: [],
             deviceServerDrafts: new Map(),
+            devicePins: new Set(savedDevicePins),
+            deviceSortBy: 'address',
+            deviceSortDescending: false,
             devices: [],
             tailnetDevices: [],
             tailnetStatusAvailable: false,
@@ -194,7 +201,8 @@
                 method,
                 dataType: 'json',
                 cache: false,
-                timeout: controller === 'core' ? 240000 : controller === 'update' || action === 'addMystExit' ? 90000 : 45000
+                timeout: controller === 'core' ? 240000 : ['assign', 'setNetworkDevice'].includes(action)
+                    ? 120000 : controller === 'update' || action === 'addMystExit' ? 90000 : 45000
             };
             if (payload instanceof FormData) {
                 request.contentType = false;
@@ -859,11 +867,14 @@
 
         function deviceServerPayload(assignment, discovered, kind, server) {
             const noRoute = server === noRouteServer;
-            const mode = noRoute ? 'disabled' : assignment && usesBaseServer(assignment.mode) ? assignment.mode : 'full';
-            const killSwitch = !noRoute && (mode === 'full_multi' || (assignment
+            const blocked = server === blockServer;
+            const multipath = ['multi', 'full_multi'].includes(assignment?.mode);
+            const mode = blocked ? 'blocked' : multipath ? noRoute ? 'multi' : 'full_multi'
+                : noRoute ? 'disabled' : 'full';
+            const killSwitch = !noRoute && !blocked && (mode === 'full_multi' || (assignment
                 ? (assignment.killSwitch ?? (assignment.failure === 'block')) === true : true));
-            const backup = !noRoute && assignment?.backup && assignment.backup !== server ? assignment.backup : '';
-            const failure = noRoute ? 'wan' : mode === 'full_multi' || killSwitch ? 'block'
+            const backup = !noRoute && !blocked && assignment?.backup && assignment.backup !== server ? assignment.backup : '';
+            const failure = blocked || mode === 'full_multi' || killSwitch ? 'block'
                 : assignment?.failure === 'backup' && backup ? 'backup' : 'wan';
             const reserveIp = kind === 'lan' && discovered?.reserveIp && discovered.canUseInterface &&
                 (!assignment || assignment.bindMac === true);
@@ -873,15 +884,71 @@
                 ip: assignment?.ip || discovered?.ip || '',
                 interface: assignment?.interface || discovered?.interface || '',
                 mac: assignment?.mac || discovered?.mac || '',
+                alternateMac: assignment?.alternateMac || '',
                 ipv6: assignment?.ipv6 || discovered?.ipv6 || '',
                 kind, mode, label: assignment?.label || discovered?.label || '',
-                profile: noRoute ? '' : server, backup: failure === 'backup' ? backup : '',
+                profile: noRoute || blocked ? '' : server, backup: failure === 'backup' ? backup : '',
                 killSwitch, failure,
                 onDemand: assignment?.onDemand !== false,
                 ...(kind === 'lan' ? {bindMac: assignment ? assignment.bindMac === true
                     : discovered?.macBindingSupported === true} : {}),
                 switchNow: true
             };
+        }
+
+        async function recoverAssignmentSave(payload, onSuccess) {
+            const dashboard = await api('dashboard');
+            const saved = list(dashboard.assignments).find((row) => payload.id ? row.id === payload.id
+                : payload.kind === 'tailnet' ? row.kind === 'tailnet' && row.ip === payload.ip
+                    : row.kind !== 'tailnet' && row.interface === payload.interface && row.mac === payload.mac);
+            if (!saved || saved.mode !== payload.mode || (saved.profile || '') !== (payload.profile || '') ||
+                (saved.alternateMac || '') !== (payload.alternateMac || '')) {
+                return false;
+            }
+            onSuccess?.({recovered: true});
+            await refreshDashboard();
+            return true;
+        }
+
+        function deviceAddressSort(address) {
+            const parts = String(address || '').split('.').map(Number);
+            return parts.length === 4 && parts.every((part) => Number.isInteger(part) && part >= 0 && part <= 255)
+                ? parts.reduce((value, part) => value * 256 + part, 0) : Number.MAX_SAFE_INTEGER;
+        }
+
+        function sortDeviceRows(rows) {
+            const offline = ({device, assignment, memberDevices = []}) => {
+                if (memberDevices.some((item) => item.online === true)) return false;
+                if (device) return device.online === false;
+                return assignment?.kind === 'tailnet' ? state.tailnetStatusAvailable : !state.discoveryTruncated;
+            };
+            const name = ({device, assignment}) => assignment?.label || device?.name || device?.ipv4 || assignment?.ip || '';
+            const address = ({device, assignment}) => device?.ipv4 || assignment?.effectiveIp || assignment?.ip || '';
+            rows.sort((a, b) => {
+                const availability = Number(offline(a)) - Number(offline(b));
+                if (availability) return availability;
+                const aKey = a.assignment ? deviceKey({interface: a.assignment.interface, mac: a.assignment.mac,
+                    kind: a.assignment.kind, ipv4: a.assignment.ip}) : deviceKey(a.device);
+                const bKey = b.assignment ? deviceKey({interface: b.assignment.interface, mac: b.assignment.mac,
+                    kind: b.assignment.kind, ipv4: b.assignment.ip}) : deviceKey(b.device);
+                const pin = Number(state.devicePins.has(bKey)) - Number(state.devicePins.has(aKey));
+                if (pin) return pin;
+                const difference = state.deviceSortBy === 'name'
+                    ? name(a).localeCompare(name(b), undefined, {numeric: true, sensitivity: 'base'})
+                    : deviceAddressSort(address(a)) - deviceAddressSort(address(b));
+                return (state.deviceSortDescending ? -difference : difference) ||
+                    name(a).localeCompare(name(b), undefined, {numeric: true, sensitivity: 'base'});
+            });
+        }
+
+        function updateDeviceSortHeadings() {
+            for (const control of root.querySelectorAll('[data-bv-device-sort]')) {
+                const selected = control.dataset.bvDeviceSort === state.deviceSortBy;
+                control.textContent = (control.dataset.bvDeviceSort === 'name' ? 'Device' : 'Address') +
+                    (selected ? state.deviceSortDescending ? ' ↓' : ' ↑' : '');
+                if (selected) control.parentElement.setAttribute('aria-sort', state.deviceSortDescending ? 'descending' : 'ascending');
+                else control.parentElement.removeAttribute('aria-sort');
+            }
         }
 
         function renderDeviceRules() {
@@ -916,14 +983,17 @@
                         tailnetByIPv6.set(assignment.ipv6, assignment);
                     }
                 } else {
-                    const key = assignment.interface + '/' + assignment.mac;
-                    if (!lanAssignments.has(key)) {
-                        lanAssignments.set(key, assignment);
+                    for (const mac of [assignment.mac, assignment.alternateMac].filter(Boolean)) {
+                        const key = assignment.interface + '/' + mac;
+                        if (!lanAssignments.has(key)) {
+                            lanAssignments.set(key, assignment);
+                        }
                     }
                 }
             }
             const seen = new Set();
             const rows = [];
+            const grouped = new Map();
             for (const device of [...state.devices, ...state.tailnetDevices]) {
                 const tailnet = device.kind === 'tailnet';
                 const assignment = tailnet
@@ -931,23 +1001,33 @@
                     : lanAssignments.get(device.interface + '/' + device.mac);
                 if (assignment) {
                     seen.add(assignment.id);
+                    if (grouped.has(assignment.id)) {
+                        const row = grouped.get(assignment.id);
+                        row.memberDevices.push(device);
+                        if (row.device.online !== true && device.online === true) row.device = device;
+                        continue;
+                    }
                 }
-                rows.push({device, assignment});
+                const row = {device, assignment, memberDevices: [device]};
+                rows.push(row);
+                if (assignment) grouped.set(assignment.id, row);
             }
             for (const assignment of state.assignments) {
                 if (!seen.has(assignment.id)) {
-                    rows.push({device: null, assignment});
+                    rows.push({device: null, assignment, memberDevices: []});
                 }
             }
+            sortDeviceRows(rows);
+            updateDeviceSortHeadings();
             body.replaceChildren();
             tailnetBody.replaceChildren();
-            for (const {device, assignment} of rows) {
+            for (const {device, assignment, memberDevices} of rows) {
                 const tailnet = (device?.kind || assignment?.kind) === 'tailnet';
                 const row = (tailnet ? tailnetBody : body).insertRow();
-                row.dataset.deviceKey = device ? deviceKey(device) : assignment
+                row.dataset.deviceKey = assignment
                     ? deviceKey(assignment.kind === 'tailnet'
                         ? {kind: 'tailnet', ipv4: assignment.ip, ipv6: assignment.ipv6}
-                        : {interface: assignment.interface, mac: assignment.mac}) : '';
+                        : {interface: assignment.interface, mac: assignment.mac}) : device ? deviceKey(device) : '';
                 const policy = tailnet ? tailnetPolicy : state.settings;
                 const networkDraft = tailnet ? wholeTailnet : wholeNetwork;
                 const networkApplies = networkDraft && policy?.enabled && policy.coverage === 'network' && policy.networkMode !== 'disabled';
@@ -959,9 +1039,10 @@
                 const reservationIp = assignment?.reservationIp || device?.reservationIpv4 || '';
                 const reserveAddress = device?.stable === true ? device.reservationIpv4 || observedIp : observedIp;
                 const ip = observedIp || effectiveIp || assignment?.ip || '';
-                const offline = !tailnet
+                const online = memberDevices.some((item) => item.online === true);
+                const offline = !online && (!tailnet
                     ? device ? device.online === false : Boolean(assignment && !state.discoveryTruncated)
-                    : device ? device.online === false : Boolean(assignment && state.tailnetStatusAvailable);
+                    : device ? device.online === false : Boolean(assignment && state.tailnetStatusAvailable));
                 const ipv6 = list(device?.ipv6 || assignment?.ipv6);
                 const routableV6 = ipv6.filter(address => !address.toLowerCase().startsWith('fe80:'));
                 const interfaceId = assignment?.interface || device?.interface ||
@@ -1014,9 +1095,25 @@
                 }
                 const addresses = [...new Set([(bindMac ? effectiveIp || observedIp || reservationIp || assignment.ip : ip),
                     ...list(device?.ipv4Addresses), ...ipv6].filter(Boolean))];
-                const identity = [device?.mac || assignment?.mac, device?.arpConfirmed === false ? 'DHCP lease' : ''];
+                const identity = [assignment?.mac || device?.mac, assignment?.alternateMac || '',
+                    device?.arpConfirmed === false ? 'DHCP lease' : ''];
                 const deviceCell = cell(row, name, 'Device', tailnet ? 'Tailscale' : identity.filter(Boolean).join(' · '));
                 setOfflineBadge(deviceCell, offline, tailnet);
+                if (state.canManage) {
+                    const pinned = state.devicePins.has(row.dataset.deviceKey);
+                    const pin = button(pinned ? 'Unpin' : 'Pin', () => {
+                        if (pinned) state.devicePins.delete(row.dataset.deviceKey);
+                        else state.devicePins.add(row.dataset.deviceKey);
+                        try {
+                            localStorage.setItem('blankvpn-device-pins', JSON.stringify([...state.devicePins]));
+                        } catch {
+                            // Keep the chosen order for this dashboard visit.
+                        }
+                        renderDeviceRules();
+                    }, (pinned ? 'Unpin ' : 'Pin ') + name);
+                    pin.classList.add('bv-device-pin');
+                    deviceCell.append(pin);
+                }
                 const addressDetail = addresses.slice(1);
                 if (waitingForAddress) {
                     if (observedIp) {
@@ -1033,7 +1130,7 @@
                 cell(row, addresses[0], 'Address', [
                     ...(!tailnet && interfaceId ? [networkName(interfaceId)] : []), ...addressDetail
                 ].join(' · '));
-                cell(row, device?.online === true ? 'Online' : offline ? 'Offline' : 'Unknown', 'Availability');
+                cell(row, online ? 'Online' : offline ? 'Offline' : 'Unknown', 'Availability');
                 const discovered = device ? {
                     ip: waitingForAddress ? assignment.ip : ip, reserveAddress, effectiveIp,
                     ipv6: tailnet || routableV6.length === 1 ? routableV6[0] : '',
@@ -1063,8 +1160,11 @@
                 server.setAttribute('aria-label', 'Server for ' + name);
                 const currentServer = networkDraft ? (usesBaseServer(policy?.networkMode) ? policy.networkProfile : '')
                     : assignment && usesBaseServer(assignment.mode) ? assignment.profile
-                        : assignment && ['default', 'disabled'].includes(assignment.mode) ? noRouteServer : '';
-                const choices = [{value: noRouteServer, label: 'No VPN or Proxy · local ISP'}, ...routingServers().map(exitChoice)];
+                        : assignment?.mode === 'blocked' ? blockServer
+                            : assignment && ['default', 'disabled', 'multi'].includes(assignment.mode) ? noRouteServer : '';
+                const choices = [{value: noRouteServer, label: assignment?.mode === 'multi'
+                    ? 'No base server · Multi-Path' : 'No VPN or Proxy · local ISP'},
+                    {value: blockServer, label: 'Block internet'}, ...routingServers().map(exitChoice)];
                 if (currentServer && !choices.some((choice) => choice.value === currentServer)) {
                     choices.push({value: currentServer, label: 'Unavailable · ' + profileName(currentServer)});
                 }
@@ -1076,7 +1176,7 @@
                 options(server, choices, networkDraft ? 'Whole-Network policy'
                     : assignment?.mode === 'multi' ? 'No base server · Multi-Path' : 'Choose a server or No VPN or Proxy', selectedServer);
                 const serverEditable = state.canManage && !networkDraft && !paused && canUseInterface &&
-                    (!assignment || ['full', 'full_multi', 'default', 'disabled'].includes(assignment.mode)) &&
+                    (!assignment || ['full', 'multi', 'full_multi', 'default', 'disabled', 'blocked'].includes(assignment.mode)) &&
                     (assignment || (device && ip && !device.addressConflict &&
                         (tailnet ? reserved : device.mac && (reserved || (reserveIp && !offline)))));
                 server.disabled = !serverEditable;
@@ -1097,9 +1197,12 @@
                     statusDetail.push('Internet is blocked on this interface until the protected device has a confirmed IPv4 address.');
                 }
                 cell(row, rule, 'Routing', [ruleNote, status, ...statusDetail].filter(Boolean).join(' · '));
-                const ping = cell(row, '—', 'Ping');
-                const actions = row.insertCell();
-                actions.setAttribute('role', 'cell');
+                const actionsCell = row.insertCell();
+                actionsCell.setAttribute('role', 'cell');
+                actionsCell.dataset.label = 'Actions';
+                const actions = document.createElement('div');
+                actions.className = 'bv-device-actions';
+                actionsCell.append(actions);
                 if (state.canManage) {
                     const editIndividual = () => {
                         openAssignment(assignment, tailnet ? 'tailnet' : 'lan', discovered);
@@ -1117,16 +1220,18 @@
                         if (payload.reserveIp && !window.confirm('Reserve this IP address and save the rule? OPNsense will reload the DHCP service.')) {
                             return;
                         }
-                        void mutate(event.currentTarget, async () => {
-                            const result = await api('assign', payload);
-                            return {...result, message: result.applied ? 'Device server applied.'
-                                : result.message || 'Device server saved. Enable device routing to apply it.'};
-                        }, 'Device server saved.', () => {
+                        const savedDraft = () => {
                             state.deviceServerDrafts.delete(row.dataset.deviceKey);
                             if (assignment) {
                                 state.tests.delete('device:' + assignment.id);
                             }
-                        });
+                        };
+                        void mutate(event.currentTarget, async () => {
+                            const result = await api('assign', payload);
+                            return {...result, message: result.applied ? 'Device server applied.'
+                                : result.message || 'Device server saved. Enable device routing to apply it.'};
+                        }, 'Device server saved.', savedDraft,
+                        () => recoverAssignmentSave(payload, savedDraft));
                     }, 'Save server for ' + name);
                     save.classList.replace('btn-default', 'btn-primary');
                     const cancel = button('Cancel', () => {
@@ -1148,7 +1253,7 @@
                     };
                     server.addEventListener('change', updateDraft);
                     updateDraft();
-                    actions.append(save, cancel);
+                    actions.append(save);
                     if (networkDraft && !tailnet) {
                         const eligible = !tailnet && !transit.includes(interfaceId) && canUseInterface && (assignment ||
                             (!device?.addressConflict && device?.mac && ip && (reserved || (reserveIp && !offline))));
@@ -1173,10 +1278,6 @@
                         actions.append(button('Edit', () => openNetworkDevice(assignment, discovered, false), 'Edit ' + name));
                     } else if (!networkDraft && assignment) {
                         actions.append(button('Edit', editIndividual, 'Edit ' + name));
-                        if (policy?.enabled && !paused && usesBaseServer(assignment.mode) && assignment.profile) {
-                            ping.textContent = '';
-                            appendConnectionTest(ping, 'testDeviceRoute', assignment.id, name, {ping});
-                        }
                         if (tailnet) {
                             const action = paused ? 'Enable' : 'Disable';
                             actions.append(button(action, (event) => {
@@ -1190,29 +1291,41 @@
                                     () => state.tests.delete('device:' + assignment.id));
                             }, action + ' ' + name));
                         }
-                    } else if ((tailnet || canUseInterface) && !device?.addressConflict) {
+                    } else if ((tailnet || canUseInterface) && device && ip) {
                         actions.append(button('Edit', editIndividual, 'Edit ' + name));
+                    }
+                    actions.append(cancel);
+                    if (!networkDraft && assignment && policy?.enabled && !paused &&
+                        usesBaseServer(assignment.mode) && assignment.profile) {
+                        const ping = document.createElement('span');
+                        ping.className = 'bv-device-ping';
+                        actions.append(ping);
+                        appendConnectionTest(actions, 'testDeviceRoute', assignment.id, name, {ping, atEnd: true});
                     }
                 }
             }
             if (!body.rows.length) {
-                empty(body, 'No LAN devices or DHCP leases found. Press Refresh.', 7);
+                empty(body, 'No LAN devices or DHCP leases found. Press Refresh.', 6);
             }
             byId('add-tailnet-peer').hidden = wholeTailnet || (!nativeTailnet && !transit.length);
             if (!tailnetBody.rows.length) {
                 empty(tailnetBody, nativeTailnet && !wholeTailnet
                     ? 'No Tailscale peers listed. Add a device by its Tailscale IP.'
-                    : 'No Tailscale peers listed.', 7);
+                    : 'No Tailscale peers listed.', 6);
             }
             const online = state.tailnetDevices.filter(device => device.online).length;
             byId('tailnet-count').textContent = state.tailnetDevices.length ? online + ' online' : '';
             byId('tailnet-routing-hint').textContent = nativeTailnet || transit.length ? ''
                 : state.settings?.tailscaleSetup?.reason || 'Open OPNsense Tailscale settings to finish exit node setup.';
             const tailnetSelected = byId('routing-scope').value === 'tailscale';
-            const count = (tailnetSelected ? state.tailnetDevices : state.devices).length;
+            const visibleRows = rows.filter(({device, assignment}) =>
+                ((device?.kind || assignment?.kind) === 'tailnet') === tailnetSelected);
+            const count = visibleRows.length;
+            const onlineCount = visibleRows.filter(({memberDevices}) => memberDevices.some((device) => device.online === true)).length;
             const rules = state.assignments.filter((row) => (row.kind === 'tailnet') === tailnetSelected).length;
             const counts = [count + (count === 1 ? ' device found' : ' devices found')];
             counts.push(rules + (rules === 1 ? ' saved rule' : ' saved rules'));
+            counts.push(onlineCount + ' online');
             byId('observed').textContent = counts.join(' · ');
         }
 
@@ -1501,10 +1614,8 @@
                     const row = body.insertRow();
                     const used = state.assignments.filter((assignment) =>
                         [assignment.profile, assignment.backup].includes(profile.id)).length;
-                    const services = state.services.filter((service) => service.profile === profile.id).length;
                     serverSelectionCell(row, 'vpn', profile);
-                    const name = cell(row, profile.name || profile.relay, '', used + ' device assignment' + (used === 1 ? '' : 's')
-                        + ' · ' + services + ' service' + (services === 1 ? '' : 's'));
+                    const name = cell(row, profile.name || profile.relay, '', used + ' device assignment' + (used === 1 ? '' : 's'));
                     name.dataset.serverName = profile.id;
                     name.querySelector('small').title = name.querySelector('small').textContent;
                     const server = cell(row, providerName(profile), '', profile.relay || profile.providerServer || profile.gateway || profile.protocol || 'Imported WireGuard');
@@ -2603,6 +2714,7 @@
                 if (state.canManage && !state.proxyCatalogLoaded) {
                     void refreshProxyCatalog();
                 }
+                return true;
             } catch (error) {
                 byId('observed').textContent = 'Devices and rules could not be refreshed.';
                 state.dashboardReady = false;
@@ -2614,6 +2726,7 @@
                 byId('dashboard-status').hidden = false;
                 byId('dashboard-retry').hidden = false;
                 if (state.section === 'system') void recoverUpdateAccess();
+                return false;
             } finally {
                 byId('dashboard-retry').disabled = false;
                 refresh.disabled = state.deviceRefreshRunning;
@@ -2633,8 +2746,14 @@
                 list(state.settings?.tailscaleInterfaces).length === 0);
             byId('assignment-interface-field').hidden = automatic;
             interfaceField.required = !automatic;
+            const alternateMac = byId('alternate-mac').value.trim().toLowerCase();
+            const sameDevicePair = !tailnet && alternateMac && alternateMac !== byId('mac').value.trim().toLowerCase() &&
+                /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(alternateMac) &&
+                state.devices.filter((device) => device.interface === interfaceField.value &&
+                    device.ipv4 === byId('ip').value.trim()).every((device) =>
+                    [byId('mac').value.trim().toLowerCase(), alternateMac].includes(device.mac.toLowerCase()));
             byId('save-device').disabled = (automatic && !state.settings?.tailscaleSetup?.ready && !state.editing)
-                || (!tailnet && state.assignmentDevice?.addressConflict === true);
+                || (!tailnet && state.assignmentDevice?.addressConflict === true && !sameDevicePair);
             byId('mac-field').hidden = tailnet;
             byId('mac').required = !tailnet;
             byId('ipv6-field').hidden = automatic;
@@ -2715,7 +2834,12 @@
             const observed = state.assignmentDevice;
             const saved = state.editing;
             const tailnet = byId('device-kind').value === 'tailnet';
-            const supportsMac = !tailnet && (observed?.macBindingSupported === true || saved?.bindMac === true);
+            const supportsMac = !tailnet && Boolean(observed || saved);
+            byId('alternate-mac-field').hidden = tailnet;
+            byId('alternate-mac').disabled = tailnet;
+            if (!tailnet && byId('alternate-mac').value.trim()) {
+                byId('device-bind-mac').checked = true;
+            }
             byId('device-bind-mac-field').hidden = !supportsMac;
             byId('device-bind-mac').disabled = !supportsMac;
             const bindMac = deviceMacBinding();
@@ -2731,8 +2855,10 @@
             let note = '';
             if (observed && !observed.canUseInterface && !tailnet) {
                 note = 'Select this interface under Routing coverage and save, then refresh.';
-            } else if (observed?.addressConflict) {
-                note = 'Check the device’s DHCP lease and reservation in OPNsense, then refresh.';
+            } else if (observed?.addressConflict && !byId('alternate-mac').value.trim()) {
+                note = 'If two LAN ports belong to this one device, enter its second MAC below. Otherwise review the conflicting DHCP leases in OPNsense.';
+            } else if (byId('alternate-mac').value.trim()) {
+                note = 'These two MAC addresses will share one device rule and one reserved IPv4 address. Save a DHCP reservation for at least one port in OPNsense; an unknown MAC at this IP still blocks the route.';
             } else if (bindMac) {
                 note = 'The rule follows changes to the DHCP reservation for this MAC on the selected interface.';
                 if (reserve) {
@@ -2813,6 +2939,17 @@
             byId('assignment-title').textContent = assignment ? 'Edit device rule' : 'Add device rule';
             byId('ip').value = device?.ip || '';
             byId('mac').value = device?.mac || '';
+            byId('alternate-mac').value = assignment?.alternateMac || '';
+            const relatedMacs = !assignment && device && kind === 'lan'
+                ? state.devices.filter((item) => item.interface === device.interface &&
+                    item.ipv4 === device.ip && item.mac !== device.mac).map((item) => item.mac)
+                : [];
+            byId('alternate-mac-choices').replaceChildren(...relatedMacs.map((mac) => {
+                const option = document.createElement('option');
+                option.value = mac;
+                return option;
+            }));
+            byId('alternate-mac').placeholder = relatedMacs.length === 1 ? relatedMacs[0] : 'Optional second LAN MAC';
             byId('ipv6').value = device?.ipv6 || '';
             byId('device-kind').value = assignment?.kind || kind;
             byId('device-kind').disabled = locked;
@@ -2845,6 +2982,7 @@
 
         async function mutate(control, operation, success, onSuccess, recover) {
             if (state.busy) {
+                notice('Another router operation is still running. Wait for it to finish before saving.', 'warning');
                 return false;
             }
             state.busy = true;
@@ -2859,6 +2997,7 @@
             notice('Waiting for the router…');
             try {
                 const result = await operation();
+                completed = true;
                 const message = typeof result.message === 'string' ? result.message : success;
                 const reconnectWarning = result.reconnected?.incomplete
                     ? ' Some existing sessions could not be reset.' : '';
@@ -2871,8 +3010,9 @@
                 if (state.dashboardRequest) {
                     await state.dashboardRequest;
                 }
-                await refreshDashboard();
-                completed = true;
+                if (!await refreshDashboard() && !await refreshDashboard()) {
+                    notice('The change was saved, but the dashboard could not refresh. Press Refresh to load the current rule.', 'warning');
+                }
             } catch (error) {
                 if (error.ambiguous && recover) {
                     try {
@@ -3002,7 +3142,7 @@
                 : 'The server was not added. Read the error above, correct it, then try again.';
         }
 
-        function appendConnectionTest(actions, action, id, name, {nodeId, disabled = false, title = 'Test', ping} = {}) {
+        function appendConnectionTest(actions, action, id, name, {nodeId, disabled = false, title = 'Test', ping, atEnd = false} = {}) {
             const key = nodeId ? 'proxy:' + nodeId
                 : ({testDeviceRoute: 'device:', testTailnetBase: 'tailnet-base:'}[action] || 'exit:') + id;
             const control = button(title, () => void testConnection(action, id, key, Boolean(nodeId)), title + ' ' + name);
@@ -3040,7 +3180,8 @@
                 status.append(detail, dismiss);
                 actions.append(status);
             }
-            actions.prepend(control);
+            if (atEnd) actions.insertBefore(control, ping);
+            else actions.prepend(control);
             testDisplays.set(control, {status, detail, dismiss, error, name});
             updateConnectionTest(control);
         }
@@ -3362,6 +3503,14 @@
                 control.disabled = false;
             }
         });
+        for (const control of root.querySelectorAll('[data-bv-device-sort]')) {
+            control.addEventListener('click', () => {
+                const sort = control.dataset.bvDeviceSort;
+                state.deviceSortDescending = state.deviceSortBy === sort ? !state.deviceSortDescending : false;
+                state.deviceSortBy = sort;
+                renderDeviceRules();
+            });
+        }
         byId('add-device').addEventListener('click', () => openAssignment());
         byId('add-tailnet-peer').addEventListener('click', () => openAssignment(null, 'tailnet'));
         byId('close-network-device').addEventListener('click', () => {
@@ -3418,7 +3567,8 @@
         byId('failure').addEventListener('change', updateFailure);
         byId('device-kill').addEventListener('change', updateFailure);
         byId('device-on-demand').addEventListener('change', updateFailure);
-            byId('device-bind-mac').addEventListener('change', updateDeviceIdentity);
+        byId('device-bind-mac').addEventListener('change', updateDeviceIdentity);
+        byId('alternate-mac').addEventListener('input', () => { updateDeviceIdentity(); updateFailure(); });
         byId('interface').addEventListener('change', updateFailure);
         byId('assign-form').addEventListener('submit', (event) => {
             event.preventDefault();
@@ -3436,6 +3586,7 @@
                 ip: byId('ip').value.trim(),
                 interface: byId('interface').value.trim(),
                 mac: byId('mac').value.trim(),
+                alternateMac: byId('device-kind').value === 'lan' ? byId('alternate-mac').value.trim() : '',
                 ipv6: byId('ipv6').value.trim(),
                 kind: byId('device-kind').value,
                 mode,
@@ -3449,7 +3600,7 @@
             if (payload.kind === 'lan') {
                 payload.bindMac = deviceMacBinding();
             }
-            void mutate(event.submitter, () => api('assign', payload), 'Device assignment saved.', () => {
+            const savedDraft = () => {
                 const key = payload.kind === 'tailnet' ? 'tailnet/' + payload.ip
                     : payload.interface + '/' + payload.mac;
                 state.deviceServerDrafts.delete(key);
@@ -3458,7 +3609,9 @@
                 }
                 byId('assignment').hidden = true;
                 state.editing = null;
-            });
+            };
+            void mutate(event.submitter, () => api('assign', payload), 'Device assignment saved.', savedDraft,
+                () => recoverAssignmentSave(payload, savedDraft));
         });
         byId('remove-assignment').addEventListener('click', (event) => {
             const id = state.editing?.id;

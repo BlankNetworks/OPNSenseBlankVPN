@@ -22,7 +22,7 @@ final class RoutingBackup
         'tailnetEnabled', 'tailnetCoverage', 'tailnetNetworkMode', 'tailnetNetworkProfile', 'tailnetNetworkBackupProfile', 'tailnetNetworkKillSwitch',
     ];
     private const ASSIGNMENT = [
-        'ip', 'interface', 'mac', 'ipv6', 'paused', 'kind', 'mode', 'label', 'profile', 'backup', 'killSwitch',
+        'ip', 'interface', 'mac', 'alternateMac', 'ipv6', 'paused', 'kind', 'mode', 'label', 'profile', 'backup', 'killSwitch',
         'failure', 'onDemand', 'bindMac', 'networkBypass', 'networkBypassIpv6',
     ];
     private const BYPASS_DEFAULTS = ['networkBypass' => '0', 'networkBypassIpv6' => ''];
@@ -103,7 +103,7 @@ final class RoutingBackup
     {
         unset($row['id']);
         foreach ($row as $field => $value) {
-            if (in_array($field, ['bindMac', 'onDemand', 'networkBypass', 'networkBypassIpv6'], true) &&
+            if (in_array($field, ['alternateMac', 'bindMac', 'onDemand', 'networkBypass', 'networkBypassIpv6'], true) &&
                 $node->getChild($field) === null) {
                 continue;
             }
@@ -205,7 +205,7 @@ final class RoutingBackup
                 throw new DomainException('A saved device rule refers to an unmanaged interface.');
             }
             if ($row['kind'] === 'lan') {
-                $reservationIndex ??= DeviceIdentity::index($diagnostics->reservations());
+                $reservationIndex ??= DeviceIdentity::index($diagnostics->reservations(), $incoming['assignments']);
                 $address = DeviceIdentity::effective($row, $reservationIndex);
                 if ($address === null || ($row['bindMac'] !== '1' && $row['ip'] !== $address)) {
                     throw new DomainException('A saved LAN device no longer has a matching DHCP reservation. Restore the reservation before importing settings.');
@@ -241,12 +241,13 @@ final class RoutingBackup
         $mullvadCatalog = array_intersect_key(Policy::fields($model->mullvadCatalog), array_flip(self::CATALOG));
         $reservationIndex = null;
         $assignments = [];
-        foreach (Policy::assignments($model) as $id => $row) {
+        $savedAssignments = Policy::assignments($model);
+        foreach ($savedAssignments as $id => $row) {
             $row = array_intersect_key($row, array_flip(self::ASSIGNMENT));
             $row['kind'] = ($row['kind'] ?? '') ?: 'lan';
             $row['mode'] = Policy::mode($row);
             if (Policy::bindsMac($row)) {
-                $reservationIndex ??= DeviceIdentity::index((new Diagnostics())->reservations());
+                $reservationIndex ??= DeviceIdentity::index((new Diagnostics())->reservations(), $savedAssignments);
                 $row['ip'] = DeviceIdentity::effective($row, $reservationIndex) ?? $row['ip'];
             }
             $assignments[] = ['id' => $id] + $row;
@@ -450,7 +451,7 @@ final class RoutingBackup
         $used = [];
         foreach ($assignments as &$row) {
             self::keys($row, ['id', ...self::ASSIGNMENT]);
-            $row += ['onDemand' => '1', 'bindMac' => '0'] + self::BYPASS_DEFAULTS;
+            $row += ['onDemand' => '1', 'bindMac' => '0', 'alternateMac' => ''] + self::BYPASS_DEFAULTS;
             foreach (self::ASSIGNMENT as $name) {
                 self::text($row[$name] ?? null, 400);
             }
@@ -466,8 +467,11 @@ final class RoutingBackup
             if (
                 !filter_var($row['ip'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ||
                 (!$nativeTailnet && !Policy::interfaceId($row['interface'])) ||
-                ($row['kind'] === 'lan' && !Policy::validMac($row['mac'])) ||
-                ($row['kind'] === 'tailnet' && ($row['mac'] !== '' || $row['bindMac'] === '1' || $row['networkBypass'] === '1' ||
+                ($row['kind'] === 'lan' && (!Policy::validMac($row['mac']) ||
+                    !DeviceIdentity::validPair($row['mac'], $row['alternateMac']) ||
+                    ($row['alternateMac'] !== '' && $row['bindMac'] !== '1'))) ||
+                ($row['kind'] === 'tailnet' && ($row['mac'] !== '' || $row['alternateMac'] !== '' ||
+                    $row['bindMac'] === '1' || $row['networkBypass'] === '1' ||
                     !Policy::tailnetAddress($row['ip']) || !Policy::tailnetAddress($row['ipv6'], true))) ||
                 ($row['ipv6'] !== '' && Policy::ipv6Address($row['ipv6']) !== $row['ipv6']) ||
                 ($row['networkBypassIpv6'] !== '' &&
@@ -480,8 +484,10 @@ final class RoutingBackup
             ) {
                 throw new DomainException('The backup contains an invalid device rule or exit reference.');
             }
-            $identity = $row['kind'] === 'lan' ? 'mac:' . $row['mac'] : 'peer:' . $row['ip'];
-            foreach (array_filter(['ip:' . $row['ip'], $row['ipv6'] === '' ? '' : 'ipv6:' . $row['ipv6'], $identity]) as $value) {
+            $identities = $row['kind'] === 'lan'
+                ? array_map(static fn (string $mac): string => 'mac:' . $mac, DeviceIdentity::macs($row))
+                : ['peer:' . $row['ip']];
+            foreach (array_filter(['ip:' . $row['ip'], $row['ipv6'] === '' ? '' : 'ipv6:' . $row['ipv6'], ...$identities]) as $value) {
                 $id = $row['interface'] . '/' . $value;
                 if (isset($used[$id])) {
                     throw new DomainException('The backup contains duplicate devices or addresses on one interface.');

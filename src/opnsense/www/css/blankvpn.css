@@ -548,6 +548,48 @@
     max-width: 100%;
 }
 
+.blankvpn .bv-sort-heading {
+    border: 0;
+    padding: 0;
+    color: inherit;
+    background: transparent;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: .15em;
+}
+
+.blankvpn .bv-device-pin {
+    display: inline-block;
+    margin: .15rem 0 0 .4rem;
+    padding: .1rem .3rem;
+    font-size: .8em;
+}
+
+.blankvpn .bv-device-actions {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: .25rem;
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.blankvpn .bv-device-actions > .btn {
+    flex: none;
+    margin: 0;
+    padding: .25rem .45rem;
+}
+
+.blankvpn .bv-device-actions .bv-device-ping {
+    flex: none;
+}
+
+.blankvpn .bv-devices td {
+    padding: .4rem .5rem;
+    vertical-align: middle;
+}
+
 .blankvpn #bv-core-upload label,
 .blankvpn #bv-core-archive {
     min-width: 0;
@@ -980,9 +1022,15 @@
 
 .blankvpn .bv-service-actions {
     display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
+    flex-wrap: nowrap;
+    align-items: center;
     gap: .35rem;
+    overflow-x: auto;
+    white-space: nowrap;
+}
+
+.blankvpn .bv-service-actions > .btn {
+    flex: none;
 }
 
 .blankvpn .bv-china-details {

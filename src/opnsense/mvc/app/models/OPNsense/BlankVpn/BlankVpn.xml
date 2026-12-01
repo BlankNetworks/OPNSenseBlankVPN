@@ -67,6 +67,7 @@
                 <ip type="TextField"><Required>Y</Required></ip>
                 <interface type="TextField"><Required>Y</Required></interface>
                 <mac type="TextField"/>
+                <alternateMac type="TextField"/>
                 <ipv6 type="TextField"/>
                 <paused type="BooleanField"><Default>0</Default></paused>
                 <kind type="TextField"/>

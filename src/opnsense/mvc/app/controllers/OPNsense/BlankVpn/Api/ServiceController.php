@@ -58,9 +58,33 @@ class ServiceController extends ApiControllerBase
             $discovery = $diagnostics->devices(array_intersect($settings['interfaces'] ?: ['lan'], $lanInterfaces));
             $discovery['devices'] = array_values(array_filter($discovery['devices'],
                 static fn (array $device): bool => in_array($device['interface'], $lanInterfaces, true)));
-            $reservationIndex = DeviceIdentity::index($diagnostics->reservations());
+            $reservationIndex = DeviceIdentity::index($diagnostics->reservations(), $assignments);
+            $observedOwners = [];
+            foreach ($discovery['devices'] as $found) {
+                $observedOwners[$found['interface'] . '/' . $found['ipv4']][] = $found['mac'];
+            }
             foreach ($discovery['devices'] as &$device) {
                 $reserved = DeviceIdentity::effective($device, $reservationIndex);
+                foreach ($assignments as $assignment) {
+                    if (($assignment['kind'] ?? 'lan') !== 'lan' ||
+                        $assignment['interface'] !== $device['interface'] ||
+                        count(DeviceIdentity::macs($assignment)) !== 2 ||
+                        !in_array($device['mac'], DeviceIdentity::macs($assignment), true) ||
+                        DeviceIdentity::effective($assignment, $reservationIndex) !== $device['ipv4'] ||
+                        count($device['ipv4Addresses'] ?? []) !== 1 ||
+                        !in_array($device['reservationIpv4'] ?? null, [null, $device['ipv4']], true)) {
+                        continue;
+                    }
+                    $owners = array_values(array_unique($observedOwners[$device['interface'] . '/' . $device['ipv4']] ?? []));
+                    sort($owners);
+                    $paired = DeviceIdentity::macs($assignment);
+                    sort($paired);
+                    if ($owners === $paired) {
+                        $device['addressConflict'] = false;
+                        $device['stable'] = true;
+                    }
+                    break;
+                }
                 $device['macBindingSupported'] = empty($device['addressConflict']) &&
                     ($reserved === $device['ipv4'] || !empty($device['leaseProvider']));
             }
@@ -1920,6 +1944,7 @@ class ServiceController extends ApiControllerBase
             $assignmentId = $this->input('id', 64);
             $ip = $this->input('ip', 45);
             $mac = strtolower($this->input('mac', 17));
+            $alternateMac = strtolower(trim($this->input('alternateMac', 17)));
             $kind = $this->input('kind', 12, 'lan');
             $ipv6 = Policy::ipv6Address(trim($this->input('ipv6', 45)));
             $interface = $this->input('interface', 20);
@@ -1949,7 +1974,8 @@ class ServiceController extends ApiControllerBase
             }
             if (
                 !filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ||
-                ($kind === 'lan' && !Policy::validMac($mac)) ||
+                ($kind === 'lan' && (!Policy::validMac($mac) || !DeviceIdentity::validPair($mac, $alternateMac))) ||
+                ($kind === 'tailnet' && $alternateMac !== '') ||
                 (!$nativeTailnet && !Policy::interfaceId($interface)) || !Policy::failure($failure) ||
                 !preg_match('/^[^\p{C}<>]{0,100}$/uD', $label)
             ) {
@@ -1983,14 +2009,33 @@ class ServiceController extends ApiControllerBase
             $pendingMac = false;
             $bindMac = $kind === 'lan' && $this->request->hasPost('bindMac')
                 ? ($this->flag('bindMac') ? '1' : '0') : null;
+            if ($alternateMac !== '' && ($bindMac ?? ($saved['bindMac'] ?? '0')) !== '1') {
+                throw new \DomainException('Turn on Follow DHCP reservation by MAC for a device with two LAN MAC addresses.');
+            }
             $onDemand = $this->request->hasPost('onDemand')
                 ? ($this->flag('onDemand') ? '1' : '0') : null;
             if ($kind === 'lan') {
                 $diagnostics = new Diagnostics();
-                if ($bindMac === '1') {
-                    $ip = DeviceIdentity::reservation($interface, $mac, $diagnostics->reservations()) ?? $ip;
+                $reservations = $diagnostics->reservations();
+                $pair = ['kind' => 'lan', 'interface' => $interface, 'mac' => $mac,
+                    'alternateMac' => $alternateMac, 'bindMac' => $bindMac ?? ($saved['bindMac'] ?? '0')];
+                if ($alternateMac !== '') {
+                    $pairAddresses = array_values(array_unique(array_column(array_filter($reservations,
+                        static fn (array $row): bool => ($row['interface'] ?? '') === $interface &&
+                            in_array(strtolower((string)($row['mac'] ?? '')), [$mac, $alternateMac], true)), 'ip')));
+                    if (count($pairAddresses) > 1) {
+                        throw new \DomainException('The two NAS MAC addresses have different DHCP reservations. Make them share one IPv4 address before saving.');
+                    }
                 }
-                if (!$diagnostics->hasReservation($interface, $ip, $mac)) {
+                if ($bindMac === '1') {
+                    $reservedIp = DeviceIdentity::effective($pair, DeviceIdentity::index($reservations, ['pair' => $pair]));
+                    if ($alternateMac !== '' && $reservedIp !== null && $ip !== $reservedIp) {
+                        throw new \DomainException('The two-MAC device rule does not match its DHCP reservation. Refresh the device list before saving.');
+                    }
+                    $ip = $reservedIp ?? $ip;
+                }
+                if (!$diagnostics->hasReservation($interface, $ip, $mac) &&
+                    ($alternateMac === '' || !$diagnostics->hasReservation($interface, $ip, $alternateMac))) {
                     if ($this->flag('reserveIp') || ($bindMac === '1' && $saved === null)) {
                         $provider = $diagnostics->reservationProvider($interface, $ip, $mac);
                     }
@@ -2002,7 +2047,7 @@ class ServiceController extends ApiControllerBase
                 }
             }
             $result = Operations::change(function (BlankVpn $model) use (
-                $assignmentId, $saved, $ip, $ipv6, $mac, $kind, $mode, $interface, $label, $profile, $backup, $failure,
+                $assignmentId, $saved, $ip, $ipv6, $mac, $alternateMac, $kind, $mode, $interface, $label, $profile, $backup, $failure,
                 $killSwitch, $provider, $nativeTailnet, $bindMac, $onDemand, $pendingMac
             ) {
                 $settings = Policy::settings($model);
@@ -2050,6 +2095,9 @@ class ServiceController extends ApiControllerBase
                         $kind === 'lan' && !$tailnet && $row['mac'] === $mac))) {
                         $node = $model->assignments->assignment->getChild($id);
                         $prior = $effectiveAssignments[$id];
+                    } elseif ($kind === 'lan' && !$tailnet && array_intersect(
+                        array_filter([$mac, $alternateMac]), DeviceIdentity::macs($row))) {
+                        throw new \DomainException('One of these MAC addresses already belongs to another device rule.');
                     } elseif ((!$pendingMac && $effectiveAssignments[$id]['ip'] === $ip) ||
                         ($ipv6 !== '' && ($row['ipv6'] ?? '') === $ipv6)) {
                         throw new \DomainException('This address already has an assignment on the selected interface.');
@@ -2063,6 +2111,7 @@ class ServiceController extends ApiControllerBase
                 }
                 $node->ip = $ip;
                 $node->mac = $kind === 'lan' ? $mac : '';
+                $node->alternateMac = $kind === 'lan' ? $alternateMac : '';
                 $node->ipv6 = $ipv6;
                 if (($prior['networkBypassIpv6'] ?? '') !== '' && $prior['networkBypassIpv6'] !== $ipv6) {
                     $node->networkBypassIpv6 = '';
@@ -2079,6 +2128,7 @@ class ServiceController extends ApiControllerBase
                 // Older clients express the one-exit policy through failure instead of a checkbox.
                 $node->killSwitch = $killSwitch ?? ($mode === 'multi' ? ($prior['killSwitch'] ?? '') : '');
                 $changed = ($prior['ip'] ?? '') !== $ip || ($prior['ipv6'] ?? '') !== $ipv6 ||
+                    ($prior['alternateMac'] ?? '') !== $alternateMac ||
                     Policy::mode($prior) !== $mode || ($prior['profile'] ?? '') !== $profile ||
                     ($prior['backup'] ?? '') !== ($failure === 'backup' ? $backup : '') ||
                     ($prior['failure'] ?? '') !== $failure ||
