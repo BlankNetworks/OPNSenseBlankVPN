@@ -16,7 +16,7 @@ final class RoutingBackup
     private const KEY = 'routing-backup-identity';
     private const SETTINGS = [
         'enabled', 'interfaces', 'coverage', 'networkMode', 'networkProfile', 'networkBackupProfile', 'networkKillSwitch',
-        'strictInterfaces', 'smartInterfaces', 'smartAssignedOnly', 'tailscaleInterfaces', 'localNetworks',
+        'strictInterfaces', 'smartInterfaces', 'smartAssignedOnly', 'tailscaleInterfaces', 'localNetworks', 'devicePins',
     ];
     private const TAILNET_SETTINGS = [
         'tailnetEnabled', 'tailnetCoverage', 'tailnetNetworkMode', 'tailnetNetworkProfile', 'tailnetNetworkBackupProfile', 'tailnetNetworkKillSwitch',
@@ -356,7 +356,7 @@ final class RoutingBackup
             if (!array_key_exists('groups', $document)) {
                 unset($legacy['groups']);
             }
-            foreach (['networkBackupProfile', 'tailnetNetworkBackupProfile'] as $field) {
+            foreach (['networkBackupProfile', 'tailnetNetworkBackupProfile', 'devicePins'] as $field) {
                 if (!array_key_exists($field, $document['settings'] ?? [])) {
                     unset($legacy['settings'][$field]);
                 }
@@ -399,12 +399,26 @@ final class RoutingBackup
         }
         self::keys($settings, [...self::SETTINGS, ...self::TAILNET_SETTINGS]);
         $hasTailnetSettings = array_intersect(self::TAILNET_SETTINGS, array_keys($settings)) !== [];
-        $settings += ['networkBackupProfile' => ''];
+        $settings += ['networkBackupProfile' => '', 'devicePins' => ''];
         if ($hasTailnetSettings) {
             $settings += ['tailnetNetworkBackupProfile' => ''];
         }
         foreach (self::SETTINGS as $name) {
-            self::text($settings[$name] ?? null, 2048);
+            self::text($settings[$name] ?? null, $name === 'devicePins' ? 16384 : 2048);
+        }
+        $pins = $settings['devicePins'] === '' ? [] : json_decode($settings['devicePins'], true);
+        if (!is_array($pins) || !array_is_list($pins) || count($pins) > 128) {
+            throw new DomainException('The backup contains invalid pinned devices.');
+        }
+        foreach ($pins as $pin) {
+            if (!is_string($pin) || strlen($pin) > 100 || !preg_match(
+                '~^(?:tailnet/(?:[0-9a-fA-F:.]+)|[a-zA-Z0-9_.-]{1,20}/[0-9a-fA-F:]{17})$~D', $pin
+            )) {
+                throw new DomainException('The backup contains invalid pinned devices.');
+            }
+        }
+        if (count(array_unique($pins)) !== count($pins)) {
+            throw new DomainException('The backup contains duplicate pinned devices.');
         }
         self::oneOf($settings['smartAssignedOnly'], ['0', '1']);
         self::validateCoverage($settings['enabled'], $settings['coverage'], $settings['networkMode'],

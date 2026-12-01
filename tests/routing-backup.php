@@ -42,6 +42,7 @@ $policy = [
         'networkMode' => 'disabled', 'networkProfile' => '', 'networkBackupProfile' => '', 'networkKillSwitch' => '',
         'strictInterfaces' => 'opt2', 'smartInterfaces' => 'lan', 'smartAssignedOnly' => '0',
         'tailscaleInterfaces' => '', 'localNetworks' => '192.168.2.0/24',
+        'devicePins' => '["lan/02:00:00:00:00:11"]',
     ],
     'mullvadCatalog' => ['worldwide' => '0', 'countries' => 'CA', 'cities' => 'ca-yyz'],
     'interfaces' => ['lan' => str_repeat('b', 64), 'opt2' => str_repeat('c', 64)],
@@ -67,7 +68,7 @@ check($backup['assignments'][0]['onDemand'] === '0' && $backup['assignments'][0]
 $nas = $policy;
 $nas['assignments'][0]['alternateMac'] = '02:00:00:00:00:12';
 check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($nas, $key), JSON_THROW_ON_ERROR), $key) === $nas,
-    'A paired NAS identity must round-trip in a signed routing backup.');
+    'A paired NAS identity, custom label, and pinned order must round-trip in a signed routing backup.');
 $invalidNas = $nas;
 $invalidNas['assignments'][0]['alternateMac'] = $invalidNas['assignments'][0]['mac'];
 expectFail(fn () => RoutingBackup::envelope($invalidNas, $key), 'invalid device rule');
@@ -80,6 +81,9 @@ expectFail(fn () => RoutingBackup::decode(str_replace('Office iPad', 'Different 
 $corrupt = $policy;
 $corrupt['settings']['hostname'] = 'unapproved.home.arpa';
 expectFail(fn () => RoutingBackup::envelope($corrupt, $key), 'unsupported fields');
+$corrupt = $policy;
+$corrupt['settings']['devicePins'] = '["../wrong-device"]';
+expectFail(fn () => RoutingBackup::envelope($corrupt, $key), 'invalid pinned devices');
 $corrupt = $policy;
 $corrupt['assignments'][0]['privateKey'] = 'unapproved';
 expectFail(fn () => RoutingBackup::envelope($corrupt, $key), 'unsupported fields');
@@ -104,13 +108,14 @@ check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($mixed, $key)), 
     'Mixed routing lists should retain exact address prefixes and DNS suffixes.');
 
 $legacy = $policy;
+unset($legacy['settings']['devicePins']);
 unset($legacy['assignments'][0]['networkBypass'], $legacy['assignments'][0]['networkBypassIpv6'],
     $legacy['assignments'][0]['alternateMac']);
 $legacyBackup = array_intersect_key($backup, array_flip(['format', 'version', 'router', 'integrity'])) + $legacy;
 $legacyBackup['integrity'] = hash_hmac('sha256', json_encode([$legacy, $legacyBackup['version']], JSON_THROW_ON_ERROR), $key);
 $migrated = RoutingBackup::decode(json_encode($legacyBackup, JSON_THROW_ON_ERROR), $key);
 check($migrated['assignments'][0]['networkBypass'] === '0' && $migrated['assignments'][0]['networkBypassIpv6'] === '' &&
-    $migrated['assignments'][0]['alternateMac'] === '',
+    $migrated['assignments'][0]['alternateMac'] === '' && $migrated['settings']['devicePins'] === '',
     'Existing signed routing backups load without a Bypass exception.');
 unset($legacy['assignments'][0]['onDemand'], $legacy['assignments'][0]['bindMac']);
 $result = RoutingBackup::envelope($legacy, $key)['assignments'][0];

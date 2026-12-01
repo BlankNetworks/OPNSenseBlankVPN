@@ -94,10 +94,12 @@
             canManageUpdates: false,
             canWriteUpdates: false,
             canManageBackups: false,
+            canManagePrivateBackups: false,
             update: null,
             updateTimer: null,
             updateAction: '',
             backup: null,
+            privateBackup: null,
             section: 'vpns',
             provider: savedProvider,
             vpnProviders: {},
@@ -248,7 +250,8 @@
             status.dataset.kind = type;
             byId('message-title').hidden = type !== 'danger';
             byId('message-detail').textContent = text;
-            byId('message-dismiss').hidden = type !== 'danger' || !text;
+            byId('message-dismiss').hidden = !text;
+            byId('message-dismiss').setAttribute('aria-label', type === 'danger' ? 'Dismiss error' : 'Dismiss message');
             status.hidden = !text;
         }
 
@@ -673,6 +676,8 @@
             byId('backup-check').disabled = !selected || enabled || state.busy;
             byId('backup-restore').disabled = !state.backup || enabled || state.busy;
             byId('backup-stop-tailnet').hidden = !tailnetEnabled;
+            byId('private-check').disabled = !byId('private-file').files[0] || state.busy;
+            byId('private-restore').disabled = !state.privateBackup || enabled || state.busy;
             if (enabled) {
                 byId('backup-preview').textContent = localEnabled && tailnetEnabled
                     ? 'Turn off Local routing in Local Network and Tailscale routing below before restoring a backup.'
@@ -680,6 +685,11 @@
                         : 'Turn off Tailscale routing below before restoring a backup.';
             } else if (!state.backup) {
                 byId('backup-preview').textContent = '';
+            }
+            if (enabled) {
+                byId('private-preview').textContent = 'Turn off Local and Tailscale Blank VPN routing before restoring private data.';
+            } else if (!state.privateBackup) {
+                byId('private-preview').textContent = '';
             }
         }
 
@@ -710,6 +720,7 @@
         function renderSystem() {
             byId('system-updates').hidden = !state.canManageUpdates;
             byId('system-backups').hidden = !state.canManageBackups || !state.dashboardReady;
+            byId('private-backups').hidden = !state.canManagePrivateBackups || !state.dashboardReady;
             restoreAvailability();
         }
 
@@ -973,6 +984,22 @@
                 ' · ' + rules + (rules === 1 ? ' saved rule' : ' saved rules') + ' · ' + online + ' online';
         }
 
+        function updateAvailabilityDivider(body) {
+            const rows = [...body.rows].filter(row => row.dataset.deviceKey);
+            for (const row of rows) row.classList.remove('bv-offline-divider');
+            const pinnedFirst = (group) => group.sort((a, b) =>
+                Number(state.devicePins.has(b.dataset.deviceKey)) - Number(state.devicePins.has(a.dataset.deviceKey)));
+            const available = pinnedFirst(rows.filter(row => row.cells[2]?.textContent !== 'Offline'));
+            const offline = pinnedFirst(rows.filter(row => row.cells[2]?.textContent === 'Offline'));
+            const ordered = [...available, ...offline];
+            if (ordered.some((row, index) => row !== rows[index])) {
+                const focused = body.contains(document.activeElement) ? document.activeElement : null;
+                for (const row of ordered) body.append(row);
+                focused?.focus({preventScroll: true});
+            }
+            if (available.length && offline.length) offline[0].classList.add('bv-offline-divider');
+        }
+
         function renderDeviceRules() {
             const body = byId('device-list');
             const tailnetBody = byId('tailnet-device-list');
@@ -1050,6 +1077,7 @@
                     ? deviceKey(assignment.kind === 'tailnet'
                         ? {kind: 'tailnet', ipv4: assignment.ip, ipv6: assignment.ipv6}
                         : {interface: assignment.interface, mac: assignment.mac}) : device ? deviceKey(device) : '';
+                row.dataset.deviceMembers = JSON.stringify(memberDevices.map(deviceKey));
                 const policy = tailnet ? tailnetPolicy : state.settings;
                 const networkDraft = tailnet ? wholeTailnet : wholeNetwork;
                 const networkApplies = networkDraft && policy?.enabled && policy.coverage === 'network' && policy.networkMode !== 'disabled';
@@ -1399,6 +1427,8 @@
                     ? 'No Tailscale peers listed. Add a device by its Tailscale IP.'
                     : 'No Tailscale peers listed.', 7);
             }
+            updateAvailabilityDivider(body);
+            updateAvailabilityDivider(tailnetBody);
             byId('tailnet-routing-hint').textContent = nativeTailnet || transit.length ? ''
                 : state.settings?.tailscaleSetup?.reason || 'Open OPNsense Tailscale settings to finish exit node setup.';
             updateObservedCount();
@@ -1457,7 +1487,11 @@
                         if (!row.dataset.deviceKey) {
                             continue;
                         }
-                        const online = device?.online ?? (isTailnet ? !state.tailnetStatusAvailable ? null
+                        const members = JSON.parse(row.dataset.deviceMembers || '[]')
+                            .map(key => observed.get(key)?.online).filter(value => value !== undefined);
+                        const memberOnline = members.includes(true) ? true
+                            : members.includes(null) ? null : members.length ? false : undefined;
+                        const online = memberOnline !== undefined ? memberOnline : device?.online ?? (isTailnet ? !state.tailnetStatusAvailable ? null
                             : current ? current.online === true : false
                             : data.lanStatusAvailable !== true || state.discoveryTruncated ? null
                                 : current ? current.online === true : false);
@@ -1465,6 +1499,7 @@
                         row.cells[2].textContent = online === true ? 'Online'
                             : online === false ? 'Offline' : 'Unknown';
                     }
+                    updateAvailabilityDivider(body);
                 }
                 updateObservedCount();
             })().catch(() => {
@@ -1486,6 +1521,8 @@
                         row.cells[2].textContent = 'Unknown';
                     }
                 }
+                updateAvailabilityDivider(byId('device-list'));
+                updateAvailabilityDivider(byId('tailnet-device-list'));
                 updateObservedCount();
             }).finally(() => {
                 state.deviceAvailabilityRequest = null;
@@ -2727,6 +2764,7 @@
                 state.canManageCores = data.canManageCores === true;
                 setUpdateAccess(data);
                 state.canManageBackups = data.canManageBackups === true && !insecureWebGui;
+                state.canManagePrivateBackups = data.canManagePrivateBackups === true && !insecureWebGui;
                 byId('core-manager').hidden = !state.canManageCores;
                 if (state.section === 'proxies' && state.canManageCores && !state.coreStatusAttempted) {
                     void refreshCores();
@@ -4734,6 +4772,71 @@
                     state.backup = null;
                     state.settingsDirty = false;
                     byId('backup-file').value = '';
+                }).then(restoreAvailability);
+        });
+        byId('private-download').addEventListener('click', async (event) => {
+            const password = byId('private-password').value;
+            if (password.length < 16) {
+                notice('Enter a backup password of at least 16 characters.', 'danger');
+                return;
+            }
+            const control = event.currentTarget;
+            control.disabled = true;
+            try {
+                const data = await api('privateExport', {password}, '', 'backup');
+                const url = URL.createObjectURL(new Blob([JSON.stringify(data.backup, null, 2) + '\n'],
+                    {type: 'application/json'}));
+                const link = document.createElement('a');
+                link.href = url;
+                link.download = 'blank-vpn-private-data.json';
+                link.click();
+                window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+                notice('Encrypted private data downloaded. Keep its password and the OPNsense configuration backup safe.', 'success');
+            } catch (error) {
+                notice(errorMessage(error, 'The private data backup could not be downloaded.'), 'danger');
+            } finally {
+                control.disabled = false;
+            }
+        });
+        byId('private-file').addEventListener('change', () => {
+            state.privateBackup = null;
+            restoreAvailability();
+        });
+        byId('private-check').addEventListener('click', async (event) => {
+            const file = byId('private-file').files[0];
+            const password = byId('private-password').value;
+            if (!file || file.size > 33554432 || password.length < 16) {
+                notice('Choose an encrypted private data file up to 32 MiB and enter its password.', 'danger');
+                return;
+            }
+            const control = event.currentTarget;
+            control.disabled = true;
+            state.privateBackup = null;
+            try {
+                const backup = await file.text();
+                const result = await api('privatePreview', {backup, password}, '', 'backup');
+                if (byId('private-file').files[0] !== file) return;
+                state.privateBackup = backup;
+                const preview = result.preview;
+                byId('private-preview').textContent = 'Ready to restore ' + preview.savedLogins +
+                    ' saved sign-ins and ' + preview.proxyServers + ' proxy servers from ' +
+                    preview.files + ' private data files. Existing matching files will be replaced.';
+            } catch (error) {
+                notice(errorMessage(error, 'The private data backup could not be previewed.'), 'danger');
+            } finally {
+                restoreAvailability();
+            }
+        });
+        byId('private-restore').addEventListener('click', (event) => {
+            if (!state.privateBackup || !window.confirm('Restore saved sign-ins and proxy servers from this encrypted file?')) {
+                return;
+            }
+            const password = byId('private-password').value;
+            void mutate(event.currentTarget, () => api('privateRestore', {backup: state.privateBackup, password}, '', 'backup'),
+                'Private data restored. Review servers and sign-ins before enabling routing.', () => {
+                    state.privateBackup = null;
+                    byId('private-file').value = '';
+                    byId('private-password').value = '';
                 }).then(restoreAvailability);
         });
 
