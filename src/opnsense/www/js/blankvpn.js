@@ -957,6 +957,17 @@
             }
         }
 
+        function updateObservedCount() {
+            const tailnetSelected = byId('routing-scope').value === 'tailscale';
+            const body = byId(tailnetSelected ? 'tailnet-device-list' : 'device-list');
+            const visibleRows = [...body.rows].filter(row => row.dataset.deviceKey);
+            const count = visibleRows.length;
+            const online = visibleRows.filter(row => row.cells[2]?.textContent === 'Online').length;
+            const rules = state.assignments.filter(row => (row.kind === 'tailnet') === tailnetSelected).length;
+            byId('observed').textContent = count + (count === 1 ? ' device found' : ' devices found') +
+                ' · ' + rules + (rules === 1 ? ' saved rule' : ' saved rules') + ' · ' + online + ' online';
+        }
+
         function renderDeviceRules() {
             const body = byId('device-list');
             const tailnetBody = byId('tailnet-device-list');
@@ -1323,20 +1334,9 @@
                     ? 'No Tailscale peers listed. Add a device by its Tailscale IP.'
                     : 'No Tailscale peers listed.', 6);
             }
-            const online = state.tailnetDevices.filter(device => device.online).length;
-            byId('tailnet-count').textContent = state.tailnetDevices.length ? online + ' online' : '';
             byId('tailnet-routing-hint').textContent = nativeTailnet || transit.length ? ''
                 : state.settings?.tailscaleSetup?.reason || 'Open OPNsense Tailscale settings to finish exit node setup.';
-            const tailnetSelected = byId('routing-scope').value === 'tailscale';
-            const visibleRows = rows.filter(({device, assignment}) =>
-                ((device?.kind || assignment?.kind) === 'tailnet') === tailnetSelected);
-            const count = visibleRows.length;
-            const onlineCount = visibleRows.filter(({memberDevices}) => memberDevices.some((device) => device.online === true)).length;
-            const rules = state.assignments.filter((row) => (row.kind === 'tailnet') === tailnetSelected).length;
-            const counts = [count + (count === 1 ? ' device found' : ' devices found')];
-            counts.push(rules + (rules === 1 ? ' saved rule' : ' saved rules'));
-            counts.push(onlineCount + ' online');
-            byId('observed').textContent = counts.join(' · ');
+            updateObservedCount();
         }
 
         function deviceKey(device) {
@@ -1401,8 +1401,7 @@
                             : online === false ? 'Offline' : 'Unknown';
                     }
                 }
-                const online = state.tailnetDevices.filter(device => device.online === true).length;
-                byId('tailnet-count').textContent = state.tailnetDevices.length ? online + ' online' : '';
+                updateObservedCount();
             })().catch(() => {
                 if (revision !== state.deviceAvailabilityRevision) {
                     return;
@@ -1422,6 +1421,7 @@
                         row.cells[2].textContent = 'Unknown';
                     }
                 }
+                updateObservedCount();
             }).finally(() => {
                 state.deviceAvailabilityRequest = null;
             });

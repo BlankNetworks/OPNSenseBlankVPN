@@ -1,3 +1,7 @@
+## 0.8.110
+
+- Remove the duplicate Tailscale online count beneath Devices and routing rules. Keep the device, rule, and online totals together in the section heading and refresh them when peer availability changes.
+
 ## 0.8.109
 
 - Keep Tailscale's active routing page free of Disable buttons while providing a restore-only **Turn off Tailscale routing** control in System Settings. Backup preview now correctly waits for both Local and Tailscale routing to be off.
