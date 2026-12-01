@@ -2778,7 +2778,7 @@
             const interfaceField = byId('interface');
             const automatic = tailnet && (interfaceField.value === 'tailscale0' ||
                 list(state.settings?.tailscaleInterfaces).length === 0);
-            byId('assignment-interface-field').hidden = automatic;
+            byId('assignment-interface-field').hidden = automatic || Boolean(state.editing || state.assignmentDevice);
             interfaceField.required = !automatic;
             const sameDevicePair = observedDevicePair();
             byId('save-device').disabled = (automatic && !state.settings?.tailscaleSetup?.ready && !state.editing)
@@ -2892,8 +2892,8 @@
                 note = 'If two LAN ports belong to this one device, enter its second MAC below. Otherwise review the conflicting DHCP leases in OPNsense.';
             } else if (byId('alternate-mac').value.trim()) {
                 note = reserve
-                    ? 'These two MAC addresses share one rule. Saving reserves the active DHCP lease and applies the route.'
-                    : 'These two MAC addresses share one rule. Reserve this address for one port in OPNsense if no current DHCP lease is available.';
+                    ? 'Both MACs share this route. Saving reserves the active DHCP lease.'
+                    : 'Both MACs share this route. Reserve this IP for one port in OPNsense first.';
             } else if (bindMac) {
                 note = 'The rule follows changes to the DHCP reservation for this MAC on the selected interface.';
                 if (reserve) {
@@ -2985,8 +2985,6 @@
                 return option;
             }));
             byId('alternate-mac').placeholder = relatedMacs.length === 1 ? relatedMacs[0] : 'Optional second LAN MAC';
-            byId('use-second-mac').dataset.mac = relatedMacs.length === 1 ? relatedMacs[0] : '';
-            byId('use-second-mac').hidden = relatedMacs.length !== 1;
             byId('ipv6').value = device?.ipv6 || '';
             byId('device-kind').value = assignment?.kind || kind;
             byId('device-kind').disabled = locked;
@@ -3606,12 +3604,6 @@
         byId('device-on-demand').addEventListener('change', updateFailure);
         byId('device-bind-mac').addEventListener('change', updateDeviceIdentity);
         byId('alternate-mac').addEventListener('input', () => { updateDeviceIdentity(); updateFailure(); });
-        byId('use-second-mac').addEventListener('click', () => {
-            byId('alternate-mac').value = byId('use-second-mac').dataset.mac || '';
-            updateDeviceIdentity();
-            updateFailure();
-            byId('alternate-mac').focus();
-        });
         byId('interface').addEventListener('change', updateFailure);
         byId('assign-form').addEventListener('submit', (event) => {
             event.preventDefault();

@@ -1,3 +1,8 @@
+## 0.8.105
+
+- Reset a busy device’s firewall states with two source-scoped PF commands instead of refusing a router with over 2,000 total states or a device with over 128 sessions. This fixes failed NAS route saves and allows the rollback path to finish when a later apply step fails.
+- Simplify the Local and Tailscale device editor: label, IP, MAC 1, optional MAC 2, IPv6, then routing mode and its applicable server. Hide the already known interface when editing a discovered device, remove the extra second-MAC button and the long Multi-Path hint.
+
 ## 0.8.104
 
 - Let a two-port NAS with one observed IPv4 address explicitly pair its two MAC addresses, reserve the port with the active DHCP lease, and save one device route. Keep routing blocked when an unknown third MAC or mismatched reservation claims the address.

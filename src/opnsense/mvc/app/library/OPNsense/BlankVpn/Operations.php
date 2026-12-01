@@ -746,17 +746,13 @@ final class Operations
                 throw new \InvalidArgumentException('Tailscale management requires its separate state reset.');
             }
         }
-        // This runs inside a configd action, so call the native state tools
-        // directly instead of making a nested request to the configd worker.
-        $raw = Resolver::command(['/usr/local/opnsense/scripts/filter/list_states.py',
-            '--filter=', '--limit=2001', '--offset=0', '--label=', '--sort_by=']);
-        $local = Policy::localNetworks(Policy::settings(new BlankVpn()));
-        $states = self::scopedStateIds(json_decode($raw, true), [$network], $local);
-        foreach ($states as [$id, $creator]) {
-            // pfctl reports its count on stderr. The required command checks
-            // its exit status, and a state can disappear between list and kill.
-            Resolver::command(['/sbin/pfctl', '-k', 'id', '-k', $id . '/' . $creator]);
-        }
+        // A busy device can have thousands of states. Listing and killing them
+        // one by one exceeds both the list limit and configd's action timeout.
+        // PF can close states for the exact client source and its pre-NAT form
+        // in two bounded commands, regardless of the global state table size.
+        // This also resets existing local sessions for this one client.
+        Resolver::command(['/sbin/pfctl', '-k', $network]);
+        Resolver::command(['/sbin/pfctl', '-k', 'nat', '-k', $network]);
     }
 
     private static function scopedStateIds(mixed $data, array $networks, array $local): array

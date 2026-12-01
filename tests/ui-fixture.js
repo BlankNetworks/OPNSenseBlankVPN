@@ -2649,10 +2649,17 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     const unpairedNas = [...bv('device-list').rows].find(row => row.textContent.includes('NAS'));
     unpairedNas.querySelector('[aria-label="Edit NAS"]').click();
-    assert(bv('save-device').disabled && !bv('use-second-mac').hidden &&
-        bv('use-second-mac').dataset.mac === nasSecondary,
-        'A shared-IP device must require explicit confirmation of its second observed MAC.');
-    bv('use-second-mac').click();
+    const editFields = [...bv('assign-form').querySelector('.bv-fields').children]
+        .filter(field => field.tagName === 'LABEL' && !field.hidden)
+        .map(field => field.firstChild.textContent.trim());
+    assert(bv('save-device').disabled && bv('alternate-mac').placeholder === nasSecondary &&
+        bv('assignment-interface-field').hidden && !bv('use-second-mac') &&
+        editFields.slice(0, 6).join('|') ===
+            'Device label|IP address|MAC address 1|MAC address 2 (optional)|IPv6 address|Routing mode' &&
+        !bv('assign-form').textContent.includes('For normal R86S WAN traffic'),
+        'The NAS editor must show the requested fields in order and require an explicit second MAC.');
+    bv('alternate-mac').value = nasSecondary;
+    bv('alternate-mac').dispatchEvent(new Event('input'));
     assert(!bv('save-device').disabled && bv('save-device').textContent === 'Reserve IP and save rule' &&
         bv('alternate-mac').value === nasSecondary && bv('device-bind-mac').checked,
         'Pairing the NAS ports must enable reserving its active DHCP lease and saving a route.');

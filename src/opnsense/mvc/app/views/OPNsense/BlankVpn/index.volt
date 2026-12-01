@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.104" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.104" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.105" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.105" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -748,16 +748,15 @@
                             <option value="tailnet">Tailscale peer</option>
                         </select>
                     </label>
-                    <label>IPv4 address <input id="bv-ip" type="text" class="form-control" autocomplete="off" spellcheck="false" required></label>
+                    <label>IP address <input id="bv-ip" type="text" class="form-control" autocomplete="off" spellcheck="false" required></label>
                     <label id="bv-assignment-interface-field">Interface
                         <select id="bv-interface" class="form-control" required></select>
                     </label>
-                    <label id="bv-mac-field">MAC address <input id="bv-mac" type="text" class="form-control" autocomplete="off" spellcheck="false" required></label>
-                    <label id="bv-alternate-mac-field">Second MAC address for the same device (optional)
+                    <label id="bv-mac-field">MAC address 1 <input id="bv-mac" type="text" class="form-control" autocomplete="off" spellcheck="false" required></label>
+                    <label id="bv-alternate-mac-field">MAC address 2 (optional)
                         <input id="bv-alternate-mac" type="text" class="form-control" maxlength="17" autocomplete="off" spellcheck="false" list="bv-alternate-mac-choices">
                         <datalist id="bv-alternate-mac-choices"></datalist>
                     </label>
-                    <button id="bv-use-second-mac" type="button" class="btn btn-default" hidden>Use observed second MAC</button>
                     <label id="bv-ipv6-field">IPv6 address <input id="bv-ipv6" type="text" class="form-control" autocomplete="off" spellcheck="false"></label>
                     <label>Routing mode
                         <select id="bv-mode" class="form-control">
@@ -768,7 +767,6 @@
                             <option value="blocked">Blocked</option>
                         </select>
                     </label>
-                    <p class="text-muted">For normal R86S WAN traffic plus service-specific exits, choose Multi-Path and leave Kill Switch off. For a saved VPN as the usual exit, choose Base VPN + Multi-Path. The device must use OPNsense as its LAN gateway or Tailscale exit node.</p>
                     <label id="bv-profile-field"><span id="bv-profile-label">Saved server</span>
                         <select id="bv-profile" class="form-control"></select>
                     </label>
