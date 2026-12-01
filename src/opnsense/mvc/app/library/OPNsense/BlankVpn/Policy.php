@@ -36,6 +36,9 @@ final class Policy
             $result[$key] = array_values(array_filter(explode(',', $stored[$key] ?? ''), 'strlen'));
         }
         $result['smartAssignedOnly'] = ($stored['smartAssignedOnly'] ?? '0') === '1';
+        $result['devicePinsSaved'] = ($stored['devicePins'] ?? '') !== '';
+        $pins = json_decode($stored['devicePins'] ?? '[]', true);
+        $result['devicePins'] = is_array($pins) ? array_values(array_filter($pins, 'is_string')) : [];
         $result['coverage'] = ($stored['coverage'] ?? '') === 'network' ? 'network' : 'device';
         $mode = $stored['networkMode'] ?? 'disabled';
         $result['networkMode'] = self::validNetworkMode($mode) ? $mode : 'disabled';

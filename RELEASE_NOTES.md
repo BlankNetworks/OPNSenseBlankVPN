@@ -1,3 +1,9 @@
+## 0.8.111
+
+- Let foreground saves wait briefly for another Blank VPN operation to finish, instead of immediately failing with an operation-busy error. Scheduled maintenance still skips a busy lock.
+- Save Local and Tailscale device pins in the router configuration so they survive refreshes, browsers, and package updates. Existing browser-only pins move into router configuration when a pin is next changed.
+- Show the same Device, Address, Availability, Server, Routing, and Kill Switch columns for Local and Tailscale devices. Change a device Kill Switch in its row and press Save; Base VPN + Multi-Path still requires it. Availability continues to refresh without rebuilding focused rows.
+
 ## 0.8.110
 
 - Remove the duplicate Tailscale online count beneath Devices and routing rules. Keep the device, rule, and online totals together in the section heading and refresh them when peer availability changes.
