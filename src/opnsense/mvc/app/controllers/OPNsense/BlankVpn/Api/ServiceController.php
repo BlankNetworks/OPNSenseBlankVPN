@@ -1420,7 +1420,7 @@ class ServiceController extends ApiControllerBase
                 $node->managedOwner = $created['owner'];
                 return ['profile' => (string)$node->getAttribute('uuid'), 'openVpnChanged' => true, 'reload' => true];
             });
-        }), true, true);
+        }), true, true, true);
     }
 
     public function renameProfileAction()

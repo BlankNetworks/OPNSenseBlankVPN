@@ -48,7 +48,8 @@ const reply = {
         vpnProviders: {mullvad:{name:'Mullvad',login:'mullvad'}, pia:{name:'Private Internet Access',login:'password'},
             hide:{name:'hide.me'}, azire:{name:'AzireVPN',login:'token'}, nord:{name:'NordVPN',login:'token'},
             mysterium:{name:'Mysterium VPN',login:'browser'}, ivpn:{name:'IVPN',login:'account'},
-            proton:{name:'Proton VPN',login:'profile'}, urnetwork:{name:'URnetwork',login:'profile'}},
+            proton:{name:'Proton VPN',login:'profile'}, urnetwork:{name:'URnetwork',login:'profile'},
+            openvpn:{name:'OpenVPN'}},
         providerAccounts: {pia:false,azire:true},
         proxyCores: {mihomo:true,tun2socks:true,xray:true,"sing-box":true},
         servicePresets: {Netflix:['netflix.com','nflxvideo.net']},
@@ -253,6 +254,12 @@ window.jQuery.ajax = async (request) => {
         const id = reply.dashboard.profiles.some(profile => profile.id === 'proton-wg') ? 'proton-wg2' : 'proton-wg';
         reply.dashboard.profiles.push({id, name:data.name, provider:'proton', dns:['10.2.0.1'],
             interface: id === 'proton-wg' ? 'wg8' : 'wg9'});
+        return {ok:true, profile:id};
+    }
+    if (action === 'addOpenVpn') {
+        const id = 'openvpn-' + reply.dashboard.profiles.filter(profile => profile.kind === 'native').length;
+        reply.dashboard.profiles.push({id, name:data.name, provider:data.provider,
+            kind:'native', protocol:'OpenVPN', interface:'ovpnc5', dns:[data.dns || '10.8.0.1']});
         return {ok:true, profile:id};
     }
     if (action === 'replaceProtonProfile') {
@@ -2113,6 +2120,38 @@ document.addEventListener('DOMContentLoaded', async () => {
         !bv('provider-import').hidden && bv('provider-manual').open &&
         bv('urnetwork-walkthrough').textContent.includes('WireGuard'),
         'URnetwork must explain its hosted WireGuard bridge and offer manual import.');
+    bv('provider').value = 'openvpn';
+    bv('provider-picker').requestSubmit();
+    assert(!bv('openvpn-setup').hidden && bv('provider-manual').hidden &&
+        bv('ovpn-upload-provider').value === 'openvpn' && bv('ovpn-provider').value === 'openvpn' &&
+        bv('ovpn-upload-file').accept.includes('.ovpn'), 'OpenVPN must show upload first and the manual form second.');
+    bv('openvpn-manual').open = true;
+    bv('ovpn-provider').value = 'proton';
+    bv('ovpn-name').value = 'Proton OpenVPN test';
+    bv('ovpn-host').value = 'vpn.example.net';
+    bv('ovpn-dns').value = '10.8.0.1';
+    bv('ovpn-username').value = 'router-user';
+    bv('ovpn-password').value = 'router-secret';
+    bv('ovpn-ca').value = 'fixture certificate';
+    bv('openvpn-manual-form').requestSubmit();
+    await wait();
+    assert(requests.some(x => x.action === 'addOpenVpn' && x.data.mode === 'manual' &&
+        x.data.provider === 'proton' && x.data.port === '1194' && x.data.proto === 'udp4') &&
+        bv('profile-list').textContent.includes('Proton OpenVPN test'),
+        'Manual OpenVPN setup must save a native tunnel under the selected VPN service.');
+    const fileInput = bv('ovpn-upload-file');
+    const files = new DataTransfer();
+    files.items.add(new File(['client\nremote vpn.example.net 443\n'], 'router.ovpn', {type:'text/plain'}));
+    fileInput.files = files.files;
+    bv('ovpn-upload-name').value = 'Uploaded OpenVPN test';
+    bv('ovpn-upload-dns').value = '10.8.0.1';
+    bv('ovpn-upload-port').value = '8443';
+    bv('openvpn-upload').requestSubmit();
+    await wait();
+    assert(requests.some(x => x.action === 'addOpenVpn' && x.data.mode === 'upload' &&
+        x.data.config.includes('remote vpn.example.net 443') && x.data.port === '8443') &&
+        bv('profile-list').textContent.includes('Uploaded OpenVPN test'),
+        'OpenVPN upload must read the file and submit the port override.');
     bv('provider').value = 'ivpn';
     bv('provider-picker').requestSubmit();
     assert(!bv('ivpn-login').hidden && bv('provider-login').hidden, 'IVPN account login did not open.');

@@ -33,6 +33,10 @@ $base = "client\ndev tun\nproto udp\nremote vpn.example.net 1194\nremote-cert-tl
 $parsed = OpenVpnConfig::parse($base, ['username' => 'router-user', 'password' => 'router-secret', 'dns' => '10.8.0.1']);
 checkOpenVpn($parsed['host'] === 'vpn.example.net' && $parsed['port'] === 1194 && $parsed['proto'] === 'udp4' &&
     $parsed['tlsMode'] === 'crypt' && $parsed['dns'] === '10.8.0.1', 'Import an embedded OpenVPN client profile.');
+$fallback = OpenVpnConfig::parse(str_replace('remote-cert-tls server', "remote vpn2.example.net 443\nremote-cert-tls server", $base),
+    ['username' => 'router-user', 'password' => 'router-secret', 'dns' => '10.8.0.1', 'port' => '8443']);
+checkOpenVpn($fallback['remoteList'] === 'vpn.example.net:8443,vpn2.example.net:8443',
+    'Preserve fallback remotes and apply a port override to each.');
 $manual = OpenVpnConfig::manual(['host' => 'vpn.example.net', 'port' => '443', 'proto' => 'tcp4', 'dns' => '10.8.0.1',
     'ca' => $pem, 'username' => 'router-user', 'password' => 'router-secret']);
 checkOpenVpn($manual['proto'] === 'tcp4' && $manual['port'] === 443, 'Validate a manual OpenVPN TCP client.');

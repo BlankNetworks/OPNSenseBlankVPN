@@ -98,6 +98,10 @@ final class OpenVpnTunnel
 
         $gatewayName = strtoupper(str_replace('-', '_', $owner)) . '_4';
         $gateways = new Gateways();
+        $previousDefault = $gateways->getDefaultGW(null, 'inet');
+        if (empty($previousDefault['gateway']) || NativeVpn::tunnelDevice((string)($previousDefault['if'] ?? ''))) {
+            throw new RuntimeException('An active non-VPN IPv4 default gateway is needed for OpenVPN transport.');
+        }
         $gateway = $gateways->gateway_item->add();
         $gatewayId = (string)$gateway->getAttribute('uuid');
         $gateway->name = $gatewayName;
@@ -109,6 +113,11 @@ final class OpenVpnTunnel
         $gateway->priority = '255';
         if (count($gateways->performValidation()) !== 0) throw new RuntimeException('OPNsense rejected the OpenVPN gateway.');
         $gateways->serializeToConfig();
+        $nextDefault = (new Gateways())->getDefaultGW(null, 'inet');
+        if (($previousDefault['name'] ?? '') !== ($nextDefault['name'] ?? '') ||
+            NativeVpn::tunnelDevice((string)($nextDefault['if'] ?? ''))) {
+            throw new RuntimeException('The existing IPv4 default gateway must stay unchanged when adding OpenVPN.');
+        }
         return compact('instanceId', 'caRef', 'certRef', 'tlsId', 'device', 'logical', 'gatewayId', 'gatewayName', 'owner');
     }
 
@@ -164,8 +173,12 @@ final class OpenVpnTunnel
             }
         }
         foreach (['/opnsense/filter/rule', '/opnsense/nat/rule', '/opnsense/nat/outbound/rule',
-            '/opnsense/staticroutes/route', '/opnsense/ifgroups/ifgroupentry',
-            '/opnsense/gateways/gateway_group/item', '/opnsense/OPNsense/Firewall/Filter/rules/rule'] as $path) {
+            '/opnsense/staticroutes/route', '/opnsense/ifgroups/ifgroupentry', '/opnsense/bridges/bridged',
+            '/opnsense/gateways/gateway_group/item', '/opnsense/gateways/gateway_group/item2',
+            '/opnsense/gateways/gateway_group/item3', '/opnsense/gateways/gateway_group/item4',
+            '/opnsense/gateways/gateway_group/item5', '/opnsense/OPNsense/Firewall/Filter/rules/rule',
+            '/opnsense/OPNsense/Firewall/Filter/snatrules/rule', '/opnsense/OPNsense/Firewall/Filter/npt',
+            '/opnsense/OPNsense/Firewall/Filter/onetoone'] as $path) {
             foreach ($config->xpath($path) ?: [] as $node) {
                 $tokens = preg_split('/[,|\s]+/', (string)$node->interface . ',' . (string)$node->gateway . ',' . (string)$node->members);
                 if (in_array($logical, $tokens, true) || in_array($route['gateway'], $tokens, true)) {
