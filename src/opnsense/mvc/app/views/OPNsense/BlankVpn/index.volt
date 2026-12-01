@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.108" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.108" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.109" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.109" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -899,6 +899,7 @@
                 </label>
             </div>
             <p id="bv-backup-preview" role="status"></p>
+            <button type="button" id="bv-backup-stop-tailnet" class="btn btn-link bv-disclosure-link" hidden>Turn off Tailscale routing for restore</button>
             <div class="bv-actions">
                 <button type="button" id="bv-backup-check" class="btn btn-default" disabled>Preview restore</button>
                 <button type="button" id="bv-backup-restore" class="btn btn-primary" disabled>Restore settings</button>
