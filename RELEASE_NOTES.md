@@ -1,3 +1,7 @@
+## 0.8.109
+
+- Keep Tailscale's active routing page free of Disable buttons while providing a restore-only **Turn off Tailscale routing** control in System Settings. Backup preview now correctly waits for both Local and Tailscale routing to be off.
+
 ## 0.8.108
 
 - Make every Multi-Path destination list apply to all devices using Multi-Path, whether their traffic arrives through Local Network or Tailscale Network. Upgrade older lists with a saved network restriction to the shared scope.

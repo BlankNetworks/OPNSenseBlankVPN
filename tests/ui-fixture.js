@@ -2323,12 +2323,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         backupFile.dispatchEvent(new Event('change'));
     };
     reply.dashboard.settings.enabled = true;
+    reply.dashboard.settings.tailnetEnabled = true;
     bv('refresh').click();
     await wait();
     selectBackup('routing-backup.json');
     assert(bv('backup-check').disabled && bv('backup-restore').disabled &&
-        bv('backup-preview').textContent.includes('Disable VPN routing'),
+        bv('backup-preview').textContent.includes('Turn off Local routing') &&
+        !bv('backup-stop-tailnet').hidden,
         'The restore workflow must require disabled routing.');
+    bv('backup-stop-tailnet').click();
+    await wait();
+    assert(requests.some(x => x.action === 'tailnetRouting' && x.data.enabled === false) &&
+        reply.dashboard.settings.tailnetEnabled === false && bv('backup-stop-tailnet').hidden &&
+        bv('backup-check').disabled,
+        'The restore-only Tailscale control turns off tailnet routing while Local routing stays enabled.');
     reply.dashboard.settings.enabled = false;
     bv('refresh').click();
     await wait();

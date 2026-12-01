@@ -665,11 +665,17 @@
 
         function restoreAvailability() {
             const selected = Boolean(byId('backup-file').files[0]);
-            const enabled = state.settings?.enabled === true;
+            const localEnabled = state.settings?.enabled === true;
+            const tailnetEnabled = coverageSettings(true)?.enabled === true;
+            const enabled = localEnabled || tailnetEnabled;
             byId('backup-check').disabled = !selected || enabled || state.busy;
             byId('backup-restore').disabled = !state.backup || enabled || state.busy;
+            byId('backup-stop-tailnet').hidden = !tailnetEnabled;
             if (enabled) {
-                byId('backup-preview').textContent = 'Disable VPN routing in Local Network and Tailscale Network before restoring a backup.';
+                byId('backup-preview').textContent = localEnabled && tailnetEnabled
+                    ? 'Turn off Local routing in Local Network and Tailscale routing below before restoring a backup.'
+                    : localEnabled ? 'Turn off Local routing in Local Network before restoring a backup.'
+                        : 'Turn off Tailscale routing below before restoring a backup.';
             } else if (!state.backup) {
                 byId('backup-preview').textContent = '';
             }
@@ -4613,6 +4619,16 @@
         byId('backup-file').addEventListener('change', () => {
             state.backup = null;
             restoreAvailability();
+        });
+        byId('backup-stop-tailnet').addEventListener('click', (event) => {
+            if (!coverageSettings(true)?.enabled ||
+                !window.confirm('Turn off Tailscale VPN routing for backup restore? Peer internet paths may reconnect.')) {
+                return;
+            }
+            void mutate(event.currentTarget, () => api('tailnetRouting', {enabled: false}),
+                'Tailscale routing turned off. Preview the backup before restoring.', () => {
+                    state.tailnetRoutingDirty = false;
+                });
         });
         byId('backup-check').addEventListener('click', async (event) => {
             const control = event.currentTarget;
