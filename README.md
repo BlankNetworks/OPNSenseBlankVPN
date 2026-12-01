@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.102** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.103** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.102.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.102/scripts/install.sh && sha256 -c dc48dac0ce3a6c4ba448aec78f1d5fc61616719d558650d68b8f24d7f27b6a90 /tmp/blankvpn-install-0.8.102.sh && sh /tmp/blankvpn-install-0.8.102.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.103.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.103/scripts/install.sh && sha256 -c 3d82af7c0177562e0778a400e4fe6d106e6d0f97e97309a413a74af128cc5cd8 /tmp/blankvpn-install-0.8.103.sh && sh /tmp/blankvpn-install-0.8.103.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.102 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.102), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.103 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.103), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -245,7 +245,9 @@ The first Mysterium location uses OPNsense WireGuard. Additional locations use i
 
 **Orchid:** Orchid's [client source](https://github.com/OrchidTechnologies/orchid) is open, but an Orchid account connects through Orchid's own protocol, provider directory, and nanopayment system. The WireGuard and OpenVPN options in the Orchid app import **other VPN services into Orchid**; they are not Orchid server profiles that Blank VPN can import. Native Orchid support would require a FreeBSD client port and integration of its account, directory, payment, and tunnel lifecycle. Blank VPN does not offer Orchid sign-in or Orchid-network routing today. [Orchid client guide](https://docs.orchid.com/en/latest/using-orchid/)
 
-Under **Devices and Routing Rules**, choose a saved server in a Local or Tailscale device's **Server** dropdown and press **Save** to apply it. **Cancel** discards an unsaved choice. **Edit** opens the full rule form for routing mode, Kill Switch, DHCP reservation, and other advanced settings. A new device gets a Full rule when its inline server is saved; a DHCP lease may require the displayed reservation confirmation. Changing the server of an existing **Base VPN + Multi-Path** rule keeps that mode and its destination overrides. Multi-Path-only, blocked, paused, and Whole-Network policies require their corresponding advanced controls before a device server can be changed.
+Under **Devices and Routing Rules**, choose a saved server, **No VPN or Proxy**, or **Block internet** in a Local or Tailscale device's **Server** dropdown, then press **Save**. **Cancel** discards an unsaved choice; **Edit** opens routing mode, Kill Switch, DHCP reservation, and other controls. A new device gets a Full rule when its inline server is saved; a DHCP lease may require the displayed reservation confirmation. For **Multi-Path**, choosing a server adds or changes its base VPN while keeping destination rules; choosing **No base server** keeps Multi-Path with the normal ISP route. **Test** reports latency or Fail beside the row actions. Select the underlined Device or Address heading to sort; the Address heading sorts IPs numerically. Pin/Unpin keeps a device above other online devices in this browser. Offline devices stay at the bottom.
+
+For a NAS with two LAN ports sharing one IPv4 address, open **Edit** on its row and enter the second port's MAC in **Second MAC address for the same device**. Both MACs must belong to the same LAN interface and the same reserved IPv4 address. Create or confirm a DHCP reservation in OPNsense for at least one port before saving; if both ports have reservations, they must point to that same IPv4 address. Blank VPN then shows one device rule for both ports and includes the pair in routing backups. If an unknown MAC claims the address, Blank VPN quarantines the rule until the conflict is fixed. The firewall routes by IP, so a MAC-bound rule depends on accurate DHCP reservations and current address observations.
 
 ### Change Proton VPN servers
 

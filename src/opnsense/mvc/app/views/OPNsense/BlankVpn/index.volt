@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.102" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.102" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.103" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.103" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -500,7 +500,7 @@
                     <p id="bv-tor-tailnet-guide" class="text-muted"></p>
                 </section>
             </div>
-            <p class="text-muted"><strong>Router internal only:</strong> <code id="bv-tor-internal-endpoint">127.0.0.1:9050</code>. Do not enter this loopback address on another device. For a real onion check, open <a href="https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/" target="_blank" rel="noopener noreferrer">DuckDuckGo's HTTPS onion</a> with the SOCKS5 profile selected.</p>
+            <p class="text-muted"><strong>Apps running on this OPNsense router only:</strong> use SOCKS5 <code id="bv-tor-internal-endpoint">127.0.0.1:9050</code>. Phones and computers must use the Local Wi-Fi or Tailscale address shown above. To check onion access, open <a href="https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/" target="_blank" rel="noopener noreferrer">DuckDuckGo's HTTPS onion</a> with the SOCKS5 profile selected.</p>
         </section>
         <section class="bv-panel" aria-labelledby="bv-tor-host-title">
             <h2 id="bv-tor-host-title">Host Exit Node</h2>
@@ -685,12 +685,11 @@
                 <table class="table bv-table bv-devices" role="table">
                     <thead role="rowgroup">
                         <tr role="row">
-                            <th scope="col" role="columnheader">Device</th>
-                            <th scope="col" role="columnheader">Address</th>
+                            <th scope="col" role="columnheader"><button type="button" class="bv-sort-heading" data-bv-device-sort="name">Device</button></th>
+                            <th scope="col" role="columnheader" aria-sort="ascending"><button type="button" class="bv-sort-heading" data-bv-device-sort="address">Address ↑</button></th>
                             <th scope="col" role="columnheader">Availability</th>
                             <th scope="col" role="columnheader">Server</th>
                             <th scope="col" role="columnheader">Routing</th>
-                            <th scope="col" role="columnheader">Ping</th>
                             <th scope="col" role="columnheader"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -706,8 +705,8 @@
                 <button type="button" id="bv-add-tailnet-peer" class="btn btn-default" data-manage-only hidden>Add by Tailscale IP</button>
                 <div class="bv-scroll">
                     <table class="table bv-table bv-devices" role="table">
-                        <thead><tr><th scope="col">Device</th><th scope="col">Address</th><th scope="col">Availability</th>
-                            <th scope="col">Server</th><th scope="col">Routing</th><th scope="col">Ping</th>
+                        <thead><tr><th scope="col"><button type="button" class="bv-sort-heading" data-bv-device-sort="name">Device</button></th><th scope="col" aria-sort="ascending"><button type="button" class="bv-sort-heading" data-bv-device-sort="address">Address ↑</button></th><th scope="col">Availability</th>
+                            <th scope="col">Server</th><th scope="col">Routing</th>
                             <th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                         <tbody id="bv-tailnet-device-list" role="rowgroup"></tbody>
                     </table>
@@ -753,6 +752,10 @@
                         <select id="bv-interface" class="form-control" required></select>
                     </label>
                     <label id="bv-mac-field">MAC address <input id="bv-mac" type="text" class="form-control" autocomplete="off" spellcheck="false" required></label>
+                    <label id="bv-alternate-mac-field">Second MAC address for the same device (optional)
+                        <input id="bv-alternate-mac" type="text" class="form-control" maxlength="17" autocomplete="off" spellcheck="false" list="bv-alternate-mac-choices">
+                        <datalist id="bv-alternate-mac-choices"></datalist>
+                    </label>
                     <label id="bv-ipv6-field">IPv6 address <input id="bv-ipv6" type="text" class="form-control" autocomplete="off" spellcheck="false"></label>
                     <label>Routing mode
                         <select id="bv-mode" class="form-control">

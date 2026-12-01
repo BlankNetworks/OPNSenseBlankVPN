@@ -8,6 +8,7 @@ use OPNsense\BlankVpn\SmartRouting;
 
 $source = __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/';
 require $source . 'Policy.php';
+require $source . 'DeviceIdentity.php';
 require $source . 'ChinaRules.php';
 require $source . 'SmartRouting.php';
 require $source . 'RouteGroups.php';
@@ -46,6 +47,7 @@ $policy = [
     'interfaces' => ['lan' => str_repeat('b', 64), 'opt2' => str_repeat('c', 64)],
     'assignments' => [[
         'id' => $assignment, 'ip' => '192.168.2.100', 'interface' => 'lan', 'mac' => '02:00:00:00:00:11',
+        'alternateMac' => '',
         'ipv6' => '', 'paused' => '0', 'kind' => 'lan', 'mode' => 'full', 'label' => 'Office iPad',
         'profile' => $exit, 'backup' => '', 'killSwitch' => '', 'failure' => 'block',
         'onDemand' => '0', 'bindMac' => '1', 'networkBypass' => '1', 'networkBypassIpv6' => '',
@@ -59,8 +61,16 @@ $backup = RoutingBackup::envelope($policy, $key);
 $json = json_encode($backup, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 check(RoutingBackup::decode($json, $key) === $policy, 'Routing settings must round-trip across JSON.');
 check($backup['assignments'][0]['onDemand'] === '0' && $backup['assignments'][0]['bindMac'] === '1' &&
-    $backup['assignments'][0]['networkBypass'] === '1',
+    $backup['assignments'][0]['networkBypass'] === '1' && $backup['assignments'][0]['alternateMac'] === '',
     'New policy controls must retain their original values.');
+// Both MAC addresses must survive a signed backup without splitting the device rule.
+$nas = $policy;
+$nas['assignments'][0]['alternateMac'] = '02:00:00:00:00:12';
+check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($nas, $key), JSON_THROW_ON_ERROR), $key) === $nas,
+    'A paired NAS identity must round-trip in a signed routing backup.');
+$invalidNas = $nas;
+$invalidNas['assignments'][0]['alternateMac'] = $invalidNas['assignments'][0]['mac'];
+expectFail(fn () => RoutingBackup::envelope($invalidNas, $key), 'invalid device rule');
 check(!str_contains($json, $key) && !isset($backup['ownership']), 'The backup must not expose local authentication material.');
 expectFail(fn () => RoutingBackup::decode($json, str_repeat('e', 64)), 'original Blank VPN & Proxy installation');
 expectFail(fn () => RoutingBackup::decode(substr($json, 0, -1), $key), 'not valid');
@@ -94,11 +104,13 @@ check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($mixed, $key)), 
     'Mixed routing lists should retain exact address prefixes and DNS suffixes.');
 
 $legacy = $policy;
-unset($legacy['assignments'][0]['networkBypass'], $legacy['assignments'][0]['networkBypassIpv6']);
+unset($legacy['assignments'][0]['networkBypass'], $legacy['assignments'][0]['networkBypassIpv6'],
+    $legacy['assignments'][0]['alternateMac']);
 $legacyBackup = array_intersect_key($backup, array_flip(['format', 'version', 'router', 'integrity'])) + $legacy;
 $legacyBackup['integrity'] = hash_hmac('sha256', json_encode([$legacy, $legacyBackup['version']], JSON_THROW_ON_ERROR), $key);
 $migrated = RoutingBackup::decode(json_encode($legacyBackup, JSON_THROW_ON_ERROR), $key);
-check($migrated['assignments'][0]['networkBypass'] === '0' && $migrated['assignments'][0]['networkBypassIpv6'] === '',
+check($migrated['assignments'][0]['networkBypass'] === '0' && $migrated['assignments'][0]['networkBypassIpv6'] === '' &&
+    $migrated['assignments'][0]['alternateMac'] === '',
     'Existing signed routing backups load without a Bypass exception.');
 unset($legacy['assignments'][0]['onDemand'], $legacy['assignments'][0]['bindMac']);
 $result = RoutingBackup::envelope($legacy, $key)['assignments'][0];

@@ -1,3 +1,10 @@
+## 0.8.103
+
+- Keep Local Network and Tailscale Network device lists compact: sort by device or numeric IP address, pin a device in this browser, keep offline devices at the bottom, show total devices, saved rules, and online devices, and put Save, Edit, Cancel, and Test on one row. Remove the separate device Ping column. Put Multi-Path list actions on one row as well.
+- Let the device row selector choose a saved server, No VPN, or Block. For a Multi-Path rule, selecting a server sets its base VPN while preserving the destination lists; selecting No base server removes only that base. Remove the redundant Services count from VPN device-assignment details and clarify the Tor loopback endpoint as router-only.
+- Allow a single LAN device rule to name two MAC addresses sharing one reserved IPv4 address, for example two ports on one NAS. Keep both MACs in routing backups and quarantine the pair if DHCP reservations or observed owners conflict. A rule still needs at least one valid DHCP reservation; OPNsense firewall routing remains IP-based.
+- Give device saves longer to complete and distinguish a saved rule from a failed dashboard refresh. Preserve the edit draft when the router does not confirm a save.
+
 ## 0.8.102
 
 - Keep TLS 1.3 available in protected WireGuard health probes while using an X25519 key exchange to avoid oversized ClientHello packets on paths with a smaller MTU. A Proton tunnel that handshakes and carries traffic can otherwise show Fail when the router's probe receives `Message too long`.

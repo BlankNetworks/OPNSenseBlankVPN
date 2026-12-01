@@ -78,4 +78,31 @@ $observed = DeviceIdentity::combineClaims([
 ]);
 assertDeviceIdentity(DeviceIdentity::filterReservations($reservations, $observed) === [$newOwner, $otherLan],
     'A matching ARP neighbor does not override a conflicting lease.');
+
+$nas = ['kind' => 'lan', 'interface' => 'lan', 'mac' => $moved['mac'],
+    'alternateMac' => $newOwner['mac'], 'bindMac' => '1', 'ip' => $moved['ip']];
+$pairedReservations = [$moved, $contested];
+$pairedIndex = DeviceIdentity::index($pairedReservations, ['nas' => $nas]);
+assertDeviceIdentity(DeviceIdentity::effective($nas, $pairedIndex) === $moved['ip'],
+    'One explicit device rule may bind two reserved MAC addresses to the same IPv4.');
+assertDeviceIdentity(DeviceIdentity::index($pairedReservations) === [],
+    'A shared reservation stays ambiguous without an explicit pair.');
+assertDeviceIdentity(DeviceIdentity::filterReservations($pairedReservations,
+    [$leaseKey => [$moved['mac'], $newOwner['mac']]], ['nas' => $nas]) === $pairedReservations,
+    'ARP and DHCP observations from either approved NAS port keep its pair.');
+assertDeviceIdentity(DeviceIdentity::filterReservations($pairedReservations,
+    [$leaseKey => [$moved['mac'], '02:00:00:00:00:99']], ['nas' => $nas]) === [],
+    'A third MAC claiming the NAS address must quarantine both reservations.');
+assertDeviceIdentity(DeviceIdentity::effective($nas, DeviceIdentity::index([$moved], ['nas' => $nas])) === $moved['ip'],
+    'One valid reservation is sufficient while either approved port is active.');
+assertDeviceIdentity(DeviceIdentity::effective($nas, DeviceIdentity::index([$moved, $newOwner], ['nas' => $nas])) === null,
+    'Different reserved IPv4 addresses for the two ports must not select a route.');
+assertDeviceIdentity(DeviceIdentity::effective($nas, DeviceIdentity::index([
+    $moved, $newOwner, array_replace($newOwner, ['ip' => '192.168.20.12'])
+], ['nas' => $nas])) === null,
+    'An ambiguous reservation on either NAS port must quarantine the whole pair.');
+assertDeviceIdentity(DeviceIdentity::validPair($moved['mac'], $newOwner['mac']) &&
+    !DeviceIdentity::validPair($moved['mac'], $moved['mac']) &&
+    !DeviceIdentity::validPair($moved['mac'], 'ff:ff:ff:ff:ff:ff'),
+    'The second MAC must be distinct and unicast.');
 fwrite(STDOUT, "Device identity fixture checks passed.\n");

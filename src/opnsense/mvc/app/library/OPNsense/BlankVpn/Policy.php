@@ -278,8 +278,8 @@ final class Policy
         }
         $state = self::macState();
         $claims = DeviceIdentity::combineClaims($state['observations'] ?? []);
-        $reservations = DeviceIdentity::filterReservations($diagnostics->reservations(), $claims);
-        $bindings = DeviceIdentity::lanBindings($rows, DeviceIdentity::index($reservations));
+        $reservations = DeviceIdentity::filterReservations($diagnostics->reservations(), $claims, $rows);
+        $bindings = DeviceIdentity::lanBindings($rows, DeviceIdentity::index($reservations, $rows));
         $scopes = [];
         foreach ($rows as $id => $row) {
             $ip = $bindings[$id] ?? null;
@@ -320,7 +320,7 @@ final class Policy
         }
         $diagnostics = new Diagnostics();
         $reservations = $diagnostics->reservations();
-        $index = DeviceIdentity::index($reservations);
+        $index = DeviceIdentity::index($reservations, $rules);
         $targets = DeviceIdentity::lanBindings($rules, $index);
         $confirmed = array_filter($targets, 'is_string');
         $addresses = array_fill_keys(array_values($confirmed), true);
@@ -329,7 +329,9 @@ final class Policy
         $protectedAddresses = [];
         foreach ($protectedRules as $id => $row) {
             if (isset($confirmed[$id])) {
-                $protectedAddresses[$row['interface'] . '/' . $row['mac']] = $confirmed[$id];
+                foreach (DeviceIdentity::macs($row) as $mac) {
+                    $protectedAddresses[$row['interface'] . '/' . $mac] = $confirmed[$id];
+                }
             }
         }
         $observations = $diagnostics->reservationClaims($rows, $previous['observations'] ?? [], $protectedAddresses);
@@ -363,8 +365,8 @@ final class Policy
         }
         $state = self::macState();
         $claims = DeviceIdentity::combineClaims($state['observations'] ?? []);
-        $reservations = DeviceIdentity::filterReservations($diagnostics->reservations(), $claims);
-        $bindings = DeviceIdentity::lanBindings($boundRules, DeviceIdentity::index($reservations));
+        $reservations = DeviceIdentity::filterReservations($diagnostics->reservations(), $claims, $boundRules);
+        $bindings = DeviceIdentity::lanBindings($boundRules, DeviceIdentity::index($reservations, $boundRules));
         foreach ($bindings as $id => $ip) {
             $row = $assignments[$id];
             // MAC-bound rules must see the refresh before moving. Fixed-IP guards quarantine a
@@ -382,9 +384,15 @@ final class Policy
 
     public static function unboundKillSwitchInterfaces(array $settings, array $assignments, ?Diagnostics $diagnostics = null): array
     {
-        $rows = array_filter(self::protectedLanAssignments($settings, $assignments), static fn (array $row): bool =>
+        $protected = self::protectedLanAssignments($settings, $assignments);
+        $paired = array_filter($protected, static fn (array $row): bool => count(DeviceIdentity::macs($row)) === 2);
+        $index = $diagnostics === null || $paired === [] ? [] :
+            DeviceIdentity::index($diagnostics->reservations(), $paired);
+        $rows = array_filter($protected, static fn (array $row): bool =>
             !filter_var($row['ip'] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ||
-            ($diagnostics !== null && !$diagnostics->hasReservation($row['interface'], $row['ip'], $row['mac'])));
+            ($diagnostics !== null && (count(DeviceIdentity::macs($row)) === 2
+                ? DeviceIdentity::effective($row, $index) !== $row['ip']
+                : !$diagnostics->hasReservation($row['interface'], $row['ip'], $row['mac']))));
         return array_values(array_unique(array_column($rows, 'interface')));
     }
 
