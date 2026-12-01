@@ -1,3 +1,7 @@
+## 0.8.113
+
+- Accept the `os-tor` dependency already declared by the package when verifying an update. This fixes the package-only updater rejecting a valid signed release before installation.
+
 ## 0.8.112
 
 - Preserve custom device names, paired MAC addresses, and pinned order in routing settings backups. Add a separate encrypted export and restore for saved provider logins and proxy data; a complete router recovery also requires the OPNsense configuration backup.

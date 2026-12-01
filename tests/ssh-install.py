@@ -14,7 +14,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 INSTALLER = ROOT / "scripts/install.sh"
-PACKAGE_VERSION = runpy.run_path(str(ROOT / "build/package.py"))["VERSION"]
+PACKAGE_BUILD = runpy.run_path(str(ROOT / "build/package.py"))
+PACKAGE_VERSION = PACKAGE_BUILD["VERSION"]
 SCRIPT = INSTALLER.read_text(encoding="utf-8")
 VERSION_MATCH = re.search(r"^version=([0-9]+\.[0-9]+\.[0-9]+)$", SCRIPT, re.M)
 VERSION = VERSION_MATCH.group(1) if VERSION_MATCH is not None else ""
@@ -124,6 +125,12 @@ else:
 
 def main():
     check(VERSION != "", "The pinned installer version is missing")
+    updater = (ROOT / "src/opnsense/mvc/app/library/OPNsense/BlankVpn/PackageUpdate.php").read_text(encoding="utf-8")
+    allowlist = re.search(r"private const DEPENDENCIES\s*=\s*\[(.*?)\];", updater, re.S)
+    check(allowlist is not None, "The package update dependency allowlist is missing")
+    allowed = dict(re.findall(r"'([^']+)'\s*=>\s*'([^']+)'", allowlist.group(1)))
+    expected = {name: entry["origin"] for name, entry in PACKAGE_BUILD["DEPENDENCIES"].items()}
+    check(allowed == expected, "The package update allowlist differs from the release package dependencies")
     digest = hashlib.sha256(INSTALLER.read_bytes()).hexdigest()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     check(f"sha256 -c {digest} /tmp/blankvpn-install-{VERSION}.sh" in readme,

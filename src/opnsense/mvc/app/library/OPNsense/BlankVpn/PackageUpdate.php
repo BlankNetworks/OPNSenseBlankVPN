@@ -23,6 +23,7 @@ final class PackageUpdate
     private const DEPENDENCIES = [
         'opnsense' => 'opnsense/opnsense', 'dnsmasq' => 'opnsense/dnsmasq',
         'php85-curl' => 'ftp/php85-curl', 'python313' => 'lang/python313',
+        'os-tor' => 'opnsense/os-tor',
     ];
     public const LAUNCHER = '/usr/local/opnsense/scripts/firmware/launcher.sh';
     public const WORKER = '/usr/local/opnsense/scripts/OPNsense/BlankVpn/package_update.php';
