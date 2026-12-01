@@ -1,3 +1,10 @@
+## 0.8.112
+
+- Preserve custom device names, paired MAC addresses, and pinned order in routing settings backups. Add a separate encrypted export and restore for saved provider logins and proxy data; a complete router recovery also requires the OPNsense configuration backup.
+- Keep a paired-MAC device Online when either MAC is observed. Separate online and offline devices with a blue line in both Local Network and Tailscale Network.
+- Let users dismiss successful save and update messages with the × control.
+- Apply Multi-Path destination lists consistently to devices using Multi-Path on Local Network and Tailscale Network without changing their saved base routes.
+
 ## 0.8.111
 
 - Let foreground saves wait briefly for another Blank VPN operation to finish, instead of immediately failing with an operation-busy error. Scheduled maintenance still skips a busy lock.
