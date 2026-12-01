@@ -1292,18 +1292,13 @@
                         editActions.append(button('Edit', () => openNetworkDevice(assignment, discovered, false), 'Edit ' + name));
                     } else if (!networkDraft && assignment) {
                         editActions.append(button('Edit', editIndividual, 'Edit ' + name));
-                        if (tailnet) {
-                            const action = paused ? 'Enable' : 'Disable';
-                            tailnetToggle = button(action, (event) => {
-                                if (!paused && assignment.killSwitch &&
-                                    !window.confirm('Disable this Tailscale rule? Its Kill Switch will also pause.')) {
-                                    return;
-                                }
+                        if (tailnet && paused) {
+                            tailnetToggle = button('Enable', (event) => {
                                 void mutate(event.currentTarget,
-                                    () => api('setTailnetRuleEnabled', {id: assignment.id, enabled: paused}),
-                                    paused ? 'Tailscale rule enabled.' : 'Tailscale rule disabled.',
+                                    () => api('setTailnetRuleEnabled', {id: assignment.id, enabled: true}),
+                                    'Tailscale rule enabled.',
                                     () => state.tests.delete('device:' + assignment.id));
-                            }, action + ' ' + name);
+                            }, 'Enable ' + name);
                         }
                     } else if ((tailnet || canUseInterface) && device && ip) {
                         editActions.append(button('Edit', editIndividual, 'Edit ' + name));
@@ -1781,7 +1776,8 @@
                 const enabled = saved?.enabled === true;
                 const toggle = byId(tailnet ? 'toggle-tailnet-routing' : 'toggle-routing');
                 toggle.classList.toggle('bv-routing-on', enabled);
-                toggle.textContent = enabled ? 'Disable VPN' : 'Enable VPN';
+                toggle.textContent = enabled && !tailnet ? 'Disable VPN' : 'Enable VPN';
+                toggle.hidden = tailnet && enabled;
                 updateCoverage(tailnet);
             }
             const tailnet = coverageSettings(true);
@@ -4505,16 +4501,6 @@
                 enabled ? 'Tailscale VPN routing saved and enabled.' : 'Tailscale settings saved; VPN remains disabled.', () => {
                 state.tailnetRoutingDirty = false;
             });
-        });
-        byId('toggle-tailnet-routing').addEventListener('click', (event) => {
-            if (coverageSettings(true)?.enabled && window.confirm('Disable Tailscale routing and its Kill Switch?')) {
-                event.preventDefault();
-                void mutate(event.currentTarget, () => api('tailnetRouting', {enabled: false}), 'Tailscale VPN routing disabled.', () => {
-                    state.tailnetRoutingDirty = false;
-                });
-            } else if (coverageSettings(true)?.enabled) {
-                event.preventDefault();
-            }
         });
         byId('settings-form').addEventListener('input', (event) => {
             state.settingsDirty = true;

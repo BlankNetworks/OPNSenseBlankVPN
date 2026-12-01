@@ -82,7 +82,7 @@ final class RoutingBackup
             $node->name = $row['name'];
             $node->domains = implode(',', $row['domains']);
             $node->profile = $row['profile'];
-            $node->scope = $row['scope'] ?? 'both';
+            $node->scope = 'both';
         }
         foreach (array_keys(RouteGroups::all($model)) as $id) {
             $model->groups->group->del(substr($id, strlen('group-')));
@@ -526,9 +526,7 @@ final class RoutingBackup
             }
             if ($profile !== '' && (!$managedChina || $domains !== [ChinaRules::MARKER])) {
                 $sameMode = $profile === SmartRouting::BYPASS ? $bypass : $forward;
-                foreach ($scope === 'both' ? ['local', 'tailscale'] : [$scope] as $ingress) {
-                    SmartRouting::checkOverlap(SmartRouting::forScope($sameMode, $ingress), '', $domains);
-                }
+                SmartRouting::checkOverlap($sameMode, '', $domains);
                 if ($profile === SmartRouting::BYPASS) {
                     $bypass[$row['id']] = $row;
                 } else {

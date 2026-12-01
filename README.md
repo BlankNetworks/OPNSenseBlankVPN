@@ -138,7 +138,7 @@ Preview the dashboard before installing. These images illustrate an earlier dash
     <td width="50%" valign="top">
       <h3>Multi-Path Settings</h3>
       <p>Assign domain and IP lists to different exits.</p>
-      <a href="docs/screenshots/multi-path-settings.png"><img src="docs/screenshots/multi-path-settings.png" alt="Multi-Path Settings with domain and IP lists, destination selection and routing scope" width="640"></a>
+      <a href="docs/screenshots/multi-path-settings.png"><img src="docs/screenshots/multi-path-settings.png" alt="Multi-Path Settings with domain and IP lists and a destination server" width="640"></a>
     </td>
   </tr>
   <tr>
@@ -307,7 +307,7 @@ Blank VPN & Proxy can keep selected exits running without an open dashboard. Pro
 
 ## Choose routing coverage
 
-Open **Local Network**, check the Ethernet ports or VLANs under **Interface**, choose who should use the rules, then click blue **Save**. Saved settings do not enable routing. Click green **Enable VPN** when ready; it becomes red **Disable VPN** while that scope is enabled. **Tailscale Network** has separate Save and enable controls for exit-node peers. The main home Ethernet port appears first. Local devices need to use OPNsense as their gateway for the policy to apply.
+Open **Local Network**, check the Ethernet ports or VLANs under **Interface**, choose who should use the rules, then click blue **Save**. Saved settings do not enable routing. Click green **Enable VPN** when ready; it becomes red **Disable VPN** while that scope is enabled. **Tailscale Network** has separate Save and enable controls for exit-node peers. Once enabled, it shows **VPN routing enabled** in place of the enable button. The main home Ethernet port appears first. Local devices need to use OPNsense as their gateway for the policy to apply.
 
 - **Only devices I choose** applies saved policies to individual devices. Select **Add device rule** and enter a reserved IPv4 address.
 - **Whole-Network coverage** uses one mode for the selected LANs and VLANs. Existing device assignments are saved for when you switch back. Check **Kill Switch** below **Interface** to block internet if the selected exit goes offline. One-exit mode routes IPv4 through that exit and blocks internet-bound IPv6 while the exit is in use. Blocked mode denies internet access on both families. Off restores normal routing. Whole-Network coverage requires a static IPv4 address on each selected router interface. LAN clients can still use DHCP. Blank VPN & Proxy reads the current LAN IPv6 prefixes for Track Interface, Identity Association, SLAAC, and DHCPv6.

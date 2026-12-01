@@ -1473,9 +1473,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(requests.some(x => x.action === 'tailnetRouting' && x.data.networkProfile === 'vpn1' &&
         !Object.hasOwn(x.data, 'interfaces')) && reply.dashboard.settings.coverage === 'device' &&
-        reply.dashboard.settings.tailnetCoverage === 'network' && bv('toggle-tailnet-routing').textContent === 'Disable VPN' &&
-        !bv('tailnet-routing-enabled').hidden && bv('tailnet-routing-enabled').textContent === 'VPN routing enabled' &&
-        getComputedStyle(bv('toggle-tailnet-routing')).backgroundColor === 'rgb(177, 40, 60)',
+        reply.dashboard.settings.tailnetCoverage === 'network' && bv('toggle-tailnet-routing').hidden &&
+        !bv('tailnet-routing-enabled').hidden && bv('tailnet-routing-enabled').textContent === 'VPN routing enabled',
         'Saving Whole-Network Tailscale coverage must not change Local device coverage.');
     bv('tailnet-base-test').querySelector('button').click();
     await wait();
@@ -1488,15 +1487,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('tailnet-coverage').dispatchEvent(new Event('input', {bubbles:true}));
     bv('tailnet-coverage-form').requestSubmit(bv('save-tailnet-routing'));
     await wait();
-    bv('toggle-tailnet-routing').click();
-    await wait();
-    assert(requests.some(x => x.action === 'tailnetRouting' && x.data.enabled === false) &&
-        bv('toggle-tailnet-routing').textContent === 'Enable VPN' && reply.dashboard.settings.enabled === true,
-        'Tailscale Disable VPN must leave Local routing enabled.');
-    bv('tailnet-coverage-form').requestSubmit(bv('toggle-tailnet-routing'));
-    await wait();
-    assert(bv('toggle-tailnet-routing').textContent === 'Disable VPN' &&
-        reply.dashboard.settings.tailnetEnabled === true, 'Tailscale Enable VPN must restore its saved scope.');
+    assert(bv('toggle-tailnet-routing').hidden && reply.dashboard.settings.tailnetEnabled === true &&
+        reply.dashboard.settings.enabled === true,
+        'Active Tailscale routing shows status without a Disable button or changing Local routing.');
     assert(bv('tailnet-coverage-note').textContent.includes('Unassigned Tailscale peers use the local ISP') &&
         bv('tailnet-device-list').querySelector('[aria-label="Edit Remote iPad"]').closest('tr').textContent.includes('No VPN or Proxy · local ISP'),
         'Device coverage must show local ISP as the default for unassigned Tailscale peers.');
@@ -1598,7 +1591,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('ping-dialog-detail').textContent.includes('router HTTPS 22.4 ms'),
         'A router HTTPS success does not conceal unanswered TCP attempts from the peer.');
     bv('ping-dialog').close();
-    tailnetTable.querySelector('[aria-label="Disable Remote iPad"]').click();
+    assert(!tailnetTable.querySelector('[aria-label="Disable Remote iPad"]'),
+        'Active Tailscale device rules have no Disable button.');
+    reply.dashboard.assignments.find(row => row.id === 'tailnet1').paused = true;
+    bv('refresh').click();
     await wait();
     assert(tailnetTable.textContent.includes('Disabled') && !tailnetTable.querySelector('[aria-label="Test Remote iPad"]') &&
         reply.dashboard.assignments.find(row => row.id === 'tailnet1').profile === 'vpn1',
