@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.111** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.112** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.111.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.111/scripts/install.sh && sha256 -c 384df46d2b15f097ed216e31bf3f3bdbb1bf0fbaae017f9b6f398786b0d03bb8 /tmp/blankvpn-install-0.8.111.sh && sh /tmp/blankvpn-install-0.8.111.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.112.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.112/scripts/install.sh && sha256 -c 187ee4789a0a3b5475ee642c91de374c556b489df372dcc76f486a75d9c18b72 /tmp/blankvpn-install-0.8.112.sh && sh /tmp/blankvpn-install-0.8.112.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.111 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.111), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.112 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.112), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -404,9 +404,11 @@ While the Kill Switch is on, firewall guards continuously prevent those clients 
 
 ## Back up and restore routing settings
 
-Open **System Settings → Backup and restore** and choose **Download settings backup**. It saves the Blank VPN & Proxy routing settings, device rules, Multi-Path lists, and Mullvad server-selection preferences. To restore, turn off Local routing in Local Network. If Tailscale routing is active, use **Turn off Tailscale routing for restore** in this backup section. Select the backup made on this router, click **Preview restore**, then confirm **Restore settings**. Existing tunnels are required. Routing stays disabled so you can review the settings before enabling it.
+Open **System Settings → Backup and restore** and choose **Download settings backup**. It saves Local and Tailscale routing settings, device rules and custom labels, paired MAC addresses, pinned device order, Multi-Path lists, groups, and Mullvad server-selection preferences. To restore these settings, turn off Local routing in Local Network. If Tailscale routing is active, use **Turn off Tailscale routing for restore** in this backup section. Select the backup made on this router, click **Preview restore**, then confirm **Restore settings**. Existing tunnels are required. Routing stays disabled so you can review the settings before enabling it.
 
-The backup excludes provider credentials, subscription secrets, WireGuard keys, and the native OPNsense configuration. Use **System → Configuration → Backups** for an OPNsense configuration backup. The **Appearance** control under System Settings saves your theme in the browser.
+For a complete router backup, also download the OPNsense configuration under **System → Configuration → Backups**. It contains Blank VPN's native WireGuard and OpenVPN server definitions, keys, names, and the plug-in configuration. As root in the HTTPS WebGUI, enter a password of at least 16 characters under **Saved logins and proxy servers**, then choose **Download encrypted private data**. That second file contains saved VPN sign-ins, proxy subscriptions and nodes, proxy server names, and pending provider registration keys stored outside `config.xml`. Keep both files and the password private. The settings JSON is readable and does not contain login secrets.
+
+To recover the complete setup, restore the OPNsense configuration through OPNsense first, then disable Blank VPN Local and Tailscale routing. In **Backup and restore**, upload the encrypted private data file, enter its password, choose **Preview private restore**, and then **Restore private data**. Review the restored servers and sign-ins before enabling routing. A provider may require a fresh sign-in if its saved token has expired or was revoked. The encrypted file is for saved private data; it does not replace the OPNsense configuration backup. The **Appearance** control under System Settings saves your theme in the browser.
 
 ## Upgrade, rollback and removal
 

@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.111" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.111" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.112" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.112" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -889,7 +889,7 @@
         </section>
         <section id="bv-system-backups" class="bv-panel" aria-labelledby="bv-backup-title" hidden>
             <h2 id="bv-backup-title">Backup and restore</h2>
-            <p class="text-muted">Back up routing settings, device rules and domain lists. Restore on this router using its existing tunnels.</p>
+            <p class="text-muted">The settings file saves device names, paired MAC addresses, pins, routing rules and lists. Restore on this router using its existing tunnels.</p>
             <div class="bv-actions">
                 <button type="button" id="bv-backup-download" class="btn btn-default">Download settings backup</button>
             </div>
@@ -903,6 +903,28 @@
             <div class="bv-actions">
                 <button type="button" id="bv-backup-check" class="btn btn-default" disabled>Preview restore</button>
                 <button type="button" id="bv-backup-restore" class="btn btn-primary" disabled>Restore settings</button>
+            </div>
+            <div id="bv-private-backups" hidden>
+                <h3>Saved logins and proxy servers</h3>
+                <p class="text-muted">First download the OPNsense configuration under System → Configuration → Backups. It contains native VPN servers and keys. Download this password-protected private data file as well to preserve saved sign-ins, proxy subscriptions and server names. Keep both files and the password private.</p>
+                <div class="bv-fields">
+                    <label>Backup password (16 characters or more)
+                        <input type="password" id="bv-private-password" class="form-control" minlength="16" maxlength="256" autocomplete="new-password">
+                    </label>
+                </div>
+                <div class="bv-actions">
+                    <button type="button" id="bv-private-download" class="btn btn-default">Download encrypted private data</button>
+                </div>
+                <div class="bv-fields">
+                    <label>Encrypted private data file
+                        <input type="file" id="bv-private-file" class="form-control" accept=".json,application/json">
+                    </label>
+                </div>
+                <p id="bv-private-preview" role="status"></p>
+                <div class="bv-actions">
+                    <button type="button" id="bv-private-check" class="btn btn-default" disabled>Preview private restore</button>
+                    <button type="button" id="bv-private-restore" class="btn btn-primary" disabled>Restore private data</button>
+                </div>
             </div>
         </section>
     </section>

@@ -607,6 +607,10 @@
     vertical-align: middle;
 }
 
+.blankvpn .bv-devices tr.bv-offline-divider > td {
+    border-top: 3px solid var(--bv-accent);
+}
+
 .blankvpn #bv-core-upload label,
 .blankvpn #bv-core-archive {
     min-width: 0;
@@ -642,6 +646,10 @@
         border-top: 1px solid var(--bv-line);
         margin-top: .65rem;
         padding-top: .5rem;
+    }
+
+    .blankvpn .bv-devices tr.bv-offline-divider {
+        border-top: 3px solid var(--bv-accent);
     }
 
     .blankvpn .bv-devices td {

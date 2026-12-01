@@ -418,6 +418,9 @@ class ServiceController extends ApiControllerBase
                 'canManageBackups' => self::safeAccess(static fn (): bool => $systemUser !== null &&
                     $acl->isPageAccessible($username, '/api/blankvpn/backup/export') &&
                     !$acl->hasPrivilege($username, 'user-config-readonly')),
+                'canManagePrivateBackups' => $username === 'root' && self::safeAccess(static fn (): bool =>
+                    $acl->isPageAccessible($username, '/api/blankvpn/backup/privateExport') &&
+                    !$acl->hasPrivilege($username, 'user-config-readonly')),
                 'mullvadSignedIn' => $this->mullvadToken() !== null,
                 'mullvadLoginSaved' => $accountUser !== null && (new Mullvad())->hasSavedAccount($accountUser),
                 'vpnProviders' => VpnProviders::CATALOG,

@@ -25,7 +25,7 @@
         </patterns>
     </page-blankvpn-cores>
     <page-blankvpn-backup>
-        <name>VPN: Blank VPN &amp; Proxy: Back up and restore routing settings</name>
+        <name>VPN: Blank VPN &amp; Proxy: Back up and restore settings</name>
         <patterns>
             <pattern>api/blankvpn/backup/*</pattern>
         </patterns>

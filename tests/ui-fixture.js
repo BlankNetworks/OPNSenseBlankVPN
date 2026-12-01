@@ -706,7 +706,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     'Pinned devices must be saved to router configuration and survive dashboard refresh.');
     const disconnectedIpad = bv('device-list').querySelector('[aria-label="Edit Test iPad"]').closest('tr');
     assert(disconnectedIpad.cells[0].querySelector('.bv-offline')?.textContent === 'Offline' &&
-        disconnectedIpad.querySelector('[aria-label="Edit Test iPad"]'),
+        disconnectedIpad.querySelector('[aria-label="Edit Test iPad"]') &&
+        disconnectedIpad.classList.contains('bv-offline-divider'),
         'A discovered but unassigned offline LAN device must stay visible and selectable.');
     const lanIpadSelect = disconnectedIpad.querySelector('[aria-label="Edit Test iPad"]');
     lanIpadSelect.focus();
@@ -714,13 +715,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     window.blankvpnAvailabilityTick();
     await wait();
     assert(disconnectedIpad.isConnected && document.activeElement === lanIpadSelect &&
-        !disconnectedIpad.cells[0].querySelector('.bv-offline') && disconnectedIpad.cells[2].textContent === 'Online',
+        !disconnectedIpad.cells[0].querySelector('.bv-offline') && disconnectedIpad.cells[2].textContent === 'Online' &&
+        !disconnectedIpad.classList.contains('bv-offline-divider'),
         'A LAN device coming online must update without rebuilding the focused row.');
     reply.dashboard.devices.find(device => device.name === 'Test iPad').online = false;
     window.blankvpnAvailabilityTick();
     await wait();
     assert(disconnectedIpad.cells[0].querySelector('.bv-offline')?.textContent === 'Offline' &&
-        disconnectedIpad.cells[2].textContent === 'Offline',
+        disconnectedIpad.cells[2].textContent === 'Offline' &&
+        disconnectedIpad.classList.contains('bv-offline-divider'),
         'A LAN device going offline must update without a manual refresh.');
     bv('routing-scope').value = 'tailscale';
     bv('routing-scope').dispatchEvent(new Event('change'));
@@ -744,6 +747,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(ipadRow.cells[2].textContent === 'Online' && !ipadRow.cells[0].querySelector('.bv-offline') &&
         bv('observed').textContent.endsWith('1 online'),
         'Availability polling must restore Online after the peer reconnects.');
+    reply.dashboard.tailnetDevices.push({kind:'tailnet', name:'Online peer', ipv4:'100.101.102.105',
+        ipv6:['fd7a:115c:a1e0::105'], online:true});
+    reply.dashboard.tailnetDevices[0].online = false;
+    bv('refresh').click();
+    await wait();
+    const splitPeer = bv('tailnet-device-list').querySelector('[data-device-key="tailnet/100.101.102.104"]');
+    assert(splitPeer.classList.contains('bv-offline-divider') &&
+        splitPeer.previousElementSibling?.cells[2].textContent === 'Online',
+        'The Tailscale table needs the same blue online/offline divider as Local.');
+    reply.dashboard.tailnetDevices.pop();
+    reply.dashboard.tailnetDevices[0].online = true;
+    bv('refresh').click();
+    await wait();
     bv('routing-scope').value = 'local';
     bv('routing-scope').dispatchEvent(new Event('change'));
     const ports = bv('managed').querySelectorAll('input');
@@ -1730,6 +1746,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         x.data.networkMode === 'full' && x.data.networkProfile === 'proxy1' && x.data.networkKillSwitch === true) &&
         bv('add-device').hidden && reply.dashboard.settings.networkProfile === 'proxy1',
         'Whole-Network proxy coverage settings did not apply.');
+    assert(!dismiss.hidden && dismiss.getAttribute('aria-label') === 'Dismiss message',
+        'Successful changes need a dismiss control as well.');
+    dismiss.click();
+    assert(bv('message').hidden && dismiss.hidden, 'Dismissing a success notice must clear it.');
     bv('network-mode').value = 'disabled';
     bv('network-mode').dispatchEvent(new Event('input', {bubbles:true}));
     bv('settings-form').requestSubmit(bv('save-routing'));
@@ -1833,7 +1853,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(networkAssign.networkBypass === false && networkAssign.mode === 'full' &&
         bv('device-list').querySelector('[aria-label="Bypass VPN for Renamed LAN device"]'),
         'Removing a Whole-Network bypass must preserve the individual rule.');
-    assert(dismiss.hidden, 'Success messages must hide the error dismiss control.');
+    assert(!dismiss.hidden && dismiss.getAttribute('aria-label') === 'Dismiss message',
+        'Success messages must keep a labeled dismiss control.');
     bv('network-kill').click();
     bv('network-mode').value = 'full_multi';
     bv('network-mode').dispatchEvent(new Event('input', {bubbles:true}));
@@ -2274,6 +2295,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     reply.dashboard.canManageUpdates = true;
     reply.dashboard.canWriteUpdates = true;
     reply.dashboard.canManageBackups = true;
+    reply.dashboard.canManagePrivateBackups = true;
     bv('refresh').click();
     await wait();
     assert(!bv('system-updates').hidden && !bv('system-backups').hidden,
@@ -2734,6 +2756,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(nasRows.length === 1 && nasRows[0].textContent.includes(nasPrimary) &&
         nasRows[0].textContent.includes(nasSecondary),
         'Two saved NAS MAC addresses at one IP must display as one routable device.');
+    const primaryPort = reply.dashboard.devices.find(device => device.mac === nasPrimary);
+    const secondaryPort = reply.dashboard.devices.find(device => device.mac === nasSecondary);
+    primaryPort.online = false;
+    secondaryPort.online = true;
+    window.blankvpnAvailabilityTick();
+    await wait();
+    assert(nasRows[0].cells[2].textContent === 'Online' && !nasRows[0].querySelector('.bv-offline'),
+        'A two-MAC device stays online when its secondary port is online.');
+    primaryPort.online = true;
+    secondaryPort.online = false;
+    window.blankvpnAvailabilityTick();
+    await wait();
+    assert(nasRows[0].cells[2].textContent === 'Online' && !nasRows[0].querySelector('.bv-offline'),
+        'A two-MAC device stays online when its primary port is online.');
+    primaryPort.online = false;
+    window.blankvpnAvailabilityTick();
+    await wait();
+    assert(nasRows[0].cells[2].textContent === 'Offline' && nasRows[0].querySelector('.bv-offline'),
+        'A two-MAC device is offline only when both ports are offline.');
+    primaryPort.online = true;
+    secondaryPort.online = true;
+    window.blankvpnAvailabilityTick();
+    await wait();
     const nasServer = nasRows[0].querySelector('.bv-device-server');
     nasServer.value = 'inline-vpn';
     nasServer.dispatchEvent(new Event('change'));
@@ -2767,7 +2812,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(bv('system-updates').hidden && !bv('system-backups').hidden,
         'Backup visibility must be independent from package update privileges.');
+    assert(!bv('private-backups').hidden && bv('private-download').textContent.includes('encrypted private data'),
+        'Root must be able to back up saved logins and proxy servers with a password.');
     reply.dashboard.canManageBackups = false;
+    reply.dashboard.canManagePrivateBackups = false;
     reply.dashboard.canManage = false;
     bv('refresh').click();
     await wait();
