@@ -715,7 +715,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(requests.some(x => x.action === 'deviceAvailability') && ipadRow.isConnected &&
         document.activeElement === ipadSelect && ipadRow.cells[2].textContent === 'Offline' &&
-        ipadRow.cells[0].querySelector('.bv-offline')?.textContent === 'Offline',
+        ipadRow.cells[0].querySelector('.bv-offline')?.textContent === 'Offline' &&
+        bv('observed').textContent.endsWith('0 online'),
         'A focused device row must update from Online to Offline without losing its controls or focus.');
     ipadSelect.click();
     assert(!bv('assignment').hidden, 'An offline Tailscale device must remain editable.');
@@ -723,7 +724,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     reply.dashboard.tailnetDevices[0].online = true;
     window.blankvpnAvailabilityTick();
     await wait();
-    assert(ipadRow.cells[2].textContent === 'Online' && !ipadRow.cells[0].querySelector('.bv-offline'),
+    assert(ipadRow.cells[2].textContent === 'Online' && !ipadRow.cells[0].querySelector('.bv-offline') &&
+        bv('observed').textContent.endsWith('1 online'),
         'Availability polling must restore Online after the peer reconnects.');
     bv('routing-scope').value = 'local';
     bv('routing-scope').dispatchEvent(new Event('change'));
@@ -1442,7 +1444,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('routing-scope').value = 'tailscale';
     bv('routing-scope').dispatchEvent(new Event('change'));
     assert(!bv('tailnet-devices').hidden && bv('lan-devices').hidden && bv('local-routing').hidden &&
-        !bv('tailnet-coverage-panel').hidden && bv('tailnet-count').textContent.includes('1 online') &&
+        !bv('tailnet-coverage-panel').hidden && !document.getElementById('bv-tailnet-count') &&
+        bv('observed').textContent.includes('1 online') &&
         bv('tailnet-snat-note').textContent.includes('Disable SNAT'),
         'Tailscale coverage shows only its own policy and peers.');
     bv('tailnet-coverage').value = 'network';

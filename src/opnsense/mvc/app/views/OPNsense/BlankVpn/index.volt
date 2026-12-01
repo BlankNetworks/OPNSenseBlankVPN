@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.109" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.109" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.110" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.110" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -699,7 +699,6 @@
                 </div>
             </div>
             <section id="bv-tailnet-devices" hidden aria-label="Tailscale devices">
-                <p id="bv-tailnet-count" class="text-muted"></p>
                 <p id="bv-tailnet-snat-note" class="text-muted">Exit-node clients need <strong>Disable SNAT</strong> enabled in OPNsense Tailscale settings.
                     To route their DNS through the assigned VPN or proxy, add the OPNsense Tailscale IP as a nameserver in the Tailscale admin console, enable <strong>Use with exit node</strong>, and enable <strong>Override DNS servers</strong>. The override affects every tailnet device. Without it, Tailscale may send DNS through the router's WAN connection.</p>
                 <p id="bv-tailnet-routing-hint" class="text-muted"></p>
