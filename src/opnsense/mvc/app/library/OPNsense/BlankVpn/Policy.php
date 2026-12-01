@@ -385,10 +385,14 @@ final class Policy
     public static function unboundKillSwitchInterfaces(array $settings, array $assignments, ?Diagnostics $diagnostics = null): array
     {
         $protected = self::protectedLanAssignments($settings, $assignments);
-        $index = $diagnostics === null ? [] : DeviceIdentity::index($diagnostics->reservations(), $protected);
+        $paired = array_filter($protected, static fn (array $row): bool => count(DeviceIdentity::macs($row)) === 2);
+        $index = $diagnostics === null || $paired === [] ? [] :
+            DeviceIdentity::index($diagnostics->reservations(), $paired);
         $rows = array_filter($protected, static fn (array $row): bool =>
             !filter_var($row['ip'] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ||
-            ($diagnostics !== null && DeviceIdentity::effective($row, $index) !== $row['ip']));
+            ($diagnostics !== null && (count(DeviceIdentity::macs($row)) === 2
+                ? DeviceIdentity::effective($row, $index) !== $row['ip']
+                : !$diagnostics->hasReservation($row['interface'], $row['ip'], $row['mac']))));
         return array_values(array_unique(array_column($rows, 'interface')));
     }
 
