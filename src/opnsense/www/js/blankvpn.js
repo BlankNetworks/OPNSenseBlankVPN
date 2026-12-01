@@ -4190,7 +4190,8 @@
         byId('openvpn-manual-form').addEventListener('submit', (event) => {
             event.preventDefault();
             const fields = ['name', 'host', 'port', 'proto', 'dns', 'username', 'password', 'tls-mode',
-                'verify', 'auth', 'cipher', 'data-ciphers', 'mtu', 'reneg', 'ca', 'cert', 'key', 'tls-key'];
+                'verify', 'auth', 'cipher', 'data-ciphers', 'mtu', 'reneg', 'keepalive-interval',
+                'keepalive-timeout', 'ca', 'cert', 'key', 'tls-key'];
             const payload = {mode: 'manual', provider: byId('ovpn-provider').value};
             for (const field of fields) {
                 const key = field.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());

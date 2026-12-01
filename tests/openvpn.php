@@ -32,7 +32,9 @@ $base = "client\ndev tun\nproto udp\nremote vpn.example.net 1194\nremote-cert-tl
     str_repeat('0123456789abcdef', 8) . "\n-----END OpenVPN Static key V1-----\n</tls-crypt>\n";
 $parsed = OpenVpnConfig::parse($base, ['username' => 'router-user', 'password' => 'router-secret', 'dns' => '10.8.0.1']);
 checkOpenVpn($parsed['host'] === 'vpn.example.net' && $parsed['port'] === 1194 && $parsed['proto'] === 'udp4' &&
-    $parsed['tlsMode'] === 'crypt' && $parsed['dns'] === '10.8.0.1', 'Import an embedded OpenVPN client profile.');
+    $parsed['tlsMode'] === 'crypt' && $parsed['dns'] === '10.8.0.1' &&
+    $parsed['keepaliveInterval'] === 10 && $parsed['keepaliveTimeout'] === 60,
+    'Import an embedded OpenVPN client profile with persistent keepalive.');
 $fallback = OpenVpnConfig::parse(str_replace('remote-cert-tls server', "remote vpn2.example.net 443\nremote-cert-tls server", $base),
     ['username' => 'router-user', 'password' => 'router-secret', 'dns' => '10.8.0.1', 'port' => '8443']);
 checkOpenVpn($fallback['remoteList'] === 'vpn.example.net:8443,vpn2.example.net:8443',

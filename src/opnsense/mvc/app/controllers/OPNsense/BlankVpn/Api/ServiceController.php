@@ -1393,7 +1393,9 @@ class ServiceController extends ApiControllerBase
                 'tlsMode' => $this->input('tlsMode', 8), 'verify' => $this->input('verify', 255),
                 'auth' => $this->input('auth', 64), 'cipher' => $this->input('cipher', 64),
                 'dataCiphers' => $this->input('dataCiphers', 128), 'mtu' => $this->input('mtu', 5),
-                'reneg' => $this->input('reneg', 5)
+                'reneg' => $this->input('reneg', 5),
+                'keepaliveInterval' => $this->input('keepaliveInterval', 4),
+                'keepaliveTimeout' => $this->input('keepaliveTimeout', 4)
             ];
             $settings = match ($mode) {
                 'upload' => OpenVpnConfig::parse($this->input('config', 131072), $fields),

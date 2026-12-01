@@ -67,6 +67,8 @@ final class OpenVpnTunnel
         $instance->password = $settings['password'] ?? '';
         $instance->various_flags = 'route-noexec,route-nopull';
         $instance->register_dns = '0';
+        $instance->keepalive_interval = (string)$settings['keepaliveInterval'];
+        $instance->keepalive_timeout = (string)$settings['keepaliveTimeout'];
         $instance->description = $owner;
         if (($settings['auth'] ?? '') !== '') $instance->auth = $settings['auth'];
         if (($settings['cipher'] ?? '') !== '') $instance->{'data-ciphers-fallback'} = $settings['cipher'];

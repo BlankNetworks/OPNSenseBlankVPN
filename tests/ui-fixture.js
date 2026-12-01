@@ -2139,6 +2139,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         x.data.provider === 'proton' && x.data.port === '1194' && x.data.proto === 'udp4') &&
         bv('profile-list').textContent.includes('Proton OpenVPN test'),
         'Manual OpenVPN setup must save a native tunnel under the selected VPN service.');
+    await wait();
     const fileInput = bv('ovpn-upload-file');
     const files = new DataTransfer();
     files.items.add(new File(['client\nremote vpn.example.net 443\n'], 'router.ovpn', {type:'text/plain'}));
@@ -2147,6 +2148,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('ovpn-upload-dns').value = '10.8.0.1';
     bv('ovpn-upload-port').value = '8443';
     bv('openvpn-upload').requestSubmit();
+    for (let attempt = 0; attempt < 10 &&
+        !requests.some(x => x.action === 'addOpenVpn' && x.data.mode === 'upload'); attempt++) await wait();
     await wait();
     assert(requests.some(x => x.action === 'addOpenVpn' && x.data.mode === 'upload' &&
         x.data.config.includes('remote vpn.example.net 443') && x.data.port === '8443') &&

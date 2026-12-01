@@ -27,11 +27,12 @@ final class OpenVpnConfig
         if (preg_match('~</?[a-z-]+>~i', $text)) {
             throw new DomainException('Use an .ovpn profile with embedded CA, certificate, key, and TLS key sections.');
         }
-        $settings = ['proto' => 'udp', 'port' => 1194, 'auth' => '', 'cipher' => '', 'verify' => '', 'mtu' => '', 'reneg' => ''];
+        $settings = ['proto' => 'udp', 'port' => 1194, 'auth' => '', 'cipher' => '', 'verify' => '',
+            'mtu' => '', 'reneg' => '', 'keepaliveInterval' => 10, 'keepaliveTimeout' => 60];
         $ignored = ['client', 'pull', 'nobind', 'persist-key', 'persist-tun', 'auth-nocache', 'tls-client',
             'resolv-retry', 'verb', 'mute', 'remote-random', 'explicit-exit-notify', 'float', 'fast-io',
             'setenv', 'sndbuf', 'rcvbuf', 'connect-retry', 'connect-retry-max', 'connect-timeout',
-            'ping', 'ping-restart', 'remote-random-hostname'];
+            'remote-random-hostname'];
         foreach (explode("\n", $text) as $raw) {
             $line = trim(preg_replace('/\s+[;#].*$/', '', $raw));
             if ($line === '' || $line[0] === '#' || $line[0] === ';') continue;
@@ -68,6 +69,12 @@ final class OpenVpnConfig
                 case 'data-ciphers': $settings['dataCiphers'] = strtoupper($parts[0] ?? ''); break;
                 case 'tun-mtu': $settings['mtu'] = $parts[0] ?? ''; break;
                 case 'reneg-sec': $settings['reneg'] = $parts[0] ?? ''; break;
+                case 'keepalive':
+                    $settings['keepaliveInterval'] = $parts[0] ?? '';
+                    $settings['keepaliveTimeout'] = $parts[1] ?? '';
+                    break;
+                case 'ping': $settings['keepaliveInterval'] = $parts[0] ?? ''; break;
+                case 'ping-restart': $settings['keepaliveTimeout'] = $parts[0] ?? ''; break;
                 case 'key-direction':
                     if (($parts[0] ?? '') !== '1') throw new DomainException('The OpenVPN TLS auth key must use client direction 1.');
                     break;
@@ -84,7 +91,7 @@ final class OpenVpnConfig
                     throw new DomainException('Unsupported OpenVPN directive: ' . $directive . '. Use the manual form or attach a native OPNsense gateway.');
             }
         }
-        foreach (['host', 'port', 'proto', 'dns', 'username', 'password', 'ca', 'cert', 'key', 'tlsKey', 'tlsMode', 'verify', 'auth', 'cipher', 'dataCiphers', 'mtu', 'reneg'] as $field) {
+        foreach (['host', 'port', 'proto', 'dns', 'username', 'password', 'ca', 'cert', 'key', 'tlsKey', 'tlsMode', 'verify', 'auth', 'cipher', 'dataCiphers', 'mtu', 'reneg', 'keepaliveInterval', 'keepaliveTimeout'] as $field) {
             if (array_key_exists($field, $overrides) && $overrides[$field] !== '') $settings[$field] = $overrides[$field];
         }
         if (isset($settings['remotes'])) {
@@ -109,6 +116,8 @@ final class OpenVpnConfig
     public static function manual(array $settings): array
     {
         $settings['remoteCertTls'] = true;
+        $settings['keepaliveInterval'] = $settings['keepaliveInterval'] ?? 10;
+        $settings['keepaliveTimeout'] = $settings['keepaliveTimeout'] ?? 60;
         return self::validate($settings);
     }
 
@@ -166,6 +175,15 @@ final class OpenVpnConfig
                 throw new DomainException('The OpenVPN ' . $field . ' value is invalid.');
             }
         }
+        $interval = filter_var($s['keepaliveInterval'] ?? null, FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 1, 'max_range' => 3600]]);
+        $timeout = filter_var($s['keepaliveTimeout'] ?? null, FILTER_VALIDATE_INT,
+            ['options' => ['min_range' => 2, 'max_range' => 7200]]);
+        if ($interval === false || $timeout === false || $timeout < $interval * 2) {
+            throw new DomainException('OpenVPN keepalive timeout must be at least twice the interval.');
+        }
+        $s['keepaliveInterval'] = $interval;
+        $s['keepaliveTimeout'] = $timeout;
         if ((string)($s['verify'] ?? '') !== '' && !preg_match('/^[A-Za-z0-9._ *:-]{1,255}$/D', (string)$s['verify'])) {
             throw new DomainException('The OpenVPN server certificate name is invalid.');
         }

@@ -266,6 +266,8 @@
                                 <label>Negotiated ciphers (optional)<input id="bv-ovpn-data-ciphers" type="text" maxlength="128" placeholder="AES-256-GCM:AES-128-GCM" class="form-control"></label>
                                 <label>TUN MTU (optional)<input id="bv-ovpn-mtu" type="number" min="60" max="65535" class="form-control"></label>
                                 <label>Renegotiate seconds (optional)<input id="bv-ovpn-reneg" type="number" min="0" max="86400" class="form-control"></label>
+                                <label>Keepalive interval (seconds)<input id="bv-ovpn-keepalive-interval" type="number" min="1" max="3600" value="10" class="form-control" required></label>
+                                <label>Keepalive timeout (seconds)<input id="bv-ovpn-keepalive-timeout" type="number" min="2" max="7200" value="60" class="form-control" required></label>
                             </div>
                             <label>CA certificate (PEM)<textarea id="bv-ovpn-ca" maxlength="32768" rows="5" spellcheck="false" class="form-control bv-config-text" required></textarea></label>
                             <label>Client certificate (PEM, if required)<textarea id="bv-ovpn-cert" maxlength="32768" rows="4" spellcheck="false" class="form-control bv-config-text"></textarea></label>
