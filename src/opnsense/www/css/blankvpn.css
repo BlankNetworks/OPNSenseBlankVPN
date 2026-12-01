@@ -569,13 +569,30 @@
     display: flex;
     flex-wrap: nowrap;
     align-items: center;
-    gap: .25rem;
+    width: 100%;
     max-width: 100%;
     overflow-x: auto;
     white-space: nowrap;
 }
 
-.blankvpn .bv-device-actions > .btn {
+.blankvpn .bv-device-test-slot {
+    display: flex;
+    flex: 1 1 6.5rem;
+    min-width: 4rem;
+    align-items: center;
+    gap: .25rem;
+}
+
+.blankvpn .bv-device-edit-actions {
+    display: flex;
+    flex: none;
+    align-items: center;
+    gap: .25rem;
+    margin-left: auto;
+}
+
+.blankvpn .bv-device-test-slot > .btn,
+.blankvpn .bv-device-edit-actions > .btn {
     flex: none;
     margin: 0;
     padding: .25rem .45rem;

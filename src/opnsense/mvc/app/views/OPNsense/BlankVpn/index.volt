@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.105" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.105" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.106" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.106" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -753,8 +753,8 @@
                         <select id="bv-interface" class="form-control" required></select>
                     </label>
                     <label id="bv-mac-field">MAC address 1 <input id="bv-mac" type="text" class="form-control" autocomplete="off" spellcheck="false" required></label>
-                    <label id="bv-alternate-mac-field">MAC address 2 (optional)
-                        <input id="bv-alternate-mac" type="text" class="form-control" maxlength="17" autocomplete="off" spellcheck="false" list="bv-alternate-mac-choices">
+                    <label id="bv-alternate-mac-field">MAC address 2
+                        <input id="bv-alternate-mac" type="text" class="form-control" maxlength="17" autocomplete="off" spellcheck="false" placeholder="Optional" list="bv-alternate-mac-choices">
                         <datalist id="bv-alternate-mac-choices"></datalist>
                     </label>
                     <label id="bv-ipv6-field">IPv6 address <input id="bv-ipv6" type="text" class="form-control" autocomplete="off" spellcheck="false"></label>

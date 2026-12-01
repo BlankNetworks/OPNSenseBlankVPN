@@ -1,3 +1,8 @@
+## 0.8.106
+
+- Label the second device MAC field **MAC address 2** and show **Optional** inside its input. Keep the observed second MAC available as a suggestion.
+- Reserve a stable space for Test and its result in Local and Tailscale device rows. Keep Save, Edit, and Cancel together at the far right so the controls stay in place as tests appear or update.
+
 ## 0.8.105
 
 - Reset a busy device’s firewall states with two source-scoped PF commands instead of refusing a router with over 2,000 total states or a device with over 128 sessions. This fixes failed NAS route saves and allows the rollback path to finish when a later apply step fails.
