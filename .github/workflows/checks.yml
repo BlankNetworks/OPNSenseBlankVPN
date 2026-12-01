@@ -262,23 +262,30 @@ jobs:
         env:
           BASE_URL: ${{ steps.pages.outputs.base_url }}
         run: sh build/preserve-pkg-repo.sh _site "$BASE_URL" "$PACKAGE_VERSION"
+      - name: Mark this Pages upload attempt
+        id: pages_upload_start
+        run: echo "timestamp=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$GITHUB_OUTPUT"
       - uses: actions/upload-pages-artifact@7b1f4a764d45c48632c6b24a0339c27f5614fb0b # v4
         with:
           path: _site
       - name: Wait for the Pages artifact to become visible
         env:
           GH_TOKEN: ${{ github.token }}
+          UPLOAD_STARTED: ${{ steps.pages_upload_start.outputs.timestamp }}
         run: |
           set -eu
-          for attempt in $(seq 1 30); do
-            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" \
-              --jq '[.artifacts[] | select(.name == "github-pages" and (.expired | not))] | length')
+          for attempt in $(seq 1 45); do
+            count=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts" |
+              jq --arg started "$UPLOAD_STARTED" \
+                '[.artifacts[] | select(.name == "github-pages" and (.expired | not) and .created_at >= $started)] | length')
             if [ "$count" -ge 1 ]; then
+              # The Pages deployment API can lag behind the Actions artifact list.
+              sleep 20
               exit 0
             fi
             sleep 2
           done
-          echo "GitHub Actions did not expose the uploaded Pages artifact within 60 seconds." >&2
+          echo "GitHub Actions did not expose this attempt's Pages artifact within 90 seconds." >&2
           exit 1
       - uses: actions/deploy-pages@d6db90164ac5ed86f2b6aed7e0febac5b3c0c03e # v4
         id: deploy
