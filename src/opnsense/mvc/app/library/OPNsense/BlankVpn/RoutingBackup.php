@@ -295,6 +295,8 @@ final class RoutingBackup
                 'native' => [
                     (string)$model->nativeRoutes->route->getChild($id)->gatewayId, $route['protocol'],
                     $route['logicalInterface'], $route['interface'], $route['gateway'], $route['dns'],
+                    $route['managedInstance'] ?? '', $route['managedCa'] ?? '',
+                    $route['managedCert'] ?? '', $route['managedTlsKey'] ?? '',
                 ],
                 'proxy' => [$route['node'], $route['protocol'], $route['core']],
                 default => [

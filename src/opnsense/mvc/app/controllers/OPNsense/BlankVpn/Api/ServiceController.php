@@ -17,6 +17,8 @@ use OPNsense\BlankVpn\Mullvad;
 use OPNsense\BlankVpn\MullvadRecovery;
 use OPNsense\BlankVpn\MystVpn;
 use OPNsense\BlankVpn\NativeVpn;
+use OPNsense\BlankVpn\OpenVpnConfig;
+use OPNsense\BlankVpn\OpenVpnTunnel;
 use OPNsense\BlankVpn\Operations;
 use OPNsense\BlankVpn\Policy;
 use OPNsense\BlankVpn\ProtonTunnels;
@@ -1376,6 +1378,51 @@ class ServiceController extends ApiControllerBase
         }), true, true);
     }
 
+    public function addOpenVpnAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $name = $this->name();
+            $provider = VpnProviders::validate($this->input('provider', 32, 'openvpn'));
+            $mode = $this->input('mode', 8);
+            $fields = [
+                'host' => $this->input('host', 253), 'port' => $this->input('port', 5),
+                'proto' => $this->input('proto', 12), 'dns' => $this->input('dns', 64),
+                'username' => $this->input('username', 256), 'password' => $this->input('password', 1024),
+                'ca' => $this->input('ca', 32768), 'cert' => $this->input('cert', 32768),
+                'key' => $this->input('key', 32768), 'tlsKey' => $this->input('tlsKey', 32768),
+                'tlsMode' => $this->input('tlsMode', 8), 'verify' => $this->input('verify', 255),
+                'auth' => $this->input('auth', 64), 'cipher' => $this->input('cipher', 64),
+                'dataCiphers' => $this->input('dataCiphers', 128), 'mtu' => $this->input('mtu', 5),
+                'reneg' => $this->input('reneg', 5)
+            ];
+            $settings = match ($mode) {
+                'upload' => OpenVpnConfig::parse($this->input('config', 131072), $fields),
+                'manual' => OpenVpnConfig::manual($fields),
+                default => throw new \DomainException('Choose OpenVPN upload or manual setup.')
+            };
+            return Operations::change(function (BlankVpn $model) use ($name, $provider, $settings) {
+                $created = OpenVpnTunnel::create($settings, $name);
+                $port = Resolver::freePort(Policy::routes($model));
+                $node = $model->nativeRoutes->route->add();
+                $node->name = $name;
+                $node->provider = $provider;
+                $node->gatewayId = $created['gatewayId'];
+                $node->gatewayName = $created['gatewayName'];
+                $node->logicalInterface = $created['logical'];
+                $node->device = $created['device'];
+                $node->protocol = 'OpenVPN';
+                $node->dns = $settings['dns'];
+                $node->dnsPort = (string)$port;
+                $node->managedInstance = $created['instanceId'];
+                $node->managedCa = $created['caRef'];
+                $node->managedCert = $created['certRef'];
+                $node->managedTlsKey = $created['tlsId'];
+                $node->managedOwner = $created['owner'];
+                return ['profile' => (string)$node->getAttribute('uuid'), 'openVpnChanged' => true, 'reload' => true];
+            });
+        }), true, true);
+    }
+
     public function renameProfileAction()
     {
         return $this->respond(fn () => Operations::exclusive(function () {
@@ -1613,8 +1660,11 @@ class ServiceController extends ApiControllerBase
                     return ['reload' => Policy::anyEnabled(Policy::settings($model))];
                 }
                 if (($profile['kind'] ?? '') === 'native') {
+                    if (!empty($profile['managedInstance'])) {
+                        OpenVpnTunnel::remove($profile);
+                    }
                     $model->nativeRoutes->route->del($id);
-                    return ['reload' => true];
+                    return ['reload' => true, 'openVpnChanged' => !empty($profile['managedInstance'])];
                 }
                 if ($profile['relay'] !== '' && !empty($profile['accountBinding'])) {
                     (new Mullvad())->rememberRouterKey($profile['accountBinding'], WireGuard::ownedPrivateKey($profile));
@@ -1667,14 +1717,22 @@ class ServiceController extends ApiControllerBase
                             $keys[$id] = WireGuard::ownedPrivateKey($profile);
                         }
                     }
+                    if (($profile['kind'] ?? '') === 'native' && !empty($profile['managedInstance'])) {
+                        OpenVpnTunnel::validateRemoval($profile);
+                    }
                 }
                 $removedProfiles = [];
                 $reload = false;
+                $openVpnChanged = false;
                 foreach ($selected as $id => $profile) {
                     if (($profile['kind'] ?? '') === 'proxy') {
                         $model->proxyRoutes->route->del($id);
                         $reload = $reload || Policy::anyEnabled(Policy::settings($model));
                     } elseif (($profile['kind'] ?? '') === 'native') {
+                        if (!empty($profile['managedInstance'])) {
+                            OpenVpnTunnel::remove($profile);
+                            $openVpnChanged = true;
+                        }
                         $model->nativeRoutes->route->del($id);
                         $reload = true;
                     } else {
@@ -1687,7 +1745,7 @@ class ServiceController extends ApiControllerBase
                         $reload = true;
                     }
                 }
-                return compact('removedProfiles', 'reload') +
+                return compact('removedProfiles', 'reload', 'openVpnChanged') +
                     ($catalogRemoval === null ? [] : ['catalogRemoval' => $catalogRemoval]);
             });
             return ['removed' => count($ids) + count($nodes)];

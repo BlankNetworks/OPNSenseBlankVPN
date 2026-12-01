@@ -77,6 +77,9 @@ final class Operations
             if (isset($result['added'])) {
                 WireGuard::apply($result['added']);
             }
+            if (!empty($result['openVpnChanged'])) {
+                OpenVpnTunnel::apply();
+            }
             if (isset($result['removed'])) {
                 WireGuard::applyRemoval($result['removed']);
             }
@@ -108,6 +111,9 @@ final class Operations
                 }
                 if (isset($result['added']) || isset($result['removed']) || !empty($result['removedProfiles'])) {
                     WireGuard::apply();
+                }
+                if (!empty($result['openVpnChanged'])) {
+                    OpenVpnTunnel::apply();
                 }
                 self::sync(new BlankVpn());
             } catch (\Throwable) {

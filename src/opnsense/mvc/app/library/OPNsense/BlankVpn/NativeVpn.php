@@ -61,7 +61,10 @@ final class NativeVpn
                 'provider' => $row['provider'] ?? '', 'gateway' => $row['gatewayName'], 'interface' => $row['device'],
                 'logicalInterface' => $row['logicalInterface'], 'configured' => $configured,
                 'address' => $address, 'dnsPort' => (int)$row['dnsPort'],
-                'dns' => [$row['dns']]
+                'dns' => [$row['dns']], 'gatewayId' => $row['gatewayId'],
+                'managedInstance' => $row['managedInstance'] ?? '', 'managedCa' => $row['managedCa'] ?? '',
+                'managedCert' => $row['managedCert'] ?? '', 'managedTlsKey' => $row['managedTlsKey'] ?? '',
+                'managedOwner' => $row['managedOwner'] ?? ''
             ];
         }
         return $routes;

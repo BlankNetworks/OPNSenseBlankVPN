@@ -18,6 +18,7 @@ class VpnProviders
         'mullvad' => ['name' => 'Mullvad', 'login' => 'mullvad', 'guide' => 'https://mullvad.net/en/account/wireguard-config'],
         'mysterium' => ['name' => 'Mysterium VPN', 'login' => 'browser', 'guide' => 'https://help.mysteriumvpn.com/en/articles/16010679-how-to-generate-wireguard-configuration-file'],
         'nord' => ['name' => 'NordVPN', 'login' => 'token', 'guide' => 'https://support.nordvpn.com/hc/en-us/articles/45535038276753-How-to-generate-a-NordVPN-login-token-to-connect-to-a-VPN-server-on-a-router'],
+        'openvpn' => ['name' => 'OpenVPN', 'guide' => 'https://docs.opnsense.org/manual/vpnet.html'],
         'ovpn' => ['name' => 'OVPN', 'guide' => 'https://www.ovpn.com/en/guides/wireguard/opnsense'],
         'pia' => ['name' => 'Private Internet Access', 'login' => 'password', 'guide' => 'https://github.com/pia-foss/manual-connections'],
         'proton' => ['name' => 'Proton VPN', 'login' => 'profile', 'guide' => 'https://protonvpn.com/support/wireguard-configurations'],

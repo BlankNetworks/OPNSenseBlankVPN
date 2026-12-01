@@ -52,6 +52,11 @@
                 <protocol type="TextField"><Required>Y</Required></protocol>
                 <dns type="TextField"><Required>Y</Required></dns>
                 <dnsPort type="IntegerField"><MinimumValue>46651</MinimumValue><MaximumValue>46706</MaximumValue><Required>Y</Required></dnsPort>
+                <managedInstance type="TextField"/>
+                <managedCa type="TextField"/>
+                <managedCert type="TextField"/>
+                <managedTlsKey type="TextField"/>
+                <managedOwner type="TextField"/>
             </route>
         </nativeRoutes>
         <proxyRoutes>

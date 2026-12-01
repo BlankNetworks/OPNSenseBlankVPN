@@ -490,6 +490,7 @@
             const password = details?.login === 'password';
             const browserLogin = details?.login === 'browser';
             const proton = details?.login === 'profile' && provider === 'proton';
+            const openvpn = provider === 'openvpn';
             const urnetwork = provider === 'urnetwork';
             const ivpn = provider === 'ivpn';
             const nodes = byId('provider-panel');
@@ -533,7 +534,8 @@
                     : browserLogin ? translated('Follow the Mysterium sign-in steps below, then start router approval.')
                     : ivpn && state.ivpnAuth.message ? state.ivpnAuth.message
                     : translated('Sign in to load the provider’s WireGuard servers.')
-                : 'Import a WireGuard profile or add a VPN tunnel already configured in OPNsense.';
+                : openvpn ? 'Upload an .ovpn client profile or configure the OpenVPN client manually below.'
+                    : 'Import a WireGuard profile or add a VPN tunnel already configured in OPNsense.';
             byId('provider-logout').hidden = !signedIn || proton;
             byId('provider-server-form').hidden = !signedIn || proton;
             byId('proton-form').hidden = !proton;
@@ -560,6 +562,13 @@
             byId('provider-country-field').hidden = provider !== 'nord' && !ivpn;
             byId('provider-country').disabled = provider !== 'nord' && !ivpn;
             byId('provider-import').hidden = insecureWebGui || ['express', 'vypr'].includes(provider);
+            byId('openvpn-setup').hidden = insecureWebGui || !openvpn;
+            byId('provider-manual').hidden = openvpn;
+            if (openvpn) {
+                const providers = Object.entries(state.vpnProviders).map(([value, item]) => ({value, label: item.name}));
+                options(byId('ovpn-upload-provider'), providers, null, byId('ovpn-upload-provider').value || 'openvpn');
+                options(byId('ovpn-provider'), providers, null, byId('ovpn-provider').value || 'openvpn');
+            }
             const saved = new Set(state.profiles.filter((item) => item.provider === provider).map((item) => item.providerLocation));
             const current = state.providerLocations.get(provider);
             const country = browserLogin ? byId('myst-type').value
@@ -4159,6 +4168,38 @@
                 dns: byId('native-dns').value.trim(), gateway: byId('native-gateway').value};
             void mutate(event.submitter, () => api('addNativeExit', payload), 'OPNsense VPN tunnel added.',
                 () => byId('provider-native').reset());
+        });
+        byId('openvpn-upload').addEventListener('submit', (event) => {
+            event.preventDefault();
+            const file = byId('ovpn-upload-file').files[0];
+            if (!file || file.size > 131072) {
+                byId('ovpn-upload-status').textContent = 'Choose an OpenVPN profile under 128 KiB.';
+                return;
+            }
+            const payload = {mode: 'upload', provider: byId('ovpn-upload-provider').value, name: byId('ovpn-upload-name').value.trim(),
+                username: byId('ovpn-upload-username').value, password: byId('ovpn-upload-password').value,
+                dns: byId('ovpn-upload-dns').value.trim(), port: byId('ovpn-upload-port').value};
+            void mutate(event.submitter, async () => {
+                payload.config = await file.text();
+                return api('addOpenVpn', payload);
+            }, 'OpenVPN client saved.', () => {
+                byId('openvpn-upload').reset();
+                byId('ovpn-upload-status').textContent = '';
+            });
+        });
+        byId('openvpn-manual-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            const fields = ['name', 'host', 'port', 'proto', 'dns', 'username', 'password', 'tls-mode',
+                'verify', 'auth', 'cipher', 'data-ciphers', 'mtu', 'reneg', 'ca', 'cert', 'key', 'tls-key'];
+            const payload = {mode: 'manual', provider: byId('ovpn-provider').value};
+            for (const field of fields) {
+                const key = field.replace(/-([a-z])/g, (_, letter) => letter.toUpperCase());
+                payload[key] = byId('ovpn-' + field).value.trim();
+            }
+            void mutate(event.submitter, () => api('addOpenVpn', payload), 'OpenVPN client saved.', () => {
+                byId('openvpn-manual-form').reset();
+                byId('openvpn-manual').open = false;
+            });
         });
         byId('refresh-relays').addEventListener('click', () => void loadRelays(true));
         byId('country').addEventListener('change', renderRelays);
