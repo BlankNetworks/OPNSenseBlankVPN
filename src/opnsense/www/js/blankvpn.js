@@ -60,7 +60,9 @@
             selectedProxies: new Set(),
             assignments: [],
             deviceServerDrafts: new Map(),
+            deviceKillDrafts: new Map(),
             devicePins: new Set(savedDevicePins),
+            pinBusy: false,
             deviceSortBy: 'address',
             deviceSortDescending: false,
             devices: [],
@@ -871,14 +873,16 @@
             return status + (count > 0 ? ' · ' + count + ' Multi-Path ' + (count === 1 ? 'list blocked' : 'lists blocked') : '');
         }
 
-        function deviceServerPayload(assignment, discovered, kind, server) {
+        function deviceServerPayload(assignment, discovered, kind, server, requestedKillSwitch) {
             const noRoute = server === noRouteServer;
             const blocked = server === blockServer;
             const multipath = ['multi', 'full_multi'].includes(assignment?.mode);
             const mode = blocked ? 'blocked' : multipath ? noRoute ? 'multi' : 'full_multi'
                 : noRoute ? 'disabled' : 'full';
-            const killSwitch = !noRoute && !blocked && (mode === 'full_multi' || (assignment
-                ? (assignment.killSwitch ?? (assignment.failure === 'block')) === true : true));
+            const killSwitch = mode === 'full_multi' || (['full', 'multi'].includes(mode) &&
+                (typeof requestedKillSwitch === 'boolean' ? requestedKillSwitch
+                    : assignment ? (assignment.killSwitch ?? (assignment.failure === 'block')) === true
+                        : mode === 'full'));
             const backup = !noRoute && !blocked && assignment?.backup && assignment.backup !== server ? assignment.backup : '';
             const failure = blocked || mode === 'full_multi' || killSwitch ? 'block'
                 : assignment?.failure === 'backup' && backup ? 'backup' : 'wan';
@@ -908,7 +912,8 @@
                 : payload.kind === 'tailnet' ? row.kind === 'tailnet' && row.ip === payload.ip
                     : row.kind !== 'tailnet' && row.interface === payload.interface && row.mac === payload.mac);
             if (!saved || saved.mode !== payload.mode || (saved.profile || '') !== (payload.profile || '') ||
-                (saved.alternateMac || '') !== (payload.alternateMac || '')) {
+                (saved.alternateMac || '') !== (payload.alternateMac || '') ||
+                saved.killSwitch !== payload.killSwitch) {
                 return false;
             }
             onSuccess?.({recovered: true});
@@ -1118,16 +1123,35 @@
                 setOfflineBadge(deviceCell, offline, tailnet);
                 if (state.canManage) {
                     const pinned = state.devicePins.has(row.dataset.deviceKey);
-                    const pin = button(pinned ? 'Unpin' : 'Pin', () => {
+                    const pin = button(pinned ? 'Unpin' : 'Pin', async () => {
+                        if (state.pinBusy) return;
+                        state.pinBusy = true;
+                        const priorPins = [...state.devicePins];
                         if (pinned) state.devicePins.delete(row.dataset.deviceKey);
                         else state.devicePins.add(row.dataset.deviceKey);
+                        const pins = [...state.devicePins];
                         try {
-                            localStorage.setItem('blankvpn-device-pins', JSON.stringify([...state.devicePins]));
+                            localStorage.setItem('blankvpn-device-pins', JSON.stringify(pins));
                         } catch {
-                            // Keep the chosen order for this dashboard visit.
+                            // Router configuration remains the saved source of pins.
                         }
                         renderDeviceRules();
+                        try {
+                            await api('setDevicePins', {pins});
+                            state.settings.devicePins = pins;
+                            state.settings.devicePinsSaved = true;
+                        } catch (error) {
+                            state.devicePins = new Set(priorPins);
+                            try {
+                                localStorage.setItem('blankvpn-device-pins', JSON.stringify(priorPins));
+                            } catch {}
+                            notice(errorMessage(error, 'Could not save pinned devices.'), 'error');
+                        } finally {
+                            state.pinBusy = false;
+                            renderDeviceRules();
+                        }
                     }, (pinned ? 'Unpin ' : 'Pin ') + name);
+                    pin.disabled = state.pinBusy;
                     pin.classList.add('bv-device-pin');
                     deviceCell.append(pin);
                 }
@@ -1214,6 +1238,36 @@
                     statusDetail.push('Internet is blocked on this interface until the protected device has a confirmed IPv4 address.');
                 }
                 cell(row, rule, 'Routing', [ruleNote, status, ...statusDetail].filter(Boolean).join(' · '));
+                const killCell = row.insertCell();
+                killCell.setAttribute('role', 'cell');
+                killCell.dataset.label = 'Kill Switch';
+                const kill = document.createElement('input');
+                kill.type = 'checkbox';
+                kill.setAttribute('aria-label', 'Kill Switch for ' + name);
+                const savedKill = networkRule ? policy.networkKillSwitch === true
+                    : assignment?.killSwitch === true;
+                const killDraft = state.deviceKillDrafts.get(row.dataset.deviceKey);
+                kill.checked = typeof killDraft === 'boolean' ? killDraft : savedKill;
+                const updateKillAvailability = () => {
+                    const selectedMode = server.value === blockServer ? 'blocked'
+                        : server.value === noRouteServer ? (['multi', 'full_multi'].includes(assignment?.mode) ? 'multi' : 'disabled')
+                            : ['multi', 'full_multi'].includes(assignment?.mode) ? 'full_multi' : 'full';
+                    const required = selectedMode === 'full_multi';
+                    const available = ['full', 'multi'].includes(selectedMode);
+                    kill.disabled = !serverEditable || !available;
+                    if (required) kill.checked = true;
+                    else if (!available) kill.checked = false;
+                    else if (typeof state.deviceKillDrafts.get(row.dataset.deviceKey) === 'boolean') {
+                        kill.checked = state.deviceKillDrafts.get(row.dataset.deviceKey);
+                    } else if (selectedMode === 'full' && !assignment) {
+                        kill.checked = true;
+                    } else {
+                        kill.checked = savedKill && selectedMode !== 'multi' ||
+                            (selectedMode === 'multi' && assignment?.mode === 'multi' && savedKill);
+                    }
+                };
+                updateKillAvailability();
+                killCell.append(kill);
                 const actionsCell = row.insertCell();
                 actionsCell.setAttribute('role', 'cell');
                 actionsCell.dataset.label = 'Actions';
@@ -1235,45 +1289,56 @@
                     };
                     const save = button('Save', (event) => {
                         const selected = server.value;
-                        if (!selected || selected === currentServer) {
+                        if (!selected || (selected === currentServer && kill.checked === savedKill)) {
                             return;
                         }
-                        const payload = deviceServerPayload(assignment, discovered, tailnet ? 'tailnet' : 'lan', selected);
+                        const payload = deviceServerPayload(assignment, discovered, tailnet ? 'tailnet' : 'lan', selected, kill.checked);
                         if (payload.reserveIp && !window.confirm('Reserve this IP address and save the rule? OPNsense will reload the DHCP service.')) {
                             return;
                         }
                         const savedDraft = () => {
                             state.deviceServerDrafts.delete(row.dataset.deviceKey);
+                            state.deviceKillDrafts.delete(row.dataset.deviceKey);
                             if (assignment) {
                                 state.tests.delete('device:' + assignment.id);
                             }
                         };
                         void mutate(event.currentTarget, async () => {
                             const result = await api('assign', payload);
-                            return {...result, message: result.applied ? 'Device server applied.'
-                                : result.message || 'Device server saved. Enable device routing to apply it.'};
-                        }, 'Device server saved.', savedDraft,
+                            return {...result, message: result.applied ? 'Device routing applied.'
+                                : result.message || 'Device routing saved. Enable device routing to apply it.'};
+                        }, 'Device routing saved.', savedDraft,
                         () => recoverAssignmentSave(payload, savedDraft));
-                    }, 'Save server for ' + name);
+                    }, 'Save routing for ' + name);
                     save.classList.replace('btn-default', 'btn-primary');
                     const cancel = button('Cancel', () => {
                         state.deviceServerDrafts.delete(row.dataset.deviceKey);
+                        state.deviceKillDrafts.delete(row.dataset.deviceKey);
                         server.value = currentServer;
+                        updateKillAvailability();
                         save.disabled = true;
                         cancel.disabled = true;
                         server.focus();
-                    }, 'Cancel server change for ' + name);
+                    }, 'Cancel routing change for ' + name);
                     const updateDraft = () => {
-                        const changed = serverEditable && server.value !== '' && server.value !== currentServer;
-                        if (changed) {
+                        updateKillAvailability();
+                        const serverChanged = serverEditable && server.value !== '' && server.value !== currentServer;
+                        const killChanged = serverEditable && !kill.disabled && kill.checked !== savedKill;
+                        if (serverChanged) {
                             state.deviceServerDrafts.set(row.dataset.deviceKey, server.value);
                         } else {
                             state.deviceServerDrafts.delete(row.dataset.deviceKey);
                         }
-                        save.disabled = !changed;
-                        cancel.disabled = !changed;
+                        if (killChanged) state.deviceKillDrafts.set(row.dataset.deviceKey, kill.checked);
+                        else state.deviceKillDrafts.delete(row.dataset.deviceKey);
+                        save.disabled = !serverChanged && !killChanged;
+                        cancel.disabled = !serverChanged && !killChanged;
                     };
                     server.addEventListener('change', updateDraft);
+                    kill.addEventListener('change', () => {
+                        state.deviceKillDrafts.set(row.dataset.deviceKey, kill.checked);
+                        updateDraft();
+                    });
                     updateDraft();
                     if (!networkDraft && assignment && policy?.enabled && !paused &&
                         usesBaseServer(assignment.mode) && assignment.profile) {
@@ -1326,13 +1391,13 @@
                 }
             }
             if (!body.rows.length) {
-                empty(body, 'No LAN devices or DHCP leases found. Press Refresh.', 6);
+                empty(body, 'No LAN devices or DHCP leases found. Press Refresh.', 7);
             }
             byId('add-tailnet-peer').hidden = wholeTailnet || (!nativeTailnet && !transit.length);
             if (!tailnetBody.rows.length) {
                 empty(tailnetBody, nativeTailnet && !wholeTailnet
                     ? 'No Tailscale peers listed. Add a device by its Tailscale IP.'
-                    : 'No Tailscale peers listed.', 6);
+                    : 'No Tailscale peers listed.', 7);
             }
             byId('tailnet-routing-hint').textContent = nativeTailnet || transit.length ? ''
                 : state.settings?.tailscaleSetup?.reason || 'Open OPNsense Tailscale settings to finish exit node setup.';
@@ -2629,6 +2694,9 @@
                 }
                 state.settings = data.settings;
                 state.dashboardReady = true;
+                if (data.settings.devicePinsSaved) {
+                    state.devicePins = new Set(array(data.settings.devicePins));
+                }
                 applyLanguage(data.language);
                 state.profiles = array(data.profiles);
                 state.groups = array(data.groups);

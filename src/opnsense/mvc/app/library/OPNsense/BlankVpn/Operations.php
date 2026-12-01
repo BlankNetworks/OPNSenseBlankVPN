@@ -11,6 +11,7 @@ final class Operations
     private const TABLE_FILE_MAX_AGE = 86400;
     private const WIREGUARD_REPAIR_STATE = 'wireguard-runtime-repair.json';
     private const WIREGUARD_REPAIR_INTERVAL = 300;
+    private const LOCK_WAIT_MICROSECONDS = 20000000;
 
     public static function exclusive(callable $work, bool $skipBusy = false): mixed
     {
@@ -21,11 +22,13 @@ final class Operations
         }
         chmod($path, 0600);
         try {
-            if (!flock($lock, LOCK_EX | LOCK_NB)) {
-                if ($skipBusy) {
-                    return null;
+            $deadline = microtime(true) + self::LOCK_WAIT_MICROSECONDS / 1000000;
+            while (!flock($lock, LOCK_EX | LOCK_NB)) {
+                if ($skipBusy) return null;
+                if (microtime(true) >= $deadline) {
+                    throw new \DomainException('Blank VPN & Proxy is still finishing another operation. Try again shortly.');
                 }
-                throw new \DomainException('Another Blank VPN & Proxy operation is running. Try again shortly.');
+                usleep(100000);
             }
             return $work();
         } finally {

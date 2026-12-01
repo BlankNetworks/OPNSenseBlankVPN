@@ -1,6 +1,6 @@
 <model>
     <mount>//OPNsense/BlankVpn</mount>
-    <version>1.16.0</version>
+    <version>1.17.0</version>
     <description>Blank VPN &amp; Proxy configuration and native object ownership</description>
     <items>
         <tor>
@@ -27,6 +27,7 @@
             <smartAssignedOnly type="BooleanField"><Default>0</Default></smartAssignedOnly>
             <tailscaleInterfaces type="TextField"/>
             <localNetworks type="TextField"/>
+            <devicePins type="TextField"/>
         </settings>
         <mullvadCatalog>
             <worldwide type="BooleanField"><Default>0</Default></worldwide>

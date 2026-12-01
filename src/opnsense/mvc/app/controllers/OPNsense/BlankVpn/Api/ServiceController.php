@@ -35,6 +35,29 @@ class ServiceController extends ApiControllerBase
 {
     private const MULLVAD_SESSION = 'blankvpn_mullvad_login';
 
+    public function setDevicePinsAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $pins = $this->request->getPost('pins', null, []);
+            if (!is_array($pins) || count($pins) > 128) {
+                throw new \DomainException('Too many pinned devices.');
+            }
+            foreach ($pins as $key) {
+                if (!is_string($key) || strlen($key) > 100 || !preg_match(
+                    '~^(?:tailnet/(?:[0-9a-fA-F:.]+)|[a-zA-Z0-9_.-]{1,20}/[0-9a-fA-F:]{17})$~D', $key
+                )) {
+                    throw new \DomainException('A pinned device identifier is invalid.');
+                }
+            }
+            $pins = array_values(array_unique($pins));
+            Operations::change(function (BlankVpn $model) use ($pins): array {
+                $model->settings->devicePins = json_encode($pins, JSON_THROW_ON_ERROR);
+                return [];
+            });
+            return ['devicePins' => $pins];
+        }), true);
+    }
+
     public function dashboardAction()
     {
         return $this->respond(function () {
