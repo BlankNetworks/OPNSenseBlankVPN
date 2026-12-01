@@ -122,9 +122,10 @@ namespace OPNsense\BlankVpn {
                 }
             };
             $this->services = (object)['service' => new class {
+                public array $items = [];
                 public function iterateItems(): array
                 {
-                    return [];
+                    return $this->items;
                 }
             }];
             $this->groupField = (object)['group' => new class {
@@ -229,6 +230,37 @@ namespace {
         }
         throw new RuntimeException('Expected invalid domain input to be rejected.');
     }
+
+    $globalLists = new BlankVpn();
+    $legacyNode = static fn (string $scope, string $name) => new class ($scope, $name) {
+        public function __construct(public string $scope, public string $name) {}
+        public function getNodeContent(): array
+        {
+            return ['scope' => $this->scope, 'name' => $this->name,
+                'profile' => 'vpn1', 'domains' => $this->name . '.example.com'];
+        }
+    };
+    $globalLists->services->service->items = [
+        'local-list' => $legacyNode('local', 'local'),
+        'tailnet-list' => $legacyNode('tailscale', 'tailnet')
+    ];
+    $allLists = SmartRouting::services($globalLists);
+    checkRouting($allLists['local-list']['scope'] === 'both' &&
+        $allLists['tailnet-list']['scope'] === 'both' &&
+        count(SmartRouting::forScope($allLists, 'local')) === count($allLists) &&
+        count(SmartRouting::forScope($allLists, 'tailscale')) === count($allLists) &&
+        SmartRouting::normalizeScopes($globalLists) &&
+        $globalLists->services->service->items['local-list']->scope === 'both' &&
+        $globalLists->services->service->items['tailnet-list']->scope === 'both' &&
+        !SmartRouting::normalizeScopes($globalLists),
+        'Legacy Local and Tailscale lists must become one global Multi-Path catalog.');
+    $localGlobal = SmartRouting::forwardServices(['enabled' => true, 'coverage' => 'device',
+        'smartInterfaces' => ['lan'], 'scope' => 'local'], $allLists);
+    $tailnetGlobal = SmartRouting::forwardServices(['enabled' => true, 'coverage' => 'device',
+        'smartInterfaces' => ['tailscale0'], 'scope' => 'tailscale'], $allLists);
+    checkRouting(isset($localGlobal['local-list'], $localGlobal['tailnet-list']) &&
+        isset($tailnetGlobal['local-list'], $tailnetGlobal['tailnet-list']),
+        'Every saved list must be available to both Local and Tailscale Multi-Path policies.');
 
     $proxyGateway = new ReflectionMethod(Firewall::class, 'gatewayAvailable');
     $slot12 = ['kind' => 'proxy', 'owned' => true, 'gateway' => 'PROXY_SLOT_12',

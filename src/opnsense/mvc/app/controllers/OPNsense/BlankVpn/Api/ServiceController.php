@@ -2393,7 +2393,7 @@ class ServiceController extends ApiControllerBase
             $id = $this->input('id', 64);
             $name = $this->name();
             $domains = SmartRouting::destinations($this->input('domains', SmartRouting::MAX_DOMAIN_BYTES));
-            return $this->saveDomainList($id, $this->input('profile', 80), $name, $domains, $this->input('scope', 12));
+            return $this->saveDomainList($id, $this->input('profile', 80), $name, $domains);
         }), true, true);
     }
 
@@ -2635,10 +2635,10 @@ class ServiceController extends ApiControllerBase
         }), true, true);
     }
 
-    private function saveDomainList(string $id, string $profileId, ?string $name = null, ?array $domains = null, string $scope = ''
+    private function saveDomainList(string $id, string $profileId, ?string $name = null, ?array $domains = null
     ): array
     {
-        return Operations::change(function (BlankVpn $model) use ($id, $name, $domains, $profileId, $scope) {
+        return Operations::change(function (BlankVpn $model) use ($id, $name, $domains, $profileId) {
             $services = SmartRouting::services($model);
             $previous = $services[$id] ?? null;
             if ($id !== '' && $previous === null) {
@@ -2655,17 +2655,12 @@ class ServiceController extends ApiControllerBase
             if (!empty($previous['managed']) && $profileId !== '' && $domains === []) {
                 throw new \DomainException('Get China Rules before assigning this list.');
             }
-            $scope = $scope ?: ($previous['scope'] ?? 'both');
-            if (!in_array($scope, ['local', 'tailscale', 'both'], true)) {
-                throw new \DomainException('Choose where to apply this Multi-Path list.');
-            }
+            $scope = 'both';
             if ($profileId !== '') {
                 $bypass = $profileId === SmartRouting::BYPASS;
                 $sameMode = array_filter(SmartRouting::boundServices($services), static fn (array $service): bool =>
                     ($service['profile'] === SmartRouting::BYPASS) === $bypass);
-                foreach ($scope === 'both' ? ['local', 'tailscale'] : [$scope] as $appliesTo) {
-                    SmartRouting::checkOverlap(SmartRouting::forScope($sameMode, $appliesTo), $id, $domains);
-                }
+                SmartRouting::checkOverlap($sameMode, $id, $domains);
                 if (!$bypass) {
                     $profileId = $this->resolveProxyChoice($model, $profileId);
                     $profile = Policy::routes($model)[$profileId] ?? [];

@@ -381,7 +381,8 @@ window.jQuery.ajax = async (request) => {
         reply.proxyCatalog.nodes.find(x => x.id === data.id).name = data.name;
     }
     if (action === 'saveService') {
-        reply.dashboard.services = [{id:'list1', name:data.name, profile:data.profile, domains:data.domains.split(/[,\s]+/)}];
+        reply.dashboard.services = [{id:'list1', name:data.name, profile:data.profile,
+            domains:data.domains.split(/[,\s]+/), scope:'both'}];
     }
     if (action === 'disable') {
         reply.dashboard.settings.enabled = false;
@@ -1106,9 +1107,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     switchBack.dispatchEvent(new Event('change'));
     switchBack.form.querySelector('button').click();
     await wait();
-    bv('use-lan').click();
-    assert(bv('interface-rules').querySelector('[data-interface="lan"] select').value === 'smart' &&
-        bv('managed').querySelector('[value="lan"]').checked, 'main Ethernet Multi-Path shortcut did not prefill');
+    assert(bv('smart-status').textContent === 'Routing: Local / Tailscale' &&
+        !bv('use-lan') && !bv('service-scope'),
+        'Multi-Path must have one fixed routing scope without a LAN shortcut or scope selector.');
     document.querySelector('[data-bv-section="proxies"]').click();
     await wait();
     assert(requests.some(x => x.controller === 'core' && x.action === 'status') &&
@@ -1307,6 +1308,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelector('[data-bv-section="network"]').click();
     bv('routing-scope').value = 'local';
     bv('routing-scope').dispatchEvent(new Event('change'));
+    bv('managed').querySelector('[value="lan"]').checked = true;
+    bv('interface-rules').querySelector('[data-interface="lan"] select').value = 'smart';
+    bv('smart-assigned').checked = true;
     assert(bv('save-routing').textContent === 'Save' && bv('toggle-routing').textContent === 'Enable VPN' &&
         getComputedStyle(bv('toggle-routing')).backgroundColor === 'rgb(24, 116, 73)' && bv('routing-enabled').hidden &&
         bv('network-kill-field').hidden, 'Disabled routing did not show the enable action.');
@@ -1867,8 +1871,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('service-list').firstElementChild === renderedService &&
         !bv('service-list').textContent.includes('YouTube'), 'Refresh must defer rendering the hidden Multi-Path panel.');
     document.querySelector('[data-bv-section="smart"]').click();
-    assert(bv('service-scope').value === 'both',
-        'New Multi-Path lists must cover both Local and Tailscale by default.');
+    assert(bv('smart-status').textContent === 'Routing: Local / Tailscale' &&
+        !bv('service-scope') && !bv('use-lan'),
+        'Multi-Path must always show its fixed Local / Tailscale routing scope.');
     let chinaRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('China Rules'));
     const getChinaRules = chinaRow.querySelector('[aria-label="Update China Rules"]');
     assert(chinaRow.cells[0].textContent.includes('Update required') && getChinaRules.textContent === 'Get Rules',
@@ -1939,10 +1944,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     reply.dashboard.settings.networkRouting.lan = {gateway:null, outage:true, statusKnown:true, blockedServices:0};
     bv('refresh').click();
     await wait();
+    const youtubeServiceRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('YouTube'));
     assert(bv('current-routing').textContent.includes('Base server unavailable · Default traffic blocked') &&
-        [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('YouTube')).cells[2].textContent
-            .includes('Canada'),
-        'The base outage must be shown independently of the healthy override.');
+        youtubeServiceRow.cells[1].textContent.includes('Canada') &&
+        youtubeServiceRow.cells[2].textContent.includes('Local / Tailscale · Active') &&
+        !youtubeServiceRow.cells[2].textContent.includes('lan'),
+        'The server belongs in its own column and routing must use the fixed scope without an interface name.');
     delete reply.dashboard.settings.networkRouting;
     reply.dashboard.services = reply.dashboard.services.filter(service => !['youtube-demo', 'unavailable-demo'].includes(service.id));
     reply.dashboard.services.push({id:'bypass-demo', name:'Direct test', domains:['example.net'], profile:'bypass', scope:'local',
@@ -1964,8 +1971,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     delete reply.dashboard.services.at(-1).routing;
     bv('refresh').click();
     await wait();
-    assert(directServiceRow().cells[2].textContent.includes('Internet blocked'),
-        'Bypass must disclose an explicit Whole-Network block.');
+    assert(directServiceRow().cells[2].textContent.includes('Internet blocked for some devices'),
+        'A global Bypass list must distinguish a partial Whole-Network block.');
     reply.dashboard.settings.networkMode = 'full_multi';
     reply.dashboard.settings.networkKillSwitch = true;
     reply.dashboard.services.pop();

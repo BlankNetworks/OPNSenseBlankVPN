@@ -139,7 +139,7 @@ final class ChinaRules
         return [
             'id' => self::ID, 'name' => 'China Rules', 'profile' => $row['profile'] ?? '',
             'domains' => !empty($status['available']) && ($row['profile'] ?? '') !== '' ? self::destinations() : [],
-            'scope' => in_array($row['scope'] ?? '', ['local', 'tailscale', 'both'], true) ? $row['scope'] : 'both',
+            'scope' => 'both',
             'managed' => true, 'entryCount' => (int)($status['domains'] ?? 0) + (int)($status['ipv4'] ?? 0) + (int)($status['ipv6'] ?? 0),
         ];
     }
