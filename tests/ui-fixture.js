@@ -1470,6 +1470,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(requests.some(x => x.action === 'tailnetRouting' && x.data.networkProfile === 'vpn1' &&
         !Object.hasOwn(x.data, 'interfaces')) && reply.dashboard.settings.coverage === 'device' &&
         reply.dashboard.settings.tailnetCoverage === 'network' && bv('toggle-tailnet-routing').textContent === 'Disable VPN' &&
+        !bv('tailnet-routing-enabled').hidden && bv('tailnet-routing-enabled').textContent === 'VPN routing enabled' &&
         getComputedStyle(bv('toggle-tailnet-routing')).backgroundColor === 'rgb(177, 40, 60)',
         'Saving Whole-Network Tailscale coverage must not change Local device coverage.');
     bv('tailnet-base-test').querySelector('button').click();
@@ -1563,8 +1564,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tailnetTable = bv('tailnet-device-list');
     const peerPing = tailnetTable.querySelector('[data-test-result="device:tailnet1"]').closest('td');
     assert(peerPing.dataset.label === 'Actions' && peerPing.querySelector('[role="status"]').textContent === '—' &&
-        peerPing.querySelector('[aria-label="Test Remote iPad"]'),
-        'The Tailscale row must show its Test control and result with its other actions.');
+        [...peerPing.querySelectorAll('.bv-device-actions > button')].slice(0, 4).map(control => control.textContent).join(',') ===
+            'Test,Save,Edit,Cancel' && Boolean(peerPing.querySelector('.bv-device-ping')
+                .compareDocumentPosition(peerPing.querySelector('[aria-label^="Save server"]')) & Node.DOCUMENT_POSITION_FOLLOWING),
+        'The Tailscale row must show Test and its result left of Save, Edit, and Cancel: ' +
+            [...peerPing.querySelectorAll('.bv-device-actions > button')].map(control => control.textContent).join(',') + '.');
     tailnetTable.querySelector('[aria-label="Test Remote iPad"]').click();
     await wait();
     const latency = peerPing.querySelector('.bv-ping-error');
@@ -1866,7 +1870,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     chinaRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('China Rules'));
     assert(requests.some(request => request.action === 'updateChinaRules' && request.method === 'POST' &&
-        JSON.stringify(request.data) === '{}') && chinaRow.querySelector('[aria-label="Update China Rules"]').textContent === 'Update Rules' &&
+        JSON.stringify(request.data) === '{}') && chinaRow.querySelector('[aria-label="Update China Rules"]').textContent === 'Update' &&
         chinaRow.cells[0].textContent.includes('China Rules applied') && chinaRow.cells[0].textContent.includes('12,000 domains') &&
         bv('message-detail').textContent === 'China Rules applied.',
         'Get Rules must POST, show the applied confirmation, and make the list assignable.');
@@ -1901,16 +1905,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     HTMLAnchorElement.prototype.click = function () { listDownload = this.download; };
     URL.createObjectURL = function (blob) { listBlob = blob; return 'blob:fixture-list'; };
     try {
-        youtubeRow.querySelector('[aria-label="Download YouTube list"]').click();
+        youtubeRow.querySelector('[aria-label="Download YouTube list"]').dispatchEvent(
+            new MouseEvent('click', {bubbles: true, cancelable: true}));
     } finally {
         HTMLAnchorElement.prototype.click = nativeListLink;
         URL.createObjectURL = nativeListBlob;
     }
-    assert(listDownload === 'YouTube.txt' && (await listBlob.text()).includes('youtube.com'),
-        'A saved Multi-Path list must download from its row.');
+    assert(listDownload === 'YouTube.txt' && (await listBlob.text()).includes('youtube.com') &&
+        youtubeRow.cells[0].querySelector('.bv-service-link')?.textContent === 'Download' &&
+        !youtubeRow.cells[4].textContent.includes('Download'),
+        'A saved Multi-Path list must download from the service name cell.');
     const multiPathActions = [...youtubeRow.cells[4].querySelectorAll('button')].map(button => button.textContent).join(',');
-    assert(multiPathActions === 'Ping,Edit,Download,Remove',
-        'Multi-Path row actions must be Ping, Edit, Download, Remove; found ' + multiPathActions + '.');
+    assert(multiPathActions === 'Ping,Edit,Remove',
+        'Multi-Path row actions must be Ping, Edit, Remove; found ' + multiPathActions + '.');
     const downRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('Unavailable route'));
     assert(downRow.cells[2].textContent.includes('Selected server unavailable · Matching traffic blocked') &&
         !youtubeRow.cells[2].textContent.includes('Matching traffic blocked'),
@@ -2581,9 +2588,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     const peerServer = inlinePeer.querySelector('.bv-device-server');
     assert(peerServer.value === 'vpn1' && !peerServer.disabled &&
         [...inlinePeer.cells[5].querySelectorAll('button')].map(control => control.textContent).includes('Cancel') &&
-        [...inlinePeer.cells[5].querySelectorAll('button')].slice(0, 2).map(control => control.textContent).join(',') ===
-            'Save,Edit',
-        'A saved Tailscale peer must expose its current base server inline.');
+        [...inlinePeer.cells[5].querySelectorAll('.bv-device-actions > button')].slice(0, 4)
+            .map(control => control.textContent).join(',') === 'Test,Save,Edit,Cancel',
+        'A saved Tailscale peer must expose its current base server inline with Test on the left.');
     peerServer.value = 'inline-vpn';
     peerServer.dispatchEvent(new Event('change'));
     inlinePeer.cells[5].querySelector('[aria-label^="Save server"]').click();
@@ -2625,13 +2632,31 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(peerSaved.mode === 'multi' && peerSaved.profile === '' && peerSaved.killSwitch === false &&
         requests.some(request => request.action === 'assign' && request.data.id === 'tailnet1' &&
             request.data.mode === 'multi' && request.data.profile === '' && request.data.killSwitch === false) &&
-        rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104').querySelector('.bv-device-server').value === '__blankvpn_no_route__',
-        'A Tailscale Multi-Path device must allow removing its base VPN while keeping Multi-Path rules.');
+        rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104').querySelector('.bv-device-server').value === '__blankvpn_no_route__' &&
+        [...rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104').querySelector('.bv-device-server').options]
+            .filter(option => option.textContent === 'No base server · Multi-Path').length === 1,
+        'A Tailscale Multi-Path device must keep its rules and show No base server only once.');
     const nasPrimary = '02:00:00:00:00:90';
     const nasSecondary = '02:00:00:00:00:91';
     reply.dashboard.devices.push(
-        {ipv4:'10.0.0.90', mac:nasPrimary, interface:'lan', name:'NAS', stable:true, online:true},
-        {ipv4:'10.0.0.90', mac:nasSecondary, interface:'lan', name:'NAS port 2', stable:true, online:true});
+        {ipv4:'10.0.0.90', ipv4Addresses:['10.0.0.90'], mac:nasPrimary, interface:'lan', name:'NAS',
+            stable:false, online:true, addressConflict:true, sources:['ARP'], canUseInterface:true},
+        {ipv4:'10.0.0.90', ipv4Addresses:['10.0.0.90'], mac:nasSecondary, interface:'lan', name:'NAS port 2',
+            stable:false, online:true, addressConflict:true, sources:['Kea DHCPv4'], canUseInterface:true});
+    bv('routing-scope').value = 'local';
+    bv('routing-scope').dispatchEvent(new Event('change'));
+    bv('refresh').click();
+    await wait();
+    const unpairedNas = [...bv('device-list').rows].find(row => row.textContent.includes('NAS'));
+    unpairedNas.querySelector('[aria-label="Edit NAS"]').click();
+    assert(bv('save-device').disabled && !bv('use-second-mac').hidden &&
+        bv('use-second-mac').dataset.mac === nasSecondary,
+        'A shared-IP device must require explicit confirmation of its second observed MAC.');
+    bv('use-second-mac').click();
+    assert(!bv('save-device').disabled && bv('save-device').textContent === 'Reserve IP and save rule' &&
+        bv('alternate-mac').value === nasSecondary && bv('device-bind-mac').checked,
+        'Pairing the NAS ports must enable reserving its active DHCP lease and saving a route.');
+    bv('close-assignment').click();
     reply.dashboard.assignments.push({id:'nas-pair', kind:'lan', interface:'lan', mac:nasPrimary,
         alternateMac:nasSecondary, ip:'10.0.0.90', label:'NAS', mode:'full', profile:'vpn1',
         failure:'block', killSwitch:true, bindMac:true, onDemand:true});

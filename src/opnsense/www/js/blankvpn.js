@@ -1174,7 +1174,7 @@
                     state.deviceServerDrafts.delete(row.dataset.deviceKey);
                 }
                 options(server, choices, networkDraft ? 'Whole-Network policy'
-                    : assignment?.mode === 'multi' ? 'No base server · Multi-Path' : 'Choose a server or No VPN or Proxy', selectedServer);
+                    : assignment?.mode === 'multi' ? 'Choose a server' : 'Choose a server or No VPN or Proxy', selectedServer);
                 const serverEditable = state.canManage && !networkDraft && !paused && canUseInterface &&
                     (!assignment || ['full', 'multi', 'full_multi', 'default', 'disabled', 'blocked'].includes(assignment.mode)) &&
                     (assignment || (device && ip && !device.addressConflict &&
@@ -1253,7 +1253,15 @@
                     };
                     server.addEventListener('change', updateDraft);
                     updateDraft();
+                    if (!networkDraft && assignment && policy?.enabled && !paused &&
+                        usesBaseServer(assignment.mode) && assignment.profile) {
+                        const ping = document.createElement('span');
+                        ping.className = 'bv-device-ping';
+                        actions.append(ping);
+                        appendConnectionTest(actions, 'testDeviceRoute', assignment.id, name, {ping});
+                    }
                     actions.append(save);
+                    let tailnetToggle = null;
                     if (networkDraft && !tailnet) {
                         const eligible = !tailnet && !transit.includes(interfaceId) && canUseInterface && (assignment ||
                             (!device?.addressConflict && device?.mac && ip && (reserved || (reserveIp && !offline))));
@@ -1280,7 +1288,7 @@
                         actions.append(button('Edit', editIndividual, 'Edit ' + name));
                         if (tailnet) {
                             const action = paused ? 'Enable' : 'Disable';
-                            actions.append(button(action, (event) => {
+                            tailnetToggle = button(action, (event) => {
                                 if (!paused && assignment.killSwitch &&
                                     !window.confirm('Disable this Tailscale rule? Its Kill Switch will also pause.')) {
                                     return;
@@ -1289,19 +1297,13 @@
                                     () => api('setTailnetRuleEnabled', {id: assignment.id, enabled: paused}),
                                     paused ? 'Tailscale rule enabled.' : 'Tailscale rule disabled.',
                                     () => state.tests.delete('device:' + assignment.id));
-                            }, action + ' ' + name));
+                            }, action + ' ' + name);
                         }
                     } else if ((tailnet || canUseInterface) && device && ip) {
                         actions.append(button('Edit', editIndividual, 'Edit ' + name));
                     }
                     actions.append(cancel);
-                    if (!networkDraft && assignment && policy?.enabled && !paused &&
-                        usesBaseServer(assignment.mode) && assignment.profile) {
-                        const ping = document.createElement('span');
-                        ping.className = 'bv-device-ping';
-                        actions.append(ping);
-                        appendConnectionTest(actions, 'testDeviceRoute', assignment.id, name, {ping, atEnd: true});
-                    }
+                    if (tailnetToggle) actions.append(tailnetToggle);
                 }
             }
             if (!body.rows.length) {
@@ -1783,6 +1785,7 @@
                 appendConnectionTest(test, 'testTailnetBase', tailnet.networkProfile, 'Tailscale base', {title: 'Test base route'});
             }
             byId('routing-enabled').hidden = !settings?.enabled;
+            byId('tailnet-routing-enabled').hidden = !tailnet?.enabled;
             if (settings && !state.settingsDirty) {
                 const transit = list(settings.tailscaleInterfaces);
                 const ports = availablePorts().filter((port) => !transit.includes(port.id));
@@ -2082,8 +2085,20 @@
                                 : 'China Rules · Update required · unassigned by default')
                         : scope + ' · ' + entryCount + (entryCount === 1 ? ' entry' : ' entries');
                     cell(row, serviceName, 'Service', managedDetail);
+                    const serviceCell = row.cells[0];
+                    if (!service.managed) {
+                        const download = document.createElement('a');
+                        download.href = '#';
+                        download.className = 'bv-service-link';
+                        download.textContent = 'Download';
+                        download.setAttribute('aria-label', 'Download ' + service.name + ' list');
+                        download.addEventListener('click', (event) => {
+                            event.preventDefault();
+                            downloadEntries(service.name, entries);
+                        });
+                        serviceCell.append(download);
+                    }
                     if (service.managed) {
-                        const serviceCell = row.cells[0];
                         const detailsId = 'bv-china-rules-details';
                         const details = document.createElement('div');
                         details.id = detailsId;
@@ -2207,22 +2222,26 @@
                         }
                     }
                     if (service.managed && state.canManage) {
-                        actions.append(button(state.chinaRules.available ? 'Update Rules' : 'Get Rules', (event) => {
+                        actions.append(button(state.chinaRules.available ? 'Update' : 'Get Rules', (event) => {
                             void mutate(event.currentTarget, () => api('updateChinaRules', {}),
                                 'China Rules applied.');
                         }, 'Update China Rules'));
                         if (saved && state.chinaRules.available && Number(state.chinaRules.unsupportedGeoRules || 0) > 0) {
                             const enableMatcher = state.chinaRules.matcherMode !== 'route';
-                            actions.append(button(enableMatcher ? 'Route host patterns' : 'Stop routing host patterns', (event) => {
+                            const matcher = document.createElement('a');
+                            matcher.href = '#';
+                            matcher.className = 'bv-service-link';
+                            matcher.textContent = enableMatcher ? 'Route host patterns' : 'Stop routing host patterns';
+                            matcher.addEventListener('click', (event) => {
+                                event.preventDefault();
                                 void mutate(event.currentTarget, () => api('setChinaMatcher', {enabled: enableMatcher ? '1' : '0'}),
                                     enableMatcher ? 'China Rules host-pattern routing enabled.' : 'China Rules host-pattern routing stopped; matches are observed only.');
-                            }, enableMatcher
+                            });
+                            matcher.setAttribute('aria-label', enableMatcher
                                 ? 'Route exact-name, keyword, and regex host patterns through the selected destination'
-                                : 'Stop routing exact-name, keyword, and regex host patterns'));
+                                : 'Stop routing exact-name, keyword, and regex host patterns');
+                            serviceCell.append(matcher);
                         }
-                    } else {
-                        actions.append(button('Download', () => downloadEntries(service.name, entries),
-                            'Download ' + service.name + ' list'));
                     }
                     if (state.canManage && !service.managed) {
                         actions.append(button('Remove', (event) => {
@@ -2733,6 +2752,21 @@
             }
         }
 
+        function observedDevicePair() {
+            if (byId('device-kind').value !== 'lan') return false;
+            const primary = byId('mac').value.trim().toLowerCase();
+            const alternate = byId('alternate-mac').value.trim().toLowerCase();
+            if (!/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(primary) ||
+                !/^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(alternate) || primary === alternate) return false;
+            const ip = byId('ip').value.trim();
+            const devices = state.devices.filter((device) => device.interface === byId('interface').value &&
+                device.ipv4 === ip);
+            return devices.length === 2 && devices.every((device) =>
+                [primary, alternate].includes(device.mac.toLowerCase()) &&
+                (!device.ipv4Addresses || (device.ipv4Addresses.length === 1 && device.ipv4Addresses[0] === ip)) &&
+                (!device.reservationIpv4 || device.reservationIpv4 === ip));
+        }
+
         function updateFailure() {
             const mode = byId('mode').value;
             const full = mode === 'full';
@@ -2746,12 +2780,7 @@
                 list(state.settings?.tailscaleInterfaces).length === 0);
             byId('assignment-interface-field').hidden = automatic;
             interfaceField.required = !automatic;
-            const alternateMac = byId('alternate-mac').value.trim().toLowerCase();
-            const sameDevicePair = !tailnet && alternateMac && alternateMac !== byId('mac').value.trim().toLowerCase() &&
-                /^([0-9a-f]{2}:){5}[0-9a-f]{2}$/.test(alternateMac) &&
-                state.devices.filter((device) => device.interface === interfaceField.value &&
-                    device.ipv4 === byId('ip').value.trim()).every((device) =>
-                    [byId('mac').value.trim().toLowerCase(), alternateMac].includes(device.mac.toLowerCase()));
+            const sameDevicePair = observedDevicePair();
             byId('save-device').disabled = (automatic && !state.settings?.tailscaleSetup?.ready && !state.editing)
                 || (!tailnet && state.assignmentDevice?.addressConflict === true && !sameDevicePair);
             byId('mac-field').hidden = tailnet;
@@ -2826,7 +2855,11 @@
         function reserveDeviceAddress() {
             const observed = state.assignmentDevice;
             return byId('device-kind').value === 'lan' &&
-                Boolean(observed?.reserveIp && observed.canUseInterface) &&
+                Boolean(observed?.canUseInterface && (observed.reserveIp ||
+                    (observedDevicePair() && state.devices.filter((device) =>
+                        device.interface === byId('interface').value && device.ipv4 === byId('ip').value.trim() &&
+                        list(device.sources).some((source) => source === 'Dnsmasq DHCP' || source === 'Kea DHCPv4'))
+                        .length === 1))) &&
                 (!state.editing || state.editing.bindMac === true);
         }
 
@@ -2858,7 +2891,9 @@
             } else if (observed?.addressConflict && !byId('alternate-mac').value.trim()) {
                 note = 'If two LAN ports belong to this one device, enter its second MAC below. Otherwise review the conflicting DHCP leases in OPNsense.';
             } else if (byId('alternate-mac').value.trim()) {
-                note = 'These two MAC addresses will share one device rule and one reserved IPv4 address. Save a DHCP reservation for at least one port in OPNsense; an unknown MAC at this IP still blocks the route.';
+                note = reserve
+                    ? 'These two MAC addresses share one rule. Saving reserves the active DHCP lease and applies the route.'
+                    : 'These two MAC addresses share one rule. Reserve this address for one port in OPNsense if no current DHCP lease is available.';
             } else if (bindMac) {
                 note = 'The rule follows changes to the DHCP reservation for this MAC on the selected interface.';
                 if (reserve) {
@@ -2950,6 +2985,8 @@
                 return option;
             }));
             byId('alternate-mac').placeholder = relatedMacs.length === 1 ? relatedMacs[0] : 'Optional second LAN MAC';
+            byId('use-second-mac').dataset.mac = relatedMacs.length === 1 ? relatedMacs[0] : '';
+            byId('use-second-mac').hidden = relatedMacs.length !== 1;
             byId('ipv6').value = device?.ipv6 || '';
             byId('device-kind').value = assignment?.kind || kind;
             byId('device-kind').disabled = locked;
@@ -3569,6 +3606,12 @@
         byId('device-on-demand').addEventListener('change', updateFailure);
         byId('device-bind-mac').addEventListener('change', updateDeviceIdentity);
         byId('alternate-mac').addEventListener('input', () => { updateDeviceIdentity(); updateFailure(); });
+        byId('use-second-mac').addEventListener('click', () => {
+            byId('alternate-mac').value = byId('use-second-mac').dataset.mac || '';
+            updateDeviceIdentity();
+            updateFailure();
+            byId('alternate-mac').focus();
+        });
         byId('interface').addEventListener('change', updateFailure);
         byId('assign-form').addEventListener('submit', (event) => {
             event.preventDefault();

@@ -205,7 +205,7 @@ final class RoutingBackup
                 throw new DomainException('A saved device rule refers to an unmanaged interface.');
             }
             if ($row['kind'] === 'lan') {
-                $reservationIndex ??= DeviceIdentity::index($diagnostics->reservations(), $incoming['assignments']);
+                $reservationIndex ??= DeviceIdentity::index($diagnostics->reservations(true), $incoming['assignments']);
                 $address = DeviceIdentity::effective($row, $reservationIndex);
                 if ($address === null || ($row['bindMac'] !== '1' && $row['ip'] !== $address)) {
                     throw new DomainException('A saved LAN device no longer has a matching DHCP reservation. Restore the reservation before importing settings.');
@@ -247,7 +247,7 @@ final class RoutingBackup
             $row['kind'] = ($row['kind'] ?? '') ?: 'lan';
             $row['mode'] = Policy::mode($row);
             if (Policy::bindsMac($row)) {
-                $reservationIndex ??= DeviceIdentity::index((new Diagnostics())->reservations(), $savedAssignments);
+                $reservationIndex ??= DeviceIdentity::index((new Diagnostics())->reservations(true), $savedAssignments);
                 $row['ip'] = DeviceIdentity::effective($row, $reservationIndex) ?? $row['ip'];
             }
             $assignments[] = ['id' => $id] + $row;

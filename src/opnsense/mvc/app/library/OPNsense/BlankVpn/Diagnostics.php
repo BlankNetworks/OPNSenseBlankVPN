@@ -436,7 +436,7 @@ final class Diagnostics
         return ['probed' => $probed];
     }
 
-    public function reservations(): array
+    public function reservations(bool $includeShared = false): array
     {
         // The firewall renderer may call this while configd is applying a reload.
         $interfaces = $this->localInterfaces();
@@ -456,12 +456,13 @@ final class Diagnostics
 
         $result = [];
         foreach ($claims as $owners) {
-            if (count($owners) !== 1) {
+            if (count($owners) !== 1 && !$includeShared) {
                 continue;
             }
-            $owner = array_key_first($owners);
-            if (count($addresses[$owner]) === 1) {
-                $result[] = $owners[$owner];
+            foreach ($owners as $owner => $row) {
+                if (count($addresses[$owner]) === 1) {
+                    $result[] = $row;
+                }
             }
         }
         return $result;
@@ -475,6 +476,55 @@ final class Diagnostics
             }
         }
         return '';
+    }
+
+    public function pairedObserved(string $interface, string $ip, array $macs): bool
+    {
+        return $this->pairedDevices($interface, $ip, $macs) !== null;
+    }
+
+    /** Find one current DHCP lease within an explicitly approved two-port device. */
+    public function pairedReservationCandidate(string $interface, string $ip, array $macs): ?array
+    {
+        $found = $this->pairedDevices($interface, $ip, $macs);
+        if ($found === null) {
+            return null;
+        }
+        $leases = [];
+        foreach ($found as $device) {
+            foreach (['Dnsmasq DHCP', 'Kea DHCPv4'] as $provider) {
+                if (in_array($provider, $device['sources'] ?? [], true)) {
+                    $leases[] = ['provider' => $provider, 'mac' => $device['mac']];
+                }
+            }
+        }
+        return count($leases) === 1 ? $leases[0] : null;
+    }
+
+    private function pairedDevices(string $interface, string $ip, array $macs): ?array
+    {
+        if (count($macs) !== 2 || count(array_unique($macs)) !== 2) {
+            return null;
+        }
+        $snapshot = $this->devices([$interface]);
+        if ($snapshot['truncated']) {
+            return null;
+        }
+        $found = array_values(array_filter($snapshot['devices'], static fn (array $device): bool =>
+            $device['interface'] === $interface && $device['ipv4'] === $ip));
+        $owners = array_column($found, 'mac');
+        sort($owners);
+        sort($macs);
+        if ($owners !== $macs || count($found) !== 2) {
+            return null;
+        }
+        foreach ($found as $device) {
+            if (($device['ipv4Addresses'] ?? []) !== [$ip] ||
+                !in_array($device['reservationIpv4'] ?? null, [null, $ip], true)) {
+                return null;
+            }
+        }
+        return $found;
     }
 
     public function reserveDevice(string $provider, string $interface, string $ip, string $mac): void

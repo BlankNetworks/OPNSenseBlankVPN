@@ -996,11 +996,19 @@
     table-layout: fixed;
 }
 
-.blankvpn .bv-service-name-column { width: 19%; }
-.blankvpn .bv-service-server-column { width: 22%; }
-.blankvpn .bv-service-routing-column { width: 19%; }
-.blankvpn .bv-service-ping-column { width: 15%; }
-.blankvpn .bv-service-actions-column { width: 25%; }
+.blankvpn .bv-service-name-column { width: 20%; }
+.blankvpn .bv-service-server-column { width: 20%; }
+.blankvpn .bv-service-routing-column { width: 17%; }
+.blankvpn .bv-service-ping-column { width: 12%; }
+.blankvpn .bv-service-actions-column { width: 31%; }
+
+.blankvpn .bv-service-link {
+    display: block;
+    width: fit-content;
+    margin-top: .25rem;
+    font-weight: 700;
+    text-decoration: underline;
+}
 
 .blankvpn .bv-service-ping {
     display: block;
@@ -1022,11 +1030,10 @@
 
 .blankvpn .bv-service-actions {
     display: flex;
-    flex-wrap: nowrap;
+    flex-wrap: wrap;
     align-items: center;
     gap: .35rem;
-    overflow-x: auto;
-    white-space: nowrap;
+    white-space: normal;
 }
 
 .blankvpn .bv-service-actions > .btn {

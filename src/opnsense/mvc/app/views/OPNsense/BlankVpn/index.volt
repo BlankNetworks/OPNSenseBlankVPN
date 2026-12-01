@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.103" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.103" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.104" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.104" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -665,6 +665,7 @@
                 <div class="bv-actions">
                     <button type="submit" id="bv-save-tailnet-routing" class="btn btn-primary">Save</button>
                     <button type="submit" id="bv-toggle-tailnet-routing" class="btn bv-routing-toggle">Enable VPN</button>
+                    <span id="bv-tailnet-routing-enabled" role="status" hidden>VPN routing enabled</span>
                 </div>
             </form>
         </section>
@@ -756,6 +757,7 @@
                         <input id="bv-alternate-mac" type="text" class="form-control" maxlength="17" autocomplete="off" spellcheck="false" list="bv-alternate-mac-choices">
                         <datalist id="bv-alternate-mac-choices"></datalist>
                     </label>
+                    <button id="bv-use-second-mac" type="button" class="btn btn-default" hidden>Use observed second MAC</button>
                     <label id="bv-ipv6-field">IPv6 address <input id="bv-ipv6" type="text" class="form-control" autocomplete="off" spellcheck="false"></label>
                     <label>Routing mode
                         <select id="bv-mode" class="form-control">

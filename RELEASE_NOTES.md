@@ -1,3 +1,9 @@
+## 0.8.104
+
+- Let a two-port NAS with one observed IPv4 address explicitly pair its two MAC addresses, reserve the port with the active DHCP lease, and save one device route. Keep routing blocked when an unknown third MAC or mismatched reservation claims the address.
+- Put Test and its result to the left of Save, Edit, and Cancel on Local and Tailscale device rows. Show “VPN routing enabled” on Tailscale when active, as on Local Network.
+- Put Multi-Path Download as an underlined link below each service name and keep Ping, Edit, Remove, and any Update control together without horizontal scrolling. Show “No base server” only once in a Multi-Path device selector.
+
 ## 0.8.103
 
 - Keep Local Network and Tailscale Network device lists compact: sort by device or numeric IP address, pin a device in this browser, keep offline devices at the bottom, show total devices, saved rules, and online devices, and put Save, Edit, Cancel, and Test on one row. Remove the separate device Ping column. Put Multi-Path list actions on one row as well.
