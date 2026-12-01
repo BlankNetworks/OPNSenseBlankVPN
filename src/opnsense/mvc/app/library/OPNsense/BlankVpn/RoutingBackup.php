@@ -292,12 +292,13 @@ final class RoutingBackup
             $route = $live[$id];
             $kind = $route['kind'] ?? 'wireguard';
             $identity = match ($kind) {
-                'native' => [
+                'native' => array_merge([
                     (string)$model->nativeRoutes->route->getChild($id)->gatewayId, $route['protocol'],
                     $route['logicalInterface'], $route['interface'], $route['gateway'], $route['dns'],
-                    $route['managedInstance'] ?? '', $route['managedCa'] ?? '',
-                    $route['managedCert'] ?? '', $route['managedTlsKey'] ?? '',
-                ],
+                ], empty($route['managedInstance']) ? [] : [
+                    $route['managedInstance'], $route['managedCa'] ?? '',
+                    $route['managedCert'] ?? '', $route['managedTlsKey'] ?? '', $route['managedOwner'] ?? '',
+                ]),
                 'proxy' => [$route['node'], $route['protocol'], $route['core']],
                 default => [
                     $route['instance'], $route['peer'], $route['identityKey'], $route['peerKey'],
