@@ -26,7 +26,7 @@ def check(condition, message):
         raise AssertionError(message)
 
 
-def fixture(abi="FreeBSD:15:amd64", corrupt=False):
+def fixture(abi="FreeBSD:15:amd64", corrupt=False, missing_tor=False, upgrade_dependency=False):
     with tempfile.TemporaryDirectory(prefix="blankvpn-ssh-install-") as directory:
         root = Path(directory)
         config = root / "conf/config.xml"
@@ -72,6 +72,25 @@ elif name == "opnsense-version":
     print({"-n": "opnsense", "-a": "26.7"}[args[0]])
 elif name == "pkg" and args == ["config", "ABI"]:
     print(os.environ["BLANKVPN_FIXTURE_ABI"])
+elif name == "pkg" and args[:2] == ["query", "%v"] and args[2] in ("dnsmasq", "php85-curl", "python313", "os-tor"):
+    if args[2] == "os-tor" and os.environ.get("BLANKVPN_FIXTURE_MISSING_TOR") == "1":
+        events = log.read_text(encoding="ascii") if log.exists() else ""
+        if "deps_install" not in events:
+            sys.exit(1)
+    print("1.10")
+elif name == "pkg" and args[:2] == ["query", "%o"]:
+    print({"dnsmasq": "opnsense/dnsmasq", "php85-curl": "ftp/php85-curl",
+           "python313": "lang/python313", "os-tor": "opnsense/os-tor"}[args[2]])
+elif name == "pkg" and args == ["install", "-n", "-y", "-r", "OPNsense", "os-tor"]:
+    record("deps_plan")
+    print("Number of packages to be installed: 4")
+    if os.environ.get("BLANKVPN_FIXTURE_UPGRADE_DEPENDENCY") == "1":
+        print("Number of packages to be upgraded: 1")
+elif name == "pkg" and args == ["install", "-y", "-U", "-r", "OPNsense", "os-tor"]:
+    backups = list(Path(os.environ["BLANKVPN_FIXTURE_BACKUPS"]).glob("config-blankvpn-preinstall-*.xml"))
+    if len(backups) != 1:
+        sys.exit("protected backup missing before dependency installation")
+    record("deps_install")
 elif name == "pkg" and args[:2] == ["add", "-f"]:
     backups = list(Path(os.environ["BLANKVPN_FIXTURE_BACKUPS"]).glob("config-blankvpn-preinstall-*.xml"))
     if len(backups) != 1 or backups[0].stat().st_mode & 0o777 != 0o600:
@@ -106,6 +125,8 @@ else:
             "BLANKVPN_FIXTURE_LOG": str(log),
             "BLANKVPN_FIXTURE_VERSION": VERSION,
             "BLANKVPN_FIXTURE_CORRUPT": "1" if corrupt else "0",
+            "BLANKVPN_FIXTURE_MISSING_TOR": "1" if missing_tor else "0",
+            "BLANKVPN_FIXTURE_UPGRADE_DEPENDENCY": "1" if upgrade_dependency else "0",
         }
         result = subprocess.run(["sh", str(installer)], env=environment, capture_output=True, text=True)
         events = log.read_text(encoding="ascii").splitlines() if log.exists() else []
@@ -113,10 +134,15 @@ else:
         if abi not in ("FreeBSD:15:amd64", "FreeBSD:15:aarch64"):
             check(result.returncode != 0 and not events and not backups, "Unsupported ABI must stop before download")
         elif corrupt:
-            check(result.returncode != 0 and events == ["fetch", "fetch"] and not backups,
+            check(result.returncode != 0 and events == ["deps_plan", "fetch", "fetch"] and not backups,
                   "A bad checksum must stop before backup or installation")
+        elif upgrade_dependency:
+            check(result.returncode != 0 and events == ["deps_plan"] and not backups,
+                  "A dependency upgrade must stop before backup or installation")
         else:
-            check(result.returncode == 0 and events == ["fetch", "fetch", "checksum_ok", "pkg_add"],
+            expected_events = (["deps_plan"] if missing_tor else []) + ["fetch", "fetch", "checksum_ok"] + (
+                ["deps_install"] if missing_tor else []) + ["pkg_add"]
+            check(result.returncode == 0 and events == expected_events,
                   f"Verified installation did not finish: {result.stderr}")
             check(len(backups) == 1 and stat.S_IMODE(backups[0].stat().st_mode) == 0o600,
                   "The installer must retain a protected configuration backup")
@@ -131,6 +157,10 @@ def main():
     allowed = dict(re.findall(r"'([^']+)'\s*=>\s*'([^']+)'", allowlist.group(1)))
     expected = {name: entry["origin"] for name, entry in PACKAGE_BUILD["DEPENDENCIES"].items()}
     check(allowed == expected, "The package update allowlist differs from the release package dependencies")
+    installer_dependencies = re.search(r"for dependency in ([^\n]+); do", SCRIPT)
+    check(installer_dependencies is not None and
+          set(installer_dependencies.group(1).split()) == set(expected) - {"opnsense"},
+          "The fresh installer does not resolve every non-base package dependency")
     digest = hashlib.sha256(INSTALLER.read_bytes()).hexdigest()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     check(f"sha256 -c {digest} /tmp/blankvpn-install-{VERSION}.sh" in readme,
@@ -139,7 +169,9 @@ def main():
     fixture()
     fixture(abi="FreeBSD:15:aarch64")
     fixture(abi="FreeBSD:15:riscv64")
-    fixture(corrupt=True)
+    fixture(corrupt=True, missing_tor=True)
+    fixture(missing_tor=True)
+    fixture(missing_tor=True, upgrade_dependency=True)
     sys.path.insert(0, str(ROOT / "build"))
     from release_notes import install_instructions
     with tempfile.TemporaryDirectory(prefix="blankvpn-release-notes-") as directory:

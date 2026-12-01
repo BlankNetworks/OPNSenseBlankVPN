@@ -50,7 +50,10 @@ def install_instructions(directory, repository):
         f"sha256 -c {installer_digest} /tmp/{installer_name} && sh /tmp/{installer_name}'",
         "```",
         "",
-        "The architecture-specific package and checksum commands remain below for manual installation.",
+        "The architecture-specific package and checksum commands remain below for manual installation. "
+        "Those `pkg add` commands require `dnsmasq`, `php85-curl`, `python313`, and `os-tor` "
+        "to be installed already. Use the simple SSH installer on a fresh router; it resolves missing "
+        "packages from OPNsense and stops if that would upgrade existing router packages.",
         "",
     ]
     for arch in LEGACY_ARCHES:

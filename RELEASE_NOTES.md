@@ -1,3 +1,8 @@
+## 0.8.114
+
+- Make fresh installs resolve missing Dnsmasq, PHP cURL, Python, and os-tor packages from the router's signed OPNsense repository before installing Blank VPN. Inspect the package plan first and stop if it would upgrade or remove existing router packages. Save a protected OPNsense configuration backup before installing any dependency.
+- Keep manual package instructions clear that `pkg add` requires these dependencies to be installed already. Existing installations with all dependencies are unchanged by this installer step.
+
 ## 0.8.113
 
 - Accept the `os-tor` dependency already declared by the package when verifying an update. This fixes the package-only updater rejecting a valid signed release before installation.
