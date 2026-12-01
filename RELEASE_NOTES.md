@@ -1,3 +1,9 @@
+## 0.8.108
+
+- Make every Multi-Path destination list apply to all devices using Multi-Path, whether their traffic arrives through Local Network or Tailscale Network. Upgrade older lists with a saved network restriction to the shared scope.
+- Remove the per-list routing selector and Ethernet setup shortcut. Show a fixed **Routing: Local / Tailscale** label, keep the selected server in the Server column, and omit interface names from each list’s routing status.
+- Show Tailscale routing status instead of a Disable VPN button once enabled. Remove Disable from active Tailscale device rows; previously paused rules can still be enabled.
+
 ## 0.8.107
 
 - Allow every configured saved proxy slot, including slots 12–19, to pass the managed gateway and protected route checks. A running Mysterium exit in slot 12 could previously be marked unusable by the firewall and leave a Multi-Path destination blocked.

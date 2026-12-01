@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.107" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.107" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.108" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.108" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -806,7 +806,6 @@
                 <h2 id="bv-smart-title">Multi-Path Settings</h2>
                 <p id="bv-smart-status" class="text-muted"></p>
             </div>
-            <button id="bv-use-lan" data-manage-only type="button" class="btn btn-default">Set up Multi-Path on the main Ethernet port</button>
         </div>
         <form id="bv-service-form" class="bv-list-editor" data-manage-only>
             <div class="bv-fields">
@@ -818,13 +817,6 @@
                 </label>
                 <label>Destination
                     <select id="bv-service-profile" class="form-control"></select>
-                </label>
-                <label>Apply to
-                    <select id="bv-service-scope" class="form-control">
-                        <option value="both">Local and Tailscale</option>
-                        <option value="local">Local</option>
-                        <option value="tailscale">Tailscale</option>
-                    </select>
                 </label>
             </div>
             <label>Domains, IP addresses, and CIDRs

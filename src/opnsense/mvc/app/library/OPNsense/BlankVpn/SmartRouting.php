@@ -39,7 +39,7 @@ final class SmartRouting
             }
             $services[$id] = [
                 'id' => $id, 'name' => $row['name'], 'profile' => $row['profile'] ?? '',
-                'domains' => self::destinations($row['domains']), 'scope' => ($row['scope'] ?? '') ?: 'both'
+                'domains' => self::destinations($row['domains']), 'scope' => 'both'
             ];
         }
         if (!isset($services[ChinaRules::ID])) {
@@ -56,8 +56,20 @@ final class SmartRouting
 
     public static function forScope(array $services, string $scope): array
     {
-        return array_filter($services, static fn (array $service): bool =>
-            in_array($service['scope'] ?? 'both', ['both', $scope], true));
+        // Multi-Path lists apply to every configured Local and Tailscale Multi-Path source.
+        return $services;
+    }
+
+    public static function normalizeScopes(BlankVpn $model): bool
+    {
+        $changed = false;
+        foreach ($model->services->service->iterateItems() as $node) {
+            if ((string)$node->scope !== 'both') {
+                $node->scope = 'both';
+                $changed = true;
+            }
+        }
+        return $changed;
     }
 
     public static function usesBypass(array $settings): bool

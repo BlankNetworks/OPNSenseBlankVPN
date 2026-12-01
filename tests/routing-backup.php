@@ -141,10 +141,10 @@ $scoped['services'][] = [
     'id' => '829481c4-bbbb-46d2-b907-728d40b50d1d', 'scope' => 'tailscale',
     'name' => 'Tailnet suffix', 'domains' => ['.cn'], 'profile' => $exit
 ];
-check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($scoped, $key)), $key) === $scoped,
-    'Independent coverage and identical lists limited to separate scopes survive signed backup and restore.');
-$scoped['services'][1]['scope'] = 'both';
 expectFail(fn () => RoutingBackup::envelope($scoped, $key), 'overlaps');
+$scoped['services'][1]['domains'] = ['.jp'];
+check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($scoped, $key)), $key) === $scoped,
+    'Legacy scope fields remain readable when their lists do not overlap globally.');
 
 $backupExit = '03c2dbd2-bb7b-4672-91b4-7f1b68b3a15c';
 $groupId = 'group-3f785570-f1fc-4212-918f-4747deadbeef';

@@ -193,7 +193,20 @@ $tailnetOnly = ['id' => 'remote', 'profile' => 'video', 'domains' => ['remote.ex
 $remoteTag = Policy::marker('smart', 'tailscale0');
 $remoteTable = SmartRouting::table($tailnetOnly);
 $rules = $liveRules + [
+    Policy::marker('service', 'remote:lan') => [
+        'action' => 'pass', 'table' => $remoteTable, 'gateway' => $proxy['interface'], 'tagged' => $tag
+    ],
+    Policy::marker('service_guard', 'remote:lan') => [
+        'action' => 'block', 'table' => $remoteTable, 'tagged' => $tag
+    ],
     Policy::marker('combined_scope', 'tailscale0') => ['tag' => $remoteTag],
+    Policy::marker('service', 'video:tailscale0') => [
+        'action' => 'pass', 'table' => SmartRouting::table($routed),
+        'gateway' => $proxy['interface'], 'tagged' => $remoteTag
+    ],
+    Policy::marker('service_guard', 'video:tailscale0') => [
+        'action' => 'block', 'table' => SmartRouting::table($routed), 'tagged' => $remoteTag
+    ],
     Policy::marker('service', 'remote:tailscale0') => [
         'action' => 'pass', 'table' => $remoteTable, 'gateway' => $proxy['interface'], 'tagged' => $remoteTag
     ],
@@ -207,11 +220,11 @@ $both = $scoped->invoke(null, ['scopes' => [$settings + ['scope' => 'local'], $t
 $remotePort = Resolver::scopedPort($combinedPort, true);
 checkDnsPlan(Resolver::allowedPort($remotePort) &&
     str_contains($both[$combinedPort], 'server=/video.example.net/') &&
-    !str_contains($both[$combinedPort], 'remote.example.net') &&
+    str_contains($both[$combinedPort], 'server=/remote.example.net/') &&
     str_contains($both[$remotePort], 'server=/remote.example.net/') &&
-    !str_contains($both[$remotePort], 'video.example.net') &&
+    str_contains($both[$remotePort], 'server=/video.example.net/') &&
     !str_contains($both[$remotePort] . $both[$combinedPort], '10.64.0.1@'),
-    'A shared base can fail without disabling either scope’s own routed DNS overrides or cross-wiring their listeners.');
+    'A shared base can fail while both networks retain every routed DNS override on their own listeners.');
 
 $table = SmartRouting::table($routed);
 $other = 'bvs_' . str_repeat('a', 24);

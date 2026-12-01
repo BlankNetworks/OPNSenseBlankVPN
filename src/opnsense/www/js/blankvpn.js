@@ -1292,18 +1292,13 @@
                         editActions.append(button('Edit', () => openNetworkDevice(assignment, discovered, false), 'Edit ' + name));
                     } else if (!networkDraft && assignment) {
                         editActions.append(button('Edit', editIndividual, 'Edit ' + name));
-                        if (tailnet) {
-                            const action = paused ? 'Enable' : 'Disable';
-                            tailnetToggle = button(action, (event) => {
-                                if (!paused && assignment.killSwitch &&
-                                    !window.confirm('Disable this Tailscale rule? Its Kill Switch will also pause.')) {
-                                    return;
-                                }
+                        if (tailnet && paused) {
+                            tailnetToggle = button('Enable', (event) => {
                                 void mutate(event.currentTarget,
-                                    () => api('setTailnetRuleEnabled', {id: assignment.id, enabled: paused}),
-                                    paused ? 'Tailscale rule enabled.' : 'Tailscale rule disabled.',
+                                    () => api('setTailnetRuleEnabled', {id: assignment.id, enabled: true}),
+                                    'Tailscale rule enabled.',
                                     () => state.tests.delete('device:' + assignment.id));
-                            }, action + ' ' + name);
+                            }, 'Enable ' + name);
                         }
                     } else if ((tailnet || canUseInterface) && device && ip) {
                         editActions.append(button('Edit', editIndividual, 'Edit ' + name));
@@ -1781,7 +1776,8 @@
                 const enabled = saved?.enabled === true;
                 const toggle = byId(tailnet ? 'toggle-tailnet-routing' : 'toggle-routing');
                 toggle.classList.toggle('bv-routing-on', enabled);
-                toggle.textContent = enabled ? 'Disable VPN' : 'Enable VPN';
+                toggle.textContent = enabled && !tailnet ? 'Disable VPN' : 'Enable VPN';
+                toggle.hidden = tailnet && enabled;
                 updateCoverage(tailnet);
             }
             const tailnet = coverageSettings(true);
@@ -2056,16 +2052,7 @@
             const knownDestinations = new Set(choices.map((choice) => choice.value));
             const choicesFor = (current) => current && !knownDestinations.has(current)
                 ? [...choices, {value: current, label: 'Unavailable server'}] : choices;
-            const interfaces = state.activeSmartInterfaces;
-            const settings = state.settings;
-            const networkMode = settings?.coverage === 'network' ? settings.networkMode : '';
-            const active = interfaces.length && state.services.some((service) => service.profile && service.profile !== bypassDestination);
-            byId('smart-status').textContent = active
-                ? 'Routing matching destinations on ' + interfaces.map(networkName).join(', ') + '.'
-                : 'Choose a server and enable Multi-Path under Routing coverage.';
-            byId('use-lan').hidden = usesBaseServer(networkMode) ||
-                !state.availableInterfaces.some((item) => item.id === 'lan')
-                || interfaces.includes('lan') || list(settings?.strictInterfaces).includes('lan');
+            byId('smart-status').textContent = 'Routing: Local / Tailscale';
             const body = byId('service-list');
             if (state.services.length === 0) {
                 empty(body, 'No saved lists.', 4);
@@ -2079,7 +2066,6 @@
                     const group = state.groups.find((item) => item.id === saved);
                     const pingTargets = group ? group.members : saved ? [saved] : [];
                     const pingSignature = pingTargets.join('\0');
-                    const scope = {local: 'Local', tailscale: 'Tailscale', both: 'Local and Tailscale'}[service.scope || 'both'];
                     const serviceName = service.managed ? 'China Rules' : service.name;
                     const managedDetail = service.managed
                         ? (state.chinaRules.error
@@ -2090,7 +2076,7 @@
                                     + Number(state.chinaRules.ipv6 || 0).toLocaleString() + ' IPv6 · updated '
                                     + new Date(Number(state.chinaRules.updated) * 1000).toLocaleString()
                                 : 'China Rules · Update required · unassigned by default')
-                        : scope + ' · ' + entryCount + (entryCount === 1 ? ' entry' : ' entries');
+                        : entryCount + (entryCount === 1 ? ' entry' : ' entries');
                     cell(row, serviceName, 'Service', managedDetail);
                     const serviceCell = row.cells[0];
                     if (!service.managed) {
@@ -2186,20 +2172,21 @@
                         destination.textContent = saved ? profileName(saved) : 'Unassigned';
                     }
                     const isBypass = saved === bypassDestination;
-                    const status = Object.entries(service.routing || {}).map(([id, rule]) =>
-                        networkName(id) + ' · ' + (rule.bypass ? 'Direct internet'
-                            : rule.gateway ? state.profiles.find((profile) => profile.interface === rule.gateway)?.name || rule.gateway
+                    const status = [...new Set(Object.values(service.routing || {}).map((rule) =>
+                        rule.bypass ? 'Direct internet'
+                            : rule.gateway ? 'Active'
                                 : rule.guard ? (isBypass ? 'Direct internet unavailable' : 'Selected server unavailable · Matching traffic blocked')
-                                    : 'Inactive'));
+                                    : 'Inactive'))];
                     const applicable = [coverageSettings(false), coverageSettings(true)]
-                        .filter((policy, index) => policy?.enabled && (service.scope === (index ? 'tailscale' : 'local')
-                            || !service.scope || service.scope === 'both'));
+                        .filter((policy) => policy?.enabled);
                     const bypassPaused = isBypass && applicable.some((policy) => policy.coverage === 'network' &&
                         supportsNetworkDeviceBypass(policy.networkMode) && policy.networkKillSwitch);
-                    const blocked = isBypass && applicable.length > 0 &&
-                        applicable.every((policy) => policy.coverage === 'network' && policy.networkMode === 'blocked');
-                    const inactive = blocked ? 'Internet blocked' : bypassPaused ? 'Bypass paused by Kill Switch' : 'Inactive';
-                    cell(row, saved ? (status.join(' / ') || inactive) : 'Saved',
+                    const blockedPolicies = isBypass ? applicable.filter((policy) =>
+                        policy.coverage === 'network' && policy.networkMode === 'blocked') : [];
+                    const inactive = blockedPolicies.length && blockedPolicies.length === applicable.length
+                        ? 'Internet blocked' : blockedPolicies.length ? 'Internet blocked for some devices'
+                            : bypassPaused ? 'Bypass paused by Kill Switch' : 'Inactive';
+                    cell(row, 'Local / Tailscale · ' + (saved ? (status.join(' / ') || inactive) : 'Unassigned'),
                         'Routing', Number.isInteger(service.learned) ? service.learned + ' learned addresses' : '');
                     const pingCell = row.insertCell();
                     pingCell.dataset.label = 'Ping';
@@ -2292,7 +2279,6 @@
                 exit.add(new Option('Unavailable server', service.profile));
             }
             exit.value = service?.profile || '';
-            byId('service-scope').value = service?.scope || 'both';
             byId('service-domains').value = list(service?.domains).join('\n');
             byId('domain-file-status').textContent = '';
             byId('download-domains').disabled = !service;
@@ -4090,25 +4076,6 @@
                 }
             });
         });
-        byId('use-lan').addEventListener('click', () => {
-            showSection('network');
-            selectRoutingScope('local');
-            const port = byId('managed').querySelector('[value="lan"]');
-            if (!port) {
-                return;
-            }
-            port.checked = true;
-            if (byId('coverage').value === 'network') {
-                byId('network-mode').value = 'multi';
-            } else {
-                byId('interface-rules').querySelector('[data-interface="lan"] select').value = 'smart';
-                byId('smart-assigned').checked = true;
-                byId('advanced').open = true;
-            }
-            state.settingsDirty = true;
-            updateCoverage();
-            port.focus();
-        });
         byId('service-preset').addEventListener('change', (event) => {
             const preset = event.target.value;
             if (Array.isArray(state.presets[preset])) {
@@ -4124,7 +4091,6 @@
                 id: state.editingService || '',
                 name: byId('service-name').value.trim(),
                 profile: byId('service-profile').value,
-                scope: byId('service-scope').value,
                 domains: byId('service-domains').value.trim()
             };
             const message = payload.profile ? 'Multi-Path list saved with ' + profileName(payload.profile) + '.'
@@ -4535,16 +4501,6 @@
                 enabled ? 'Tailscale VPN routing saved and enabled.' : 'Tailscale settings saved; VPN remains disabled.', () => {
                 state.tailnetRoutingDirty = false;
             });
-        });
-        byId('toggle-tailnet-routing').addEventListener('click', (event) => {
-            if (coverageSettings(true)?.enabled && window.confirm('Disable Tailscale routing and its Kill Switch?')) {
-                event.preventDefault();
-                void mutate(event.currentTarget, () => api('tailnetRouting', {enabled: false}), 'Tailscale VPN routing disabled.', () => {
-                    state.tailnetRoutingDirty = false;
-                });
-            } else if (coverageSettings(true)?.enabled) {
-                event.preventDefault();
-            }
         });
         byId('settings-form').addEventListener('input', (event) => {
             state.settingsDirty = true;

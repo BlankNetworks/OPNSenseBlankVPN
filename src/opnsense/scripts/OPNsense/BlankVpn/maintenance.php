@@ -97,6 +97,7 @@ try {
                 TorService::reconcileExitCountry();
                 Operations::change(static function (BlankVpn $model): array {
                     ChinaRules::ensureList($model);
+                    SmartRouting::normalizeScopes($model);
                     return [];
                 });
                 $model = new BlankVpn();
