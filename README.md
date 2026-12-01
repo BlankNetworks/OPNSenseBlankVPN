@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.105** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.106** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.105.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.105/scripts/install.sh && sha256 -c 7f20ce8b43399231d9da9ebc5c2f67b0b46c55a2a4fb5767171ff71abc1a5708 /tmp/blankvpn-install-0.8.105.sh && sh /tmp/blankvpn-install-0.8.105.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.106.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.106/scripts/install.sh && sha256 -c f391d87ce2413c87d744e9318420ea7be5e3af207c816a4c02ce2c41323bf741 /tmp/blankvpn-install-0.8.106.sh && sh /tmp/blankvpn-install-0.8.106.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.105 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.105), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.106 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.106), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -247,7 +247,7 @@ The first Mysterium location uses OPNsense WireGuard. Additional locations use i
 
 Under **Devices and Routing Rules**, choose a saved server, **No VPN or Proxy**, or **Block internet** in a Local or Tailscale device's **Server** dropdown, then press **Save**. **Cancel** discards an unsaved choice; **Edit** opens routing mode, Kill Switch, DHCP reservation, and other controls. A new device gets a Full rule when its inline server is saved; a DHCP lease may require the displayed reservation confirmation. For **Multi-Path**, choosing a server adds or changes its base VPN while keeping destination rules; choosing **No base server** keeps Multi-Path with the normal ISP route. **Test** reports latency or Fail beside the row actions. Select the underlined Device or Address heading to sort; the Address heading sorts IPs numerically. Pin/Unpin keeps a device above other online devices in this browser. Offline devices stay at the bottom.
 
-For a NAS with two LAN ports sharing one IPv4 address, open **Edit** on its row and enter the second port's MAC in **MAC address 2 (optional)**. Confirm both MACs belong to your NAS. Saving reserves the port with the active DHCP lease and creates one device rule. At least one port needs a DHCP reservation for the shared address. If there is no current lease to reserve, create the reservation in OPNsense, then refresh and save. Both ports must be on the same LAN interface; if both have reservations, they must point to the same IPv4 address. Blank VPN includes the pair in routing backups and quarantines the rule if an unknown MAC claims the address. Changing a device rule resets that device's existing connections so they reopen on the selected route. The firewall routes by IP, so a MAC-bound rule depends on accurate DHCP reservations and current address observations.
+For a NAS with two LAN ports sharing one IPv4 address, open **Edit** on its row and enter the second port's MAC in **MAC address 2**. Confirm both MACs belong to your NAS. Saving reserves the port with the active DHCP lease and creates one device rule. At least one port needs a DHCP reservation for the shared address. If there is no current lease to reserve, create the reservation in OPNsense, then refresh and save. Both ports must be on the same LAN interface; if both have reservations, they must point to the same IPv4 address. Blank VPN includes the pair in routing backups and quarantines the rule if an unknown MAC claims the address. Changing a device rule resets that device's existing connections so they reopen on the selected route. The firewall routes by IP, so a MAC-bound rule depends on accurate DHCP reservations and current address observations.
 
 ### Change Proton VPN servers
 

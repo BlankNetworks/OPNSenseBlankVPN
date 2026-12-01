@@ -1202,6 +1202,11 @@
                 actionsCell.dataset.label = 'Actions';
                 const actions = document.createElement('div');
                 actions.className = 'bv-device-actions';
+                const testSlot = document.createElement('div');
+                testSlot.className = 'bv-device-test-slot';
+                const editActions = document.createElement('div');
+                editActions.className = 'bv-device-edit-actions';
+                actions.append(testSlot, editActions);
                 actionsCell.append(actions);
                 if (state.canManage) {
                     const editIndividual = () => {
@@ -1257,22 +1262,23 @@
                         usesBaseServer(assignment.mode) && assignment.profile) {
                         const ping = document.createElement('span');
                         ping.className = 'bv-device-ping';
-                        actions.append(ping);
-                        appendConnectionTest(actions, 'testDeviceRoute', assignment.id, name, {ping});
+                        testSlot.append(ping);
+                        appendConnectionTest(testSlot, 'testDeviceRoute', assignment.id, name, {ping});
                     }
-                    actions.append(save);
+                    editActions.append(save);
                     let tailnetToggle = null;
+                    let extraAction = null;
                     if (networkDraft && !tailnet) {
                         const eligible = !tailnet && !transit.includes(interfaceId) && canUseInterface && (assignment ||
                             (!device?.addressConflict && device?.mac && ip && (reserved || (reserveIp && !offline))));
                         const showBypass = bypass || (eligible && allowNewBypass);
                         if (assignment || eligible) {
-                            actions.append(button('Edit', () => openNetworkDevice(assignment, discovered, showBypass),
+                            editActions.append(button('Edit', () => openNetworkDevice(assignment, discovered, showBypass),
                                 'Edit ' + name));
                         }
                         if (showBypass) {
                             const action = bypass ? 'Use network rule' : 'Bypass VPN';
-                            actions.append(button(action, (event) => {
+                            extraAction = button(action, (event) => {
                                 if (assignment) {
                                     void mutate(event.currentTarget,
                                         () => api('setNetworkDevice', {id: assignment.id, networkBypass: !bypass}),
@@ -1280,12 +1286,12 @@
                                 } else {
                                     openNetworkDevice(null, discovered, true, true);
                                 }
-                            }, action + ' for ' + name));
+                            }, action + ' for ' + name);
                         }
                     } else if (networkDraft && tailnet && assignment) {
-                        actions.append(button('Edit', () => openNetworkDevice(assignment, discovered, false), 'Edit ' + name));
+                        editActions.append(button('Edit', () => openNetworkDevice(assignment, discovered, false), 'Edit ' + name));
                     } else if (!networkDraft && assignment) {
-                        actions.append(button('Edit', editIndividual, 'Edit ' + name));
+                        editActions.append(button('Edit', editIndividual, 'Edit ' + name));
                         if (tailnet) {
                             const action = paused ? 'Enable' : 'Disable';
                             tailnetToggle = button(action, (event) => {
@@ -1300,10 +1306,11 @@
                             }, action + ' ' + name);
                         }
                     } else if ((tailnet || canUseInterface) && device && ip) {
-                        actions.append(button('Edit', editIndividual, 'Edit ' + name));
+                        editActions.append(button('Edit', editIndividual, 'Edit ' + name));
                     }
-                    actions.append(cancel);
-                    if (tailnetToggle) actions.append(tailnetToggle);
+                    editActions.append(cancel);
+                    if (tailnetToggle) editActions.prepend(tailnetToggle);
+                    if (extraAction) editActions.prepend(extraAction);
                 }
             }
             if (!body.rows.length) {
@@ -2984,7 +2991,6 @@
                 option.value = mac;
                 return option;
             }));
-            byId('alternate-mac').placeholder = relatedMacs.length === 1 ? relatedMacs[0] : 'Optional second LAN MAC';
             byId('ipv6').value = device?.ipv6 || '';
             byId('device-kind').value = assignment?.kind || kind;
             byId('device-kind').disabled = locked;

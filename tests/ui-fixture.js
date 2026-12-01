@@ -1564,17 +1564,24 @@ document.addEventListener('DOMContentLoaded', async () => {
     const tailnetTable = bv('tailnet-device-list');
     const peerPing = tailnetTable.querySelector('[data-test-result="device:tailnet1"]').closest('td');
     assert(peerPing.dataset.label === 'Actions' && peerPing.querySelector('[role="status"]').textContent === '—' &&
-        [...peerPing.querySelectorAll('.bv-device-actions > button')].slice(0, 4).map(control => control.textContent).join(',') ===
-            'Test,Save,Edit,Cancel' && Boolean(peerPing.querySelector('.bv-device-ping')
+        [...peerPing.querySelectorAll('.bv-device-test-slot > button')].map(control => control.textContent).join(',') ===
+            'Test' &&
+        [...peerPing.querySelectorAll('.bv-device-edit-actions > button')].slice(-3).map(control => control.textContent).join(',') ===
+            'Save,Edit,Cancel' && Boolean(peerPing.querySelector('.bv-device-ping')
                 .compareDocumentPosition(peerPing.querySelector('[aria-label^="Save server"]')) & Node.DOCUMENT_POSITION_FOLLOWING),
-        'The Tailscale row must show Test and its result left of Save, Edit, and Cancel: ' +
-            [...peerPing.querySelectorAll('.bv-device-actions > button')].map(control => control.textContent).join(',') + '.');
+        'The Tailscale row must keep Test and its result separate from the right-aligned Save, Edit, and Cancel.');
+    const editActionsBeforeTest = peerPing.querySelector('.bv-device-edit-actions').getBoundingClientRect();
+    const testSlotBeforeTest = peerPing.querySelector('.bv-device-test-slot').getBoundingClientRect();
     tailnetTable.querySelector('[aria-label="Test Remote iPad"]').click();
     await wait();
     const latency = peerPing.querySelector('.bv-ping-error');
     assert(latency.textContent === '22.4 ms' && !latency.hidden &&
+        Math.abs(peerPing.querySelector('.bv-device-edit-actions').getBoundingClientRect().right -
+            editActionsBeforeTest.right) < 1 &&
+        Math.abs(peerPing.querySelector('.bv-device-test-slot').getBoundingClientRect().width -
+            testSlotBeforeTest.width) < 1 &&
         requests.some(x => x.action === 'testDeviceRoute' && x.data.id === 'tailnet1'),
-        'Tailscale Test must update the existing result even without a completed peer connection.');
+        'Tailscale Test must update its result without moving Save, Edit, or Cancel.');
     latency.click();
     assert(bv('ping-dialog').open && bv('ping-dialog-detail').textContent.includes('Offline Tailscale peers: Remote iPad'),
         'Clicking the measured latency identifies the offline peer before a route test.');
@@ -2588,8 +2595,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     const peerServer = inlinePeer.querySelector('.bv-device-server');
     assert(peerServer.value === 'vpn1' && !peerServer.disabled &&
         [...inlinePeer.cells[5].querySelectorAll('button')].map(control => control.textContent).includes('Cancel') &&
-        [...inlinePeer.cells[5].querySelectorAll('.bv-device-actions > button')].slice(0, 4)
-            .map(control => control.textContent).join(',') === 'Test,Save,Edit,Cancel',
+        [...inlinePeer.cells[5].querySelectorAll('.bv-device-test-slot > button')]
+            .map(control => control.textContent).join(',') === 'Test' &&
+        [...inlinePeer.cells[5].querySelectorAll('.bv-device-edit-actions > button')].slice(-3)
+            .map(control => control.textContent).join(',') === 'Save,Edit,Cancel',
         'A saved Tailscale peer must expose its current base server inline with Test on the left.');
     peerServer.value = 'inline-vpn';
     peerServer.dispatchEvent(new Event('change'));
@@ -2652,10 +2661,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     const editFields = [...bv('assign-form').querySelector('.bv-fields').children]
         .filter(field => field.tagName === 'LABEL' && !field.hidden)
         .map(field => field.firstChild.textContent.trim());
-    assert(bv('save-device').disabled && bv('alternate-mac').placeholder === nasSecondary &&
+    assert(bv('save-device').disabled && bv('alternate-mac').placeholder === 'Optional' &&
+        [...bv('alternate-mac-choices').options].some(option => option.value === nasSecondary) &&
         bv('assignment-interface-field').hidden && !bv('use-second-mac') &&
         editFields.slice(0, 6).join('|') ===
-            'Device label|IP address|MAC address 1|MAC address 2 (optional)|IPv6 address|Routing mode' &&
+            'Device label|IP address|MAC address 1|MAC address 2|IPv6 address|Routing mode' &&
         !bv('assign-form').textContent.includes('For normal R86S WAN traffic'),
         'The NAS editor must show the requested fields in order and require an explicit second MAC.');
     bv('alternate-mac').value = nasSecondary;
