@@ -1065,6 +1065,39 @@ namespace {
         'Local whole-network routing and individual Tailscale peer routing are independent.');
     checkRouting(Policy::scope($saved, 'tailscale')['interfaces'] === ['opt2', Policy::TAILSCALE_DEVICE],
         'Native exit traffic must have an ingress even with no saved peer rules.');
+    $sharedMultiRows = [
+        'iphone' => array_replace($assignment, ['mode' => 'multi', 'profile' => '', 'killSwitch' => '0']),
+        'ipad' => array_replace($assignment, [
+            'mode' => 'multi', 'profile' => '', 'killSwitch' => '0', 'ip' => '192.0.2.24'
+        ]),
+        'mac' => array_replace($assignment, ['mode' => 'default', 'ip' => '192.0.2.25']),
+        'remote-phone' => array_replace($tailnet, ['mode' => 'multi', 'profile' => '', 'killSwitch' => '0'])
+    ];
+    $sharedMultiSettings = array_replace($saved, [
+        'coverage' => 'device', 'networkMode' => 'disabled', 'smartInterfaces' => [],
+        'tailnetCoverage' => 'device', 'tailnetNetworkMode' => 'disabled'
+    ]);
+    $localMultiScope = Policy::scope($sharedMultiSettings, 'local', $sharedMultiRows);
+    $tailnetMultiScope = Policy::scope($sharedMultiSettings, 'tailscale', $sharedMultiRows);
+    $multiInterfaces = $interfaces + $tailnetInterfaces;
+    $localMultiPlan = new Plugin();
+    $tailnetMultiPlan = new Plugin();
+    $compileSmart->invoke(null, $localMultiPlan, $localMultiScope, $multiInterfaces,
+        SmartRouting::forwardServices($localMultiScope, $services), $profiles, [],
+        Policy::scopedAssignments($localMultiScope, $sharedMultiRows), $diag);
+    $compileSmart->invoke(null, $tailnetMultiPlan, $tailnetMultiScope, $multiInterfaces,
+        SmartRouting::forwardServices($tailnetMultiScope, $services), $profiles, [],
+        Policy::scopedAssignments($tailnetMultiScope, $sharedMultiRows), $diag);
+    $localSource = $localMultiPlan->rules[Policy::marker('smart_scope', 'lan')]['from'];
+    $tailnetSource = $tailnetMultiPlan->rules[Policy::marker('smart_scope', Policy::TAILSCALE_DEVICE)]['from'];
+    checkRouting($GLOBALS['policyFiles'][trim($localSource, '<>')] === "192.0.2.23\n192.0.2.24\n" &&
+        $GLOBALS['policyFiles'][trim($tailnetSource, '<>')] === "100.101.102.103\nfd7a:115c:a1e0::103\n" &&
+        $localMultiPlan->rules[Policy::marker('service', 'streaming:lan')]['gateway'] === 'VPN' &&
+        $tailnetMultiPlan->rules[Policy::marker('service', 'streaming:' . Policy::TAILSCALE_DEVICE)]['gateway'] === 'VPN' &&
+        $localMultiPlan->nat[0]['from'] === 'lan' &&
+        $tailnetMultiPlan->nat[0]['from'] === Policy::TAILSCALE_V4 &&
+        count($localMultiPlan->dns) === 2 && count($tailnetMultiPlan->dns) === 2,
+        'The same Multi-Path list serves every assigned Local and Tailscale device without including unassigned devices.');
     $direct = new Plugin();
     $directId = 'network:tailscale0';
     (new ReflectionMethod(Firewall::class, 'registerTailnetInternet'))->invoke(null, $direct, $directId,
