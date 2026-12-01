@@ -1198,7 +1198,7 @@ final class Firewall
     private static function gatewayAvailable(Plugin $firewall, array $profile): bool
     {
         if (($profile['kind'] ?? '') === 'proxy') {
-            if (empty($profile['owned']) || !preg_match('/^(?:tun20[0-7]|tun211)$/D', $profile['interface'] ?? '')) {
+            if (empty($profile['owned']) || !ProxyRuntime::isManagedInterface($profile['interface'] ?? '')) {
                 return false;
             }
             $gateway = @$firewall->getGateway($profile['gateway']) ?? [];
@@ -1437,7 +1437,8 @@ final class Firewall
     {
         $rule = $loaded[$marker] ?? [];
         if ($rule !== [] && (($rule['action'] ?? '') !== 'pass' ||
-            !preg_match('/^(?:wg[0-9]+|ovpnc[0-9]+|tun20[0-7]|tun211)$/D', $rule['gateway'] ?? '') ||
+            (!preg_match('/^(?:wg[0-9]+|ovpnc[0-9]+)$/D', $rule['gateway'] ?? '') &&
+                !ProxyRuntime::isManagedInterface($rule['gateway'] ?? '')) ||
             !in_array($rule['tag'] ?? '', [self::VPN_EGRESS_TAG, self::TAILNET_TUNNEL_TAG], true))) {
             throw new \RuntimeException('A protected route is not pinned to a VPN or proxy interface.');
         }

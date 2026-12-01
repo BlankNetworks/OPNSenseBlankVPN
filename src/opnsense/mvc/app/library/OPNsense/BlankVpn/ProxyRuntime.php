@@ -19,6 +19,17 @@ final class ProxyRuntime
     {
         return [...range(0, 7), ...range(12, 19)];
     }
+
+    public static function isManagedInterface(string $interface): bool
+    {
+        foreach ([...self::savedSlots(), self::TOR_SLOT] as $slot) {
+            if ($interface === 'tun' . (200 + $slot)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     private const CONFIG_VERSION = 4;
     private const RETRY_LIMIT = 900;
     private const STATUS_FILE = 'proxy-status.json';

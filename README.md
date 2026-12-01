@@ -51,17 +51,17 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.106** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.107** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.106.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.106/scripts/install.sh && sha256 -c f391d87ce2413c87d744e9318420ea7be5e3af207c816a4c02ce2c41323bf741 /tmp/blankvpn-install-0.8.106.sh && sh /tmp/blankvpn-install-0.8.106.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.107.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.107/scripts/install.sh && sha256 -c 974d27fae32b97b9ef459befcf4578534f8be65322f97c6a11464fb3a34b5a76 /tmp/blankvpn-install-0.8.107.sh && sh /tmp/blankvpn-install-0.8.107.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-1. Open the [0.8.106 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.106), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.107 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.107), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -340,6 +340,7 @@ Open **Local Network** for LAN and VLAN clients, or **Tailscale Network** for pe
 For an iPhone using the R86S as its **Tailscale exit node**, with ordinary traffic on the R86S WAN and YouTube on a Mysterium Trinidad server, use **Multi-Path** on the iPhone’s Tailscale peer rule and leave its Kill Switch off. In **Multi-Path Settings**, choose the **YouTube** preset, set its destination to the saved Trinidad server, and set **Apply to** to **Tailscale** or **Local and Tailscale**. Enable Tailscale routing in Blank VPN. A list set to **Local** does not apply to that peer. Choose **Base VPN + Multi-Path** only when a saved VPN should carry the ordinary traffic. The iPhone must select the R86S as its Tailscale exit node and send ordinary DNS through the router; traffic that never reaches OPNsense cannot match these rules. After saving, reopen YouTube so new DNS lookups and connections receive the rule.
 
 New Multi-Path lists default to **Local and Tailscale**. Existing lists keep their saved scope; edit any older Local-only YouTube list if it should also apply to a Tailscale peer.
+When the same phone alternates between local Wi-Fi and the Tailscale exit node, keep the YouTube list on **Local and Tailscale**. A Tailscale-only list does not match local Wi-Fi playback. Confirm the chosen exit with a fresh connection and the route test; choosing a country does not guarantee a streaming service will omit ads.
 
 With the **Kill Switch** checked, the scope has no direct ISP fallback. If the base goes down, the Kill Switch blocks unmatched traffic. Healthy Multi-Path overrides keep working. If a Multi-Path exit goes down, its matched destinations are blocked. Unmatched traffic keeps using the base and other services keep using their selected exits. With the Whole-Network Kill Switch off, ordinary traffic may use the ISP during a base outage and service overrides may stay up. Domain classification requires DNS visible to Blank VPN & Proxy. Start a fresh connection after changing a service or clearing the client DNS cache.
 
