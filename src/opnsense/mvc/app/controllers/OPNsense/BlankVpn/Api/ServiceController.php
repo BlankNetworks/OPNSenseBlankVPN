@@ -58,7 +58,7 @@ class ServiceController extends ApiControllerBase
             $discovery = $diagnostics->devices(array_intersect($settings['interfaces'] ?: ['lan'], $lanInterfaces));
             $discovery['devices'] = array_values(array_filter($discovery['devices'],
                 static fn (array $device): bool => in_array($device['interface'], $lanInterfaces, true)));
-            $reservationIndex = DeviceIdentity::index($diagnostics->reservations(), $assignments);
+            $reservationIndex = DeviceIdentity::index($diagnostics->reservations(true), $assignments);
             $observedOwners = [];
             foreach ($discovery['devices'] as $found) {
                 $observedOwners[$found['interface'] . '/' . $found['ipv4']][] = $found['mac'];
@@ -2006,6 +2006,7 @@ class ServiceController extends ApiControllerBase
                 $label = $label !== '' ? $label : ($peer['name'] ?? $saved['label'] ?? '');
             }
             $provider = '';
+            $reserveMac = $mac;
             $pendingMac = false;
             $bindMac = $kind === 'lan' && $this->request->hasPost('bindMac')
                 ? ($this->flag('bindMac') ? '1' : '0') : null;
@@ -2016,10 +2017,13 @@ class ServiceController extends ApiControllerBase
                 ? ($this->flag('onDemand') ? '1' : '0') : null;
             if ($kind === 'lan') {
                 $diagnostics = new Diagnostics();
-                $reservations = $diagnostics->reservations();
+                $reservations = $diagnostics->reservations(true);
                 $pair = ['kind' => 'lan', 'interface' => $interface, 'mac' => $mac,
                     'alternateMac' => $alternateMac, 'bindMac' => $bindMac ?? ($saved['bindMac'] ?? '0')];
                 if ($alternateMac !== '') {
+                    if ($saved === null && !$diagnostics->pairedObserved($interface, $ip, [$mac, $alternateMac])) {
+                        throw new \DomainException('Confirm both LAN ports at this IPv4 address in the device list before saving one shared rule.');
+                    }
                     $pairAddresses = array_values(array_unique(array_column(array_filter($reservations,
                         static fn (array $row): bool => ($row['interface'] ?? '') === $interface &&
                             in_array(strtolower((string)($row['mac'] ?? '')), [$mac, $alternateMac], true)), 'ip')));
@@ -2034,10 +2038,22 @@ class ServiceController extends ApiControllerBase
                     }
                     $ip = $reservedIp ?? $ip;
                 }
-                if (!$diagnostics->hasReservation($interface, $ip, $mac) &&
+                $pairReserved = $alternateMac !== '' && DeviceIdentity::effective(
+                    $pair, DeviceIdentity::index($reservations, ['pair' => $pair])
+                ) === $ip;
+                if (!$pairReserved && !$diagnostics->hasReservation($interface, $ip, $mac) &&
                     ($alternateMac === '' || !$diagnostics->hasReservation($interface, $ip, $alternateMac))) {
                     if ($this->flag('reserveIp') || ($bindMac === '1' && $saved === null)) {
-                        $provider = $diagnostics->reservationProvider($interface, $ip, $mac);
+                        if ($alternateMac !== '') {
+                            $candidate = $diagnostics->pairedReservationCandidate($interface, $ip, [$mac, $alternateMac]);
+                            if ($candidate === null) {
+                                throw new \DomainException('Could not verify one current DHCP lease for these two LAN ports. Create a reservation for one MAC in OPNsense, then refresh.');
+                            }
+                            $provider = $candidate['provider'];
+                            $reserveMac = $candidate['mac'];
+                        } else {
+                            $provider = $diagnostics->reservationProvider($interface, $ip, $mac);
+                        }
                     }
                     $pendingMac = $provider === '' && $bindMac === '1' && $saved !== null
                         && Policy::bindsMac($saved) && $saved['ip'] === $ip;
@@ -2048,7 +2064,7 @@ class ServiceController extends ApiControllerBase
             }
             $result = Operations::change(function (BlankVpn $model) use (
                 $assignmentId, $saved, $ip, $ipv6, $mac, $alternateMac, $kind, $mode, $interface, $label, $profile, $backup, $failure,
-                $killSwitch, $provider, $nativeTailnet, $bindMac, $onDemand, $pendingMac
+                $killSwitch, $provider, $reserveMac, $nativeTailnet, $bindMac, $onDemand, $pendingMac
             ) {
                 $settings = Policy::settings($model);
                 if (!$nativeTailnet && !in_array($interface, $settings['interfaces'], true)) {
@@ -2104,7 +2120,7 @@ class ServiceController extends ApiControllerBase
                     }
                 }
                 if ($provider !== '') {
-                    (new Diagnostics())->reserveDevice($provider, $interface, $ip, $mac);
+                    (new Diagnostics())->reserveDevice($provider, $interface, $ip, $reserveMac);
                 }
                 if ($node === null) {
                     $node = $model->assignments->assignment->add();
@@ -2209,7 +2225,7 @@ class ServiceController extends ApiControllerBase
                     }
                     if ($bypass) {
                         $reservation ??= DeviceIdentity::reservation(
-                            $identity['interface'], $identity['mac'], $diagnostics->reservations()
+                            $identity['interface'], $identity['mac'], $diagnostics->reservations(true)
                         );
                         $ipv6 = $saved === [] ? $identity['ipv6']
                             : ($diagnostics->confirmedNeighborIpv6Addresses([$identity])[0] ?? '');

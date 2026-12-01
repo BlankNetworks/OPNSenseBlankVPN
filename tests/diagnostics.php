@@ -33,9 +33,11 @@ namespace OPNsense\Core {
 
 namespace {
     use OPNsense\BlankVpn\Diagnostics;
+    use OPNsense\BlankVpn\DeviceIdentity;
     use OPNsense\Core\Backend;
 
     require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/Diagnostics.php';
+    require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/DeviceIdentity.php';
     require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/Policy.php';
 
     set_error_handler(static function (int $severity, string $message, string $file, int $line): bool {
@@ -233,6 +235,34 @@ namespace {
     check($diagnostics->reservationProvider('lan', '192.168.10.8', '02:00:00:00:00:04') === 'Kea DHCPv4' &&
         $diagnostics->reservationProvider('lan', '192.168.10.18', '02:00:00:00:00:99') === '',
         'Accept an unambiguous native DHCP lease and reject an incorrect MAC.');
+    check($diagnostics->pairedObserved('lan', '192.168.10.20',
+        ['02:00:00:00:00:16', '02:00:00:00:00:14']) &&
+        !$diagnostics->pairedObserved('lan', '192.168.10.20',
+            ['02:00:00:00:00:16', '02:00:00:00:00:99']) &&
+        $diagnostics->pairedReservationCandidate('lan', '192.168.10.20',
+        ['02:00:00:00:00:16', '02:00:00:00:00:14']) ===
+        ['provider' => 'Kea DHCPv4', 'mac' => '02:00:00:00:00:14'] &&
+        $diagnostics->pairedReservationCandidate('lan', '192.168.10.20',
+            ['02:00:00:00:00:16', '02:00:00:00:00:99']) === null &&
+        $diagnostics->pairedReservationCandidate('lan', '192.168.10.20',
+            ['02:00:00:00:00:14', '02:00:00:00:00:14']) === null,
+        'Reserve only the current DHCP lease when the user approves exactly two observed MACs at one IP.');
+    $sharedConfig = new SimpleXMLElement($config->asXML());
+    $second = $sharedConfig->OPNsense->Kea->dhcp4->reservations->addChild('reservation');
+    $second->addChild('subnet', 'lan-subnet');
+    $second->addChild('ip_address', '192.168.10.5');
+    $second->addChild('hw_address', '02:00:00:00:00:40');
+    $shared = new Diagnostics(new Backend([]), $sharedConfig);
+    $twoOwners = array_values(array_filter($shared->reservations(true),
+        static fn (array $row): bool => $row['ip'] === '192.168.10.5'));
+    check(count($twoOwners) === 2 && !array_filter($shared->reservations(),
+        static fn (array $row): bool => $row['ip'] === '192.168.10.5') &&
+        DeviceIdentity::effective(['kind' => 'lan', 'interface' => 'lan',
+            'mac' => '02:00:00:00:00:01', 'alternateMac' => '02:00:00:00:00:40', 'bindMac' => '1'],
+            DeviceIdentity::index($shared->reservations(true), ['nas' => ['kind' => 'lan',
+                'interface' => 'lan', 'mac' => '02:00:00:00:00:01',
+                'alternateMac' => '02:00:00:00:00:40', 'bindMac' => '1']])) === '192.168.10.5',
+        'Shared reservations are visible only to explicitly approved two-port rules.');
 
     $neighbors = new Diagnostics(new Backend(['interface list ndp' => [
         ['intf' => 'igc0', 'ip' => '2001:db8::6', 'mac' => '02:00:00:00:00:06'],

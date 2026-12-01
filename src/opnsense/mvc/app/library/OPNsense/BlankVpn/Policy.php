@@ -278,7 +278,7 @@ final class Policy
         }
         $state = self::macState();
         $claims = DeviceIdentity::combineClaims($state['observations'] ?? []);
-        $reservations = DeviceIdentity::filterReservations($diagnostics->reservations(), $claims, $rows);
+        $reservations = DeviceIdentity::filterReservations($diagnostics->reservations(true), $claims, $rows);
         $bindings = DeviceIdentity::lanBindings($rows, DeviceIdentity::index($reservations, $rows));
         $scopes = [];
         foreach ($rows as $id => $row) {
@@ -319,7 +319,7 @@ final class Policy
             return;
         }
         $diagnostics = new Diagnostics();
-        $reservations = $diagnostics->reservations();
+        $reservations = $diagnostics->reservations(true);
         $index = DeviceIdentity::index($reservations, $rules);
         $targets = DeviceIdentity::lanBindings($rules, $index);
         $confirmed = array_filter($targets, 'is_string');
@@ -365,7 +365,7 @@ final class Policy
         }
         $state = self::macState();
         $claims = DeviceIdentity::combineClaims($state['observations'] ?? []);
-        $reservations = DeviceIdentity::filterReservations($diagnostics->reservations(), $claims, $boundRules);
+        $reservations = DeviceIdentity::filterReservations($diagnostics->reservations(true), $claims, $boundRules);
         $bindings = DeviceIdentity::lanBindings($boundRules, DeviceIdentity::index($reservations, $boundRules));
         foreach ($bindings as $id => $ip) {
             $row = $assignments[$id];
@@ -387,7 +387,7 @@ final class Policy
         $protected = self::protectedLanAssignments($settings, $assignments);
         $paired = array_filter($protected, static fn (array $row): bool => count(DeviceIdentity::macs($row)) === 2);
         $index = $diagnostics === null || $paired === [] ? [] :
-            DeviceIdentity::index($diagnostics->reservations(), $paired);
+            DeviceIdentity::index($diagnostics->reservations(true), $paired);
         $rows = array_filter($protected, static fn (array $row): bool =>
             !filter_var($row['ip'] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ||
             ($diagnostics !== null && (count(DeviceIdentity::macs($row)) === 2
