@@ -1,3 +1,8 @@
+## 0.8.107
+
+- Allow every configured saved proxy slot, including slots 12–19, to pass the managed gateway and protected route checks. A running Mysterium exit in slot 12 could previously be marked unusable by the firewall and leave a Multi-Path destination blocked.
+- Clarify that a phone alternating between local Wi-Fi and a Tailscale exit node needs **Local and Tailscale** on a shared Multi-Path list. A geographic exit routes traffic but does not itself guarantee that a service will suppress ads.
+
 ## 0.8.106
 
 - Label the second device MAC field **MAC address 2** and show **Optional** inside its input. Keep the observed second MAC available as a suggestion.

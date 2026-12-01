@@ -297,6 +297,16 @@ assertProxy($testSlots === [8, 9] && ProxyRuntime::SLOTS === 16 &&
     count(array_unique(array_column($testRoutes, 'adapterPort'))) === 2 &&
     !in_array($dedicatedTor['socksPort'], array_column($testRoutes, 'socksPort'), true),
     'Sixteen saved routes preserve the bounded test slots, reserved DNS services and Tor slot.');
+assertProxy(ProxyRuntime::isManagedInterface('tun200') &&
+    ProxyRuntime::isManagedInterface('tun207') &&
+    ProxyRuntime::isManagedInterface('tun211') &&
+    ProxyRuntime::isManagedInterface('tun212') &&
+    ProxyRuntime::isManagedInterface('tun219') &&
+    !ProxyRuntime::isManagedInterface('tun208') &&
+    !ProxyRuntime::isManagedInterface('tun210') &&
+    !ProxyRuntime::isManagedInterface('tun220') &&
+    !ProxyRuntime::isManagedInterface('tun2120'),
+    'Firewall proxy interfaces must include every saved slot and Tor without accepting test or unrelated tunnels.');
 $chicagoRoute = ProxyRuntime::route('nord-chicago', 1, $chicagoId, 'Nord Chicago', 'mihomo', 'wireguard');
 $tokyoRoute = ProxyRuntime::route('nord-tokyo', 2, $tokyoId, 'Nord Tokyo', 'mihomo', 'wireguard');
 $chicagoConfig = ProxyRuntime::configuration($chicagoRoute, $chicago)['mihomo'];

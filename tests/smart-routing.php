@@ -188,6 +188,8 @@ namespace OPNsense\Firewall {
             return match ($name) {
                 'VPN' => ['interface' => 'wg0', 'proto' => 'inet', 'logic' => 'route-to wg0'],
                 'NORD' => ['interface' => 'ovpnc1', 'proto' => 'inet', 'logic' => 'route-to ovpnc1'],
+                'PROXY_SLOT_12' => ['proto' => 'inet', 'type' => 'group',
+                    'logic' => 'route-to (tun212 198.19.254.50)'],
                 'WAN_DHCP' => ['interface' => 'igb1', 'proto' => 'inet', 'logic' => 'route-to (igb1 203.0.113.1)'],
                 default => []
             };
@@ -226,6 +228,25 @@ namespace {
             return;
         }
         throw new RuntimeException('Expected invalid domain input to be rejected.');
+    }
+
+    $proxyGateway = new ReflectionMethod(Firewall::class, 'gatewayAvailable');
+    $slot12 = ['kind' => 'proxy', 'owned' => true, 'gateway' => 'PROXY_SLOT_12',
+        'interface' => 'tun212', 'peer' => '198.19.254.50'];
+    checkRouting($proxyGateway->invoke(null, new Plugin(), $slot12) &&
+        !$proxyGateway->invoke(null, new Plugin(), array_replace($slot12, ['interface' => 'tun208'])) &&
+        !$proxyGateway->invoke(null, new Plugin(), array_replace($slot12, ['owned' => false])),
+        'A ready saved proxy in slot 12 must have a usable gateway; test slots and unowned exits must not.');
+    $verifyTunnelPass = new ReflectionMethod(Firewall::class, 'verifyTunnelPass');
+    $verifyTunnelPass->invoke(null, ['proxy' => ['action' => 'pass', 'gateway' => 'tun212',
+        'tag' => 'blankvpn_tunnel_only']], 'proxy');
+    try {
+        $verifyTunnelPass->invoke(null, ['proxy' => ['action' => 'pass', 'gateway' => 'tun208',
+            'tag' => 'blankvpn_tunnel_only']], 'proxy');
+        checkRouting(false, 'A test slot must not pass the protected route verification.');
+    } catch (RuntimeException $error) {
+        checkRouting(str_contains($error->getMessage(), 'not pinned'),
+            'An unrelated tunnel must fail the protected route verification.');
     }
 
     \OPNsense\Core\Config::$fixture = new SimpleXMLElement(<<<'XML'
