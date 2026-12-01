@@ -344,10 +344,13 @@ final class RoutingBackup
         unset($document['format'], $document['version'], $document['router'], $document['integrity']);
         $policy = self::validatePolicy($document);
         if (!is_string($integrity) || !hash_equals(self::integrity($key, $policy), $integrity)) {
-            // Older signed exports predate the two optional per-device bypass fields.
+            // Older signed exports predate optional per-device bypass and second-MAC fields.
             $legacy = $policy;
             foreach ($legacy['assignments'] as $index => &$row) {
                 $row = array_diff_key($row, array_diff_key(self::BYPASS_DEFAULTS, $document['assignments'][$index]));
+                if (!array_key_exists('alternateMac', $document['assignments'][$index])) {
+                    unset($row['alternateMac']);
+                }
             }
             unset($row);
             if (!array_key_exists('groups', $document)) {
