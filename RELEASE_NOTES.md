@@ -1,3 +1,9 @@
+## 0.8.115
+
+- Add OpenVPN client setup in VPN Login. Upload a provider `.ovpn` profile first, or use the complete manual form for server, port, transport, provider DNS, credentials or client certificate, CA, TLS key, ciphers, certificate name, MTU, renegotiation, and keepalive. The selected VPN service appears with the saved server in routing lists.
+- Create an OPNsense OpenVPN client, assigned interface, and nondefault IPv4 gateway together. Saved OpenVPN exits use the existing Local Network, Tailscale Network, Group Lists, Multi-Path, DNS, and Kill Switch routing. On removal, verify ownership before deleting only Blank VPN's native client, trust entries, interface, and gateway.
+- Reject unsafe or unsupported `.ovpn` directives, require server certificate verification, and keep profile uploads on HTTPS. OpenVPN does not take over the router's default route or global DNS. Existing OPNsense OpenVPN gateways can still be attached.
+
 ## 0.8.114
 
 - Make fresh installs resolve missing Dnsmasq, PHP cURL, Python, and os-tor packages from the router's signed OPNsense repository before installing Blank VPN. Inspect the package plan first and stop if it would upgrade or remove existing router packages. Save a protected OPNsense configuration backup before installing any dependency.
