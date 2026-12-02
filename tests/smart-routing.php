@@ -509,7 +509,10 @@ namespace {
     $table = SmartRouting::table($service);
     checkRouting(strlen($table) <= 31, 'PF table name must fit the native limit.');
     checkRouting($table === SmartRouting::table(array_replace($service, ['domains' => array_reverse($domains)])), 'Table identity is independent of domain order.');
-    checkRouting($table !== SmartRouting::table(array_replace($service, ['profile' => 'ca'])), 'Changing exits invalidates an old destination table.');
+    checkRouting($table === SmartRouting::table(array_replace($service, ['profile' => 'ca'])),
+        'Changing exits retains the learned destinations for the same domain list.');
+    checkRouting($table !== SmartRouting::table(array_replace($service, ['domains' => ['different.example']])),
+        'Changing domains starts a new learned destination table.');
     $profiles = ['jp' => [
         'id' => 'jp', 'address' => '10.64.0.9/32', 'dns' => ['10.64.0.1', 'fd00::1'],
         'owned' => true, 'gateway' => 'VPN', 'interface' => 'wg0', 'logicalInterface' => 'opt1',
