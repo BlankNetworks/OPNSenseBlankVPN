@@ -110,7 +110,8 @@ final class Firewall
         $wantWanDns = false;
         foreach ($scopes as $scope) {
             $wantWanDns = $wantWanDns || SmartRouting::hasBypassDomains($scope, $lists) ||
-                Policy::networkBypassAssignments($scope, $rows) !== [] || Resolver::usesWanFallback($scope);
+                Policy::networkBypassAssignments($scope, $rows) !== [] ||
+                Resolver::usesWanFallback($scope, Policy::scopedAssignments($scope, $rows));
         }
         if ($wantWanDns) {
             self::registerWanDns($firewall, $wan);
@@ -154,7 +155,7 @@ final class Firewall
                 );
             } else {
                 self::registerAssignments(
-                    $firewall, $scope, $interfaces, $assignments, $profiles, $health, $diagnostics, $bypassDomains
+                    $firewall, $scope, $interfaces, $assignments, $profiles, $health, $diagnostics, $bypassDomains, $wan
                 );
             }
             if ($services !== [] || $bypassDomains) {
@@ -559,7 +560,8 @@ final class Firewall
         array $profiles,
         array $health,
         Diagnostics $diagnostics,
-        bool $bypassDomains = false
+        bool $bypassDomains = false,
+        array $wan = []
     ): void {
         foreach ($assignments as $id => $row) {
             $interface = $row['interface'];
@@ -595,7 +597,7 @@ final class Firewall
                     continue;
                 }
                 self::registerCombinedPolicy($firewall, $id, $interface, $ip, $ipv6, $base, $selected,
-                    protected: true, tailnet: $tailnet);
+                    $canFallback && $selected === null ? $wan : [], $killSwitch, $tailnet);
                 continue;
             }
             if ($mode === 'multi') {

@@ -497,7 +497,8 @@ final class RoutingBackup
                 ($row['networkBypassIpv6'] !== '' &&
                     ($row['networkBypass'] !== '1' || $row['networkBypassIpv6'] !== $row['ipv6'])) ||
                 (Policy::usesBase($row['mode']) ? !self::validDestination($row['profile'], $groupMap) : $row['profile'] !== '') ||
-                ($row['mode'] === 'full_multi' && ($row['failure'] !== 'block' || $row['killSwitch'] !== '1')) ||
+                ($row['mode'] === 'full_multi' &&
+                    !in_array([$row['killSwitch'], $row['failure']], [['1', 'block'], ['0', 'wan']], true)) ||
                 ($row['failure'] === 'backup'
                     ? ($row['mode'] !== 'full' || $row['backup'] === $row['profile'] || !self::validDestination($row['backup'], $groupMap))
                     : $row['backup'] !== '')

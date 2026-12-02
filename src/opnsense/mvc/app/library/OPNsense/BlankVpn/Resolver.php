@@ -148,7 +148,8 @@ final class Resolver
             SmartRouting::migrateLegacyLearnedTables($settings, $services, $profiles);
             $wan = SmartRouting::hasBypassDomains($settings, $services) ? WanEgress::gateways() : [];
             foreach (Policy::scopes($settings) as $scope) {
-                if (self::usesWanFallback($scope) || Policy::networkBypassAssignments($scope, $assignments) !== []) {
+                if (self::usesWanFallback($scope, Policy::scopedAssignments($scope, $assignments)) ||
+                    Policy::networkBypassAssignments($scope, $assignments) !== []) {
                     $wan = $wan ?: WanEgress::gateways();
                     break;
                 }
@@ -246,10 +247,19 @@ final class Resolver
         return $profiles;
     }
 
-    public static function usesWanFallback(array $settings): bool
+    public static function usesWanFallback(array $settings, array $assignments = []): bool
     {
-        return $settings['coverage'] === 'network' && Policy::usesBase($settings['networkMode']) &&
-            !$settings['networkKillSwitch'] && $settings['interfaces'] !== [];
+        if ($settings['coverage'] === 'network') {
+            return Policy::usesBase($settings['networkMode']) &&
+                !$settings['networkKillSwitch'] && $settings['interfaces'] !== [];
+        }
+        foreach ($assignments as $row) {
+            if (!Policy::assignmentPaused($row) && Policy::mode($row) === 'full_multi' &&
+                !Policy::killSwitch($row) && in_array($row['interface'], $settings['interfaces'], true)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static function scopedListenerPlan(
@@ -277,7 +287,7 @@ final class Resolver
         foreach (Policy::scopes($settings) as $scope) {
             $devices = $scope['coverage'] === 'device' ? Policy::scopedAssignments($scope, $assignments) : [];
             $scopePlan = self::listenerPlan($scope, $hostname, $host, $devices, $profiles, $services, $wanUpstreams,
-                self::usesWanFallback($scope), Policy::networkBypassAssignments($scope, $assignments) !== [],
+                self::usesWanFallback($scope, $devices), Policy::networkBypassAssignments($scope, $assignments) !== [],
                 $loaded, $baseDns, $matchers);
             $wanted += $scopePlan;
         }
@@ -360,28 +370,29 @@ final class Resolver
             $wanted[$port] = $matcherRules === [] ? $config
                 : self::withMatcher($config, $port, 53, $matcherRules, $matchers);
         }
-        foreach (array_keys(Policy::combinedProfiles($settings, $assignments)) as $id) {
+        foreach (Policy::combinedProfiles($settings, $assignments) as $id => $protections) {
             $profile = $profiles[$id] ?? [];
-            // Per-device combined coverage always uses the Kill Switch.
-            $protected = $settings['coverage'] === 'device' || $protectedNetwork;
-            $port = $protected ? self::protectedCombinedPort($profile) : self::combinedPort($profile);
-            if ($port !== 0) {
-                $port = $portFor($port);
-                $baseProfile = ($baseDns ?? $profiles)[$id] ?? [];
-                $baseDnsPort = $portFor((int)($baseProfile['dnsPort'] ?? 0));
-                if ($matcherRules !== [] && $baseDnsPort > 0) {
-                    $wanted[$baseDnsPort] = self::configuration($baseDnsPort, $hostname, $host,
-                        self::profileUpstreams($baseProfile), true, true, $protected);
+            foreach ($protections as $protected) {
+                $port = $protected ? self::protectedCombinedPort($profile) : self::combinedPort($profile);
+                if ($port !== 0) {
+                    $port = $portFor($port);
+                    $baseProfile = ($baseDns ?? $profiles)[$id] ?? [];
+                    $baseDnsPort = $portFor((int)($baseProfile['dnsPort'] ?? 0));
+                    if ($matcherRules !== [] && $baseDnsPort > 0) {
+                        $wanted[$baseDnsPort] = self::configuration($baseDnsPort, $hostname, $host,
+                            self::profileUpstreams($baseProfile), true, true, $protected);
+                    }
+                    $config = self::configuration($port, $hostname, $host,
+                        [...self::profileUpstreams($baseProfile), ...($protected ? $protectedDirectives : $directives)], true, true);
+                    $wanted[$port] = $matcherRules === [] || $baseDnsPort === 0 ? $config
+                        : self::withMatcher($config, $port, $baseDnsPort, $matcherRules, $matchers);
                 }
-                $config = self::configuration($port, $hostname, $host,
-                    [...self::profileUpstreams($baseProfile), ...($protected ? $protectedDirectives : $directives)], true, true);
-                $wanted[$port] = $matcherRules === [] || $baseDnsPort === 0 ? $config
-                    : self::withMatcher($config, $port, $baseDnsPort, $matcherRules, $matchers);
             }
         }
         if ($fallback) {
             $upstreams = array_map(static fn (string $server): string => 'server=' . $server, $wanUpstreams);
-            $combined = $settings['networkMode'] === 'full_multi';
+            $combined = $settings['networkMode'] === 'full_multi' ||
+                ($settings['coverage'] === 'device' && self::usesWanFallback($settings, $assignments));
             $port = $portFor($combined ? self::COMBINED_FALLBACK_PORT : self::FALLBACK_PORT);
             $config = self::configuration($port, $hostname, $host,
                 [...$upstreams, ...($combined ? $directives : $bypassDirectives)], true, true);

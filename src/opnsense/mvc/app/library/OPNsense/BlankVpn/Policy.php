@@ -226,9 +226,10 @@ final class Policy
             if ($settings['networkMode'] !== 'full_multi' || $settings['networkProfile'] === '') {
                 return [];
             }
-            $profiles = [$settings['networkProfile'] => true];
+            $protected = !empty($settings['networkKillSwitch']);
+            $profiles = [$settings['networkProfile'] => [$protected]];
             if (($settings['networkBackupProfile'] ?? '') !== '') {
-                $profiles[$settings['networkBackupProfile']] = true;
+                $profiles[$settings['networkBackupProfile']] = [$protected];
             }
             return $profiles;
         }
@@ -236,10 +237,11 @@ final class Policy
         foreach ($assignments as $row) {
             if (!self::assignmentPaused($row) && self::mode($row) === 'full_multi' && $row['profile'] !== '' &&
                 in_array($row['interface'], $settings['interfaces'], true)) {
-                $profiles[$row['profile']] = true;
+                $protected = self::killSwitch($row);
+                $profiles[$row['profile']][(int)$protected] = $protected;
             }
         }
-        return $profiles;
+        return array_map('array_values', $profiles);
     }
 
     public static function onDemand(array $assignment): bool
@@ -417,16 +419,13 @@ final class Policy
     public static function killSwitch(array $assignment): bool
     {
         $mode = self::mode($assignment);
-        if ($mode === 'full_multi') {
-            return true;
-        }
-        if (!in_array($mode, ['full', 'multi'], true)) {
+        if (!in_array($mode, ['full', 'multi', 'full_multi'], true)) {
             return false;
         }
         return match ($assignment['killSwitch'] ?? '') {
             '1' => true,
             '0' => false,
-            default => $mode === 'full' && ($assignment['failure'] ?? 'block') === 'block'
+            default => self::usesBase($mode) && ($assignment['failure'] ?? 'block') === 'block'
         };
     }
 

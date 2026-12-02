@@ -135,6 +135,11 @@ check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($combined, $key)
     'A combined Whole-Network policy retains its base server.');
 $combined['assignments'][0]['failure'] = 'wan';
 expectFail(fn () => RoutingBackup::envelope($combined, $key), 'invalid device rule');
+$combined['assignments'][0]['killSwitch'] = '0';
+check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($combined, $key)), $key) === $combined,
+    'A combined device with Kill Switch off retains its direct fallback after restore.');
+$combined['assignments'][0]['failure'] = 'block';
+expectFail(fn () => RoutingBackup::envelope($combined, $key), 'invalid device rule');
 
 $scoped = $policy;
 $scoped['settings'] += [

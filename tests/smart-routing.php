@@ -995,7 +995,8 @@ namespace {
     $combinedDevice = new Plugin();
     $combinedAssignments = [
         'device-a' => array_replace($assignment, [
-            'mode' => 'full_multi', 'ipv6' => '2001:db8::23', 'profile' => 'us', 'failure' => 'wan'
+            'mode' => 'full_multi', 'ipv6' => '2001:db8::23', 'profile' => 'us',
+            'failure' => 'block', 'killSwitch' => '1'
         ]),
         'device-b' => array_replace($assignment, [
             'mode' => 'multi', 'ip' => '192.0.2.24', 'profile' => ''
@@ -1016,6 +1017,41 @@ namespace {
             (string)Resolver::protectedCombinedPort($chicago), (string)Resolver::protectedCombinedPort($chicago),
             (string)SmartRouting::PORT
         ], 'Device overrides carry their own local scope and DNS default while ordinary Multi-Path devices keep theirs.');
+    $combinedOff = ['device-a' => array_replace($combinedAssignments['device-a'], [
+        'killSwitch' => '0', 'failure' => 'wan'
+    ])];
+    $offUp = new Plugin();
+    $compileDevice->invoke(null, $offUp, $combinedDeviceSettings, $interfaces, $combinedOff,
+        $combinedProfiles, [], $diag, false, $wan);
+    checkRouting(!Policy::killSwitch($combinedOff['device-a']) &&
+        isset($offUp->rules[Policy::marker('device', 'device-a')]) &&
+        !isset($offUp->rules[Policy::marker('wan_fallback', 'device-a:inet')]) &&
+        array_column($offUp->dns, 'local-port') === array_fill(0, 2, (string)Resolver::combinedPort($chicago)),
+        'An unchecked combined device uses its base server while the tunnel is healthy.');
+    $offDown = new Plugin();
+    $compileDevice->invoke(null, $offDown, $combinedDeviceSettings, $interfaces, $combinedOff,
+        $combinedProfiles, ['us' => ['reachable' => false]], $diag, false, $wan);
+    $compileSmart->invoke(null, $offDown, $combinedDeviceSettings, $interfaces, $services,
+        $combinedProfiles, [], $combinedOff, $diag);
+    $deviceFallback = Policy::marker('wan_fallback', 'device-a:inet');
+    checkRouting(!isset($offDown->rules[Policy::marker('device', 'device-a')]) &&
+        $offDown->rules[$deviceFallback]['gateway'] === 'WAN_DHCP' &&
+        $offDown->rules[$netflixPass]['priority'] < $offDown->rules[$deviceFallback]['priority'] &&
+        $offDown->rules[$deviceFallback]['priority'] < $offDown->rules[Policy::marker('kill', 'device-a')]['priority'] &&
+        array_column($offDown->dns, 'local-port') === array_fill(0, 2, (string)Resolver::COMBINED_FALLBACK_PORT) &&
+        Resolver::usesWanFallback($combinedDeviceSettings, $combinedOff) &&
+        Policy::combinedProfiles($combinedDeviceSettings, $combinedAssignments + [
+            'device-c' => array_replace($combinedOff['device-a'], ['ip' => '192.0.2.25'])
+        ])['us'] === [true, false],
+        'An unchecked combined device falls back only for default traffic; healthy overrides still precede WAN.');
+    $offOverrideDown = new Plugin();
+    $compileDevice->invoke(null, $offOverrideDown, $combinedDeviceSettings, $interfaces, $combinedOff,
+        $combinedProfiles, ['us' => ['reachable' => false]], $diag, false, $wan);
+    $compileSmart->invoke(null, $offOverrideDown, $combinedDeviceSettings, $interfaces, $services,
+        $combinedProfiles, ['jp' => ['reachable' => false]], $combinedOff, $diag);
+    checkRouting(!isset($offOverrideDown->rules[$netflixPass]) &&
+        $offOverrideDown->rules[$netflixKill]['priority'] < $offOverrideDown->rules[$deviceFallback]['priority'],
+        'A failed Multi-Path override remains blocked even when the unchecked base falls back to WAN.');
     $good = new Plugin();
     $compileDevice->invoke(null, $good, $settings, $interfaces, ['device-a' => $assignment], $profiles, [], $diag);
     $device = $good->rules[Policy::marker('device', 'device-a')];

@@ -223,10 +223,12 @@ class ServiceController extends ApiControllerBase
                 $guard = ($loaded[Policy::marker('kill', $id)]['action'] ?? '') === 'block';
                 $outage = ($loaded[Policy::marker('kill_outage', $id . ':inet')]['action'] ?? '') === 'block' ||
                     ($loaded[Policy::marker('kill_outage', $id . ':inet6')]['action'] ?? '') === 'block';
+                $wanFallback = ($loaded[Policy::marker('wan_fallback', $id . ':inet')]['action'] ?? '') === 'pass';
                 $gateway = $rule['gateway'] ?? null;
                 $mode = Policy::mode($row);
                 $applied = $gateway !== null ? ($gatewayNames[$gateway] ?? $gateway)
                     : match (true) {
+                        $wanFallback => 'Direct internet fallback',
                         $outage => 'Kill Switch blocking internet',
                         $mode === 'multi' && $multiActive => 'Multi-Path domain lists',
                         $mode === 'full_multi' && $guard => 'Base server unavailable · Default traffic blocked',
@@ -641,6 +643,28 @@ class ServiceController extends ApiControllerBase
         }), true, true);
     }
 
+    /** Return the route ping without waiting for health updates or client-state diagnostics. */
+    public function pingDeviceRouteAction()
+    {
+        return $this->respond(function () {
+            $model = new BlankVpn();
+            $settings = Policy::effectiveRouting($model);
+            $id = $this->input('id', 64);
+            $assignments = Policy::routingAssignments(Policy::assignments($model, true), new Diagnostics());
+            $assignment = Policy::deviceAssignments($settings, $assignments)[$id] ?? null;
+            if ($assignment === null || !Policy::usesBase(Policy::mode($assignment))) {
+                throw new \DomainException('Assign a base server to this device before testing its route.');
+            }
+            $routes = Policy::routes($model);
+            $assigned = $routes[$assignment['profile']] ?? null;
+            if ($assigned === null) {
+                throw new \DomainException('The assigned VPN or proxy is unavailable.');
+            }
+            return $this->pingAppliedRoute($assigned, [Policy::marker('device', $id)],
+                $assignment['failure'] === 'backup' ? ($routes[$assignment['backup']] ?? null) : null);
+        }, true, true);
+    }
+
     public function testTailnetBaseAction()
     {
         return $this->respond(fn () => Operations::exclusive(function () {
@@ -663,6 +687,54 @@ class ServiceController extends ApiControllerBase
             }
             return $result;
         }), true, true);
+    }
+
+    public function pingTailnetBaseAction()
+    {
+        return $this->respond(function () {
+            $model = new BlankVpn();
+            $scope = Policy::effectiveRouting($model)['scopes']['tailscale'] ?? [];
+            if (($scope['coverage'] ?? '') !== 'network' || !Policy::usesBase($scope['networkMode'])) {
+                throw new \DomainException('Save a Tailscale Whole-Network base server before testing.');
+            }
+            $profile = Policy::routes($model)[$scope['networkProfile']] ?? null;
+            if ($profile === null) {
+                throw new \DomainException('The Tailscale base server is unavailable.');
+            }
+            return $this->pingAppliedRoute($profile, array_map(
+                static fn (string $interface): string => Policy::marker('device', 'network:' . $interface),
+                $scope['interfaces']
+            ));
+        }, true, true);
+    }
+
+    private function pingAppliedRoute(array $assigned, array $markers, ?array $backup = null): array
+    {
+        $loaded = Firewall::loadedRules();
+        if ($loaded === null) {
+            throw new \RuntimeException('OPNsense could not read the active firewall rules.');
+        }
+        $gateway = $loaded[$markers[0] ?? '']['gateway'] ?? null;
+        $route = $gateway !== null && $gateway === ($backup['interface'] ?? null) ? $backup : $assigned;
+        $active = array_any($markers, static fn (string $marker): bool =>
+            ($loaded[$marker]['action'] ?? '') === 'pass' &&
+            ($loaded[$marker]['gateway'] ?? '') === ($route['interface'] ?? null));
+        if (!$active) {
+            return ['reachable' => false, 'detail' => 'The base tunnel is not the active device route.'];
+        }
+        if (($route['kind'] ?? '') === 'proxy') {
+            return ProxyRuntime::ready($route) ? ProxyRuntime::testNode($route['node'], $route)
+                : ['reachable' => false, 'detail' => 'The proxy tunnel is not running.'];
+        }
+        if (!self::routeConfigured($route)) {
+            return ['reachable' => false, 'detail' => 'The saved VPN tunnel is unavailable.'];
+        }
+        $targets = Firewall::probePathsInstalled($route, $loaded, Firewall::loadedNat());
+        if ($targets === []) {
+            return ['reachable' => false, 'detail' => 'The protected VPN ping route is unavailable.'];
+        }
+        return ($route['kind'] ?? '') === 'native'
+            ? WireGuard::probeSource($route, $targets) : WireGuard::probe($route, $targets);
     }
 
     private function testAppliedRoute(
@@ -2069,8 +2141,8 @@ class ServiceController extends ApiControllerBase
             }
             $failure = $profile === '' ? 'block' : $this->input('failure', 12, $killSwitch === '0' ? 'wan' : 'block');
             if ($mode === 'full_multi') {
-                $killSwitch = '1';
-                $failure = 'block';
+                $killSwitch ??= '1';
+                $failure = $killSwitch === '1' ? 'block' : 'wan';
             } elseif ($mode === 'full' && $killSwitch === '1') {
                 $failure = 'block';
             } elseif ($mode === 'full' && $killSwitch === '0' && $failure === 'block') {
@@ -2187,7 +2259,7 @@ class ServiceController extends ApiControllerBase
                 $profile = $this->resolveProxyChoice($model, $profile);
                 $backup = $failure === 'backup' ? $this->resolveProxyChoice($model, $backup, [$profile]) : '';
                 if ((TorService::choiceIncludesTor($model, $profile) ||
-                    TorService::choiceIncludesTor($model, $backup)) && $mode === 'full' && $failure === 'wan') {
+                    TorService::choiceIncludesTor($model, $backup)) && Policy::usesBase($mode) && $failure === 'wan') {
                     throw new \DomainException('Tor routing cannot fall back to the ISP WAN. Turn on this device’s Kill Switch.');
                 }
                 $profiles = Policy::routes($model);

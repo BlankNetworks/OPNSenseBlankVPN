@@ -1,3 +1,10 @@
+## 0.8.122
+
+- Let Local and Tailscale device rules turn the Kill Switch off in Base VPN + Multi-Path, including the inline device checkbox. With it off, a failed base tunnel sends ordinary traffic through the configured ISP WAN. A failed Multi-Path exit still blocks its matching destinations. Existing checked rules remain checked on upgrade.
+- Keep protected and unchecked combined devices on separate DNS listeners. Unchecked devices use WAN DNS only during base fallback; checked devices retain protected DNS and fail closed.
+- Return Local and Tailscale device Test latency through a read-only ping path without waiting for health updates or client connection diagnostics. The result measures the router route, not a client public IP check.
+- Keep Tor base routes protected: the router rejects a Tor base with the Kill Switch off.
+
 ## 0.8.121
 
 - Keep proxy client DNS inside the selected proxy while using two independent DNS-over-HTTPS resolvers. A reachable Trojan proxy could browse by IP but strand its Kill Switch protected clients because its sole Cloudflare DNS endpoint timed out. Existing active proxy slots restart once on upgrade to load the new DNS configuration.

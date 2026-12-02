@@ -361,12 +361,13 @@ window.jQuery.ajax = async (request) => {
     if (action === 'setTailnetRuleEnabled') {
         reply.dashboard.assignments.find(row => row.id === data.id).paused = !data.enabled;
     }
-    if (action === 'testTailnetBase') {
-        return {ok:true, reachable:true, milliseconds:22.4, deviceTraffic:'unseen', offlinePeers:['iPhone']};
+    if (action === 'pingTailnetBase') {
+        return {ok:true, reachable:true, milliseconds:22.4};
     }
-    if (action === 'testDeviceRoute') {
-        return {ok:true, reachable:true, milliseconds:22.4, deviceTraffic:data.id === 'tailnet1' ? tailnetTraffic : 'seen',
-            offlinePeers:data.id === 'tailnet1' && tailnetTraffic === 'unseen' ? ['Remote iPad'] : [], usingBackup:false};
+    if (action === 'pingDeviceRoute') {
+        return tailnetTraffic === 'failed' && data.id === 'tailnet1'
+            ? {ok:true, reachable:false, detail:'The base tunnel is not the active device route.'}
+            : {ok:true, reachable:true, milliseconds:22.4};
     }
     if (action === 'testExit' && exitTestError) {
         return {ok:true, reachable:false, detail:exitTestError};
@@ -1528,10 +1529,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('tailnet-base-test').querySelector('button').click();
     await wait();
     const baseResult = bv('tailnet-base-test').querySelector('[data-test-result]');
-    assert(requests.some(x => x.action === 'testTailnetBase') && baseResult.dataset.result === 'unverified' &&
-        baseResult.textContent.includes('router HTTPS') && baseResult.textContent.includes('Offline Tailscale peers: iPhone') &&
-        baseResult.textContent.includes('select OPNsense as its exit node'),
-        'A successful Tailscale base probe must identify an offline peer and keep client forwarding unverified.');
+    assert(requests.some(x => x.action === 'pingTailnetBase') && baseResult.dataset.result === 'pass' &&
+        baseResult.textContent.includes('22.4 ms'),
+        'The Tailscale base Ping returns its latency without waiting for device traffic diagnostics.');
     bv('tailnet-coverage').value = 'device';
     bv('tailnet-coverage').dispatchEvent(new Event('input', {bubbles:true}));
     bv('tailnet-coverage-form').requestSubmit(bv('save-tailnet-routing'));
@@ -1621,25 +1621,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     tailnetTable.querySelector('[aria-label="Test Remote iPad"]').click();
     await wait();
     const latency = peerPing.querySelector('.bv-ping-error');
-    assert(latency.textContent === '22.4 ms' && !latency.hidden &&
+    assert(peerPing.querySelector('[role="status"]').textContent === '22.4 ms' && latency.hidden &&
         Math.abs(peerPing.querySelector('.bv-device-edit-actions').getBoundingClientRect().right -
             editActionsBeforeTest.right) < 1 &&
         Math.abs(peerPing.querySelector('.bv-device-test-slot').getBoundingClientRect().width -
             testSlotBeforeTest.width) < 1 &&
-        requests.some(x => x.action === 'testDeviceRoute' && x.data.id === 'tailnet1'),
+        requests.some(x => x.action === 'pingDeviceRoute' && x.data.id === 'tailnet1'),
         'Tailscale Test must update its result without moving Save, Edit, or Cancel.');
-    latency.click();
-    assert(bv('ping-dialog').open && bv('ping-dialog-detail').textContent.includes('Offline Tailscale peers: Remote iPad'),
-        'Clicking the measured latency identifies the offline peer before a route test.');
-    bv('ping-dialog').close();
-    tailnetTraffic = 'oneway';
+    tailnetTraffic = 'failed';
     tailnetTable.querySelector('[aria-label="Test Remote iPad"]').click();
     await wait();
+    assert(latency.textContent === 'Fail' && !latency.hidden,
+        'A failed fast Ping shows Fail without waiting for a full route diagnostic.');
     latency.click();
-    assert(bv('ping-dialog-detail').textContent.includes('OPNsense saw no reply') &&
-        bv('ping-dialog-detail').textContent.includes('router HTTPS 22.4 ms'),
-        'A router HTTPS success does not conceal unanswered TCP attempts from the peer.');
+    assert(bv('ping-dialog-detail').textContent.includes('base tunnel is not the active device route'),
+        'A failed fast Ping keeps the specific reason available.');
     bv('ping-dialog').close();
+    tailnetTraffic = 'unseen';
     assert(!tailnetTable.querySelector('[aria-label="Disable Remote iPad"]'),
         'Active Tailscale device rules have no Disable button.');
     reply.dashboard.assignments.find(row => row.id === 'tailnet1').paused = true;
@@ -1657,22 +1655,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('mode').value = 'full_multi';
     bv('mode').dispatchEvent(new Event('change'));
     assert(bv('profile').required && bv('profile-label').textContent === 'Base server' &&
-        bv('device-kill').checked && bv('device-kill').disabled && bv('failure-field').hidden &&
+        bv('device-kill').checked && !bv('device-kill').disabled && bv('failure-field').hidden &&
         bv('route-note').textContent.includes('Bypass is unavailable while the Kill Switch is on.'),
-        'Combined Tailscale rules must require a base server and prevent WAN fallback.');
+        'Combined Tailscale rules offer an enabled Kill Switch with a base server.');
+    bv('device-kill').click();
+    assert(!bv('device-kill').checked && bv('route-note').textContent.includes('default traffic uses direct internet'),
+        'A Tailscale combined rule explains ISP fallback when its Kill Switch is off.');
     bv('assign-form').requestSubmit(bv('save-device'));
     await wait();
     assert(requests.some(x => x.action === 'assign' && x.data.kind === 'tailnet' && x.data.mode === 'full_multi' &&
-        x.data.profile === 'vpn1' && x.data.failure === 'block' && x.data.killSwitch === true && x.data.onDemand === false) &&
+        x.data.profile === 'vpn1' && x.data.failure === 'wan' && x.data.killSwitch === false && x.data.onDemand === false) &&
         tailnetTable.querySelector('[aria-label="Test Remote iPad"]') && tailnetTable.textContent.includes('Base VPN + Multi-Path'),
-        'A combined Tailscale rule must keep the base ready and retain its Ping test.');
+        'A combined Tailscale rule saves Kill Switch off and retains its Ping test.');
     Object.assign(reply.dashboard.assignments[0], {mode:'full',profile:'vpn1'});
     bv('refresh').click();
     await wait();
     bv('device-list').querySelector('[aria-label="Test <b>Device rule</b>"]').click();
     await wait();
     assert(bv('device-list').querySelector('[data-test-result="device:device1"]').textContent.includes('22.4 ms') &&
-        requests.some(x => x.action === 'testDeviceRoute' && x.data.id === 'device1'), 'LAN rules use the same Ping check.');
+        requests.some(x => x.action === 'pingDeviceRoute' && x.data.id === 'device1'), 'LAN rules use the same fast Ping check.');
     const deviceRuleRow = bv('device-list').querySelector('[aria-label="Edit <b>Device rule</b>"]').closest('tr');
     bv('local').dispatchEvent(new Event('input', {bubbles:true}));
     assert(bv('device-list').contains(deviceRuleRow), 'Typing a draft local network must not rebuild device rows.');
@@ -1680,9 +1681,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('device-kill').checked = false;
     bv('mode').value = 'full_multi';
     bv('mode').dispatchEvent(new Event('change'));
-    assert(bv('device-kill').checked && bv('device-kill').disabled &&
-        bv('route-note').textContent.includes('Public IPv6 is blocked for this interface'),
-        'Combined LAN rule must enforce the Kill Switch and explain the interface-wide public IPv6 block.');
+    assert(!bv('device-kill').checked && !bv('device-kill').disabled &&
+        bv('route-note').textContent.includes('default traffic uses direct internet'),
+        'Combined LAN rule allows Kill Switch off and explains direct fallback.');
     bv('mode').value = 'full';
     bv('mode').dispatchEvent(new Event('change'));
     assert(!bv('device-kill').checked && !bv('device-kill').disabled, 'Switching away from combined mode should restore the draft preference.');
@@ -1696,8 +1697,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('assign-form').requestSubmit(bv('save-device'));
     await wait();
     assert(requests.some(x => x.action === 'assign' && x.data.kind === 'lan' && x.data.mode === 'full_multi' &&
-        x.data.profile === 'vpn1' && x.data.failure === 'block' && x.data.killSwitch === true),
-        'LAN rules need to submit the combined mode and enforced Kill Switch.');
+        x.data.profile === 'vpn1' && x.data.failure === 'wan' && x.data.killSwitch === false),
+        'LAN rules submit a combined mode with Kill Switch off and direct fallback.');
     reply.dashboard.settings.killSwitchIpv6Interfaces = ['lan'];
     reply.dashboard.settings.killSwitchUnboundInterfaces = ['lan'];
     bv('refresh').click();
@@ -2731,8 +2732,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const peerServer = inlinePeer.querySelector('.bv-device-server');
     assert(['Online', 'Offline'].includes(inlinePeer.cells[2].textContent) &&
         inlinePeer.cells[5].querySelector('input[type="checkbox"]').checked &&
-        inlinePeer.cells[5].querySelector('input[type="checkbox"]').disabled,
-        'Tailscale peers must show availability and require Kill Switch for Base VPN + Multi-Path: ' +
+        !inlinePeer.cells[5].querySelector('input[type="checkbox"]').disabled,
+        'Tailscale peers must show availability and permit changing the combined Kill Switch: ' +
             inlinePeer.cells[2].textContent + '/' + inlinePeer.cells[5].querySelector('input[type="checkbox"]').checked +
             '/' + inlinePeer.cells[5].querySelector('input[type="checkbox"]').disabled);
     assert(peerServer.value === 'vpn1' && !peerServer.disabled &&
@@ -2752,6 +2753,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         request.data.mode === 'full_multi' && request.data.killSwitch === true && request.data.switchNow === true) &&
         inlinePeer.querySelector('.bv-device-server').value === 'inline-vpn',
         'Tailscale Save must switch the base server while retaining Base VPN + Multi-Path and its Kill Switch.');
+    inlinePeer.cells[5].querySelector('input[type="checkbox"]').click();
+    inlinePeer.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    await wait();
+    inlinePeer = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104');
+    assert(peerSaved.killSwitch === false && peerSaved.failure === 'wan' &&
+        !inlinePeer.cells[5].querySelector('input[type="checkbox"]').checked &&
+        requests.some(request => request.action === 'assign' && request.data.id === 'tailnet1' &&
+            request.data.mode === 'full_multi' && request.data.killSwitch === false && request.data.failure === 'wan'),
+        'An inline Tailscale combined rule saves Kill Switch off and keeps the base server.');
+    inlinePeer.cells[5].querySelector('input[type="checkbox"]').click();
+    inlinePeer.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    await wait();
     const newPeer = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.105');
     const newPeerServer = newPeer.querySelector('.bv-device-server');
     newPeerServer.value = 'inline-vpn';

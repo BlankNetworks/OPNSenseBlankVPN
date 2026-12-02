@@ -902,8 +902,9 @@
                 return 'Firewall status unavailable';
             }
             const server = state.profiles.find((profile) => profile.interface === route.gateway);
-            const status = route.outage ? (mode === 'full_multi' ? 'Base server unavailable · Default traffic blocked'
-                : 'Kill Switch blocking internet') : route.wanFallback ? 'Direct internet fallback'
+            const status = route.wanFallback ? 'Direct internet fallback'
+                : route.outage ? (mode === 'full_multi' ? 'Base server unavailable · Default traffic blocked'
+                    : 'Kill Switch blocking internet')
                 : server?.name || route.gateway || (route.blocked ? 'Internet blocked'
                     : usesBaseServer(mode) ? 'Base route unavailable' : mode === 'multi' ? 'Multi-Path' : 'Regular internet');
             const count = route.blockedServices || 0;
@@ -916,13 +917,13 @@
             const multipath = ['multi', 'full_multi'].includes(assignment?.mode);
             const mode = blocked ? 'blocked' : multipath ? noRoute ? 'multi' : 'full_multi'
                 : noRoute ? 'disabled' : 'full';
-            const killSwitch = mode === 'full_multi' || (mode === 'full' &&
+            const killSwitch = (mode === 'full_multi' || mode === 'full') &&
                 (typeof requestedKillSwitch === 'boolean' ? requestedKillSwitch
                     : assignment ? (assignment.killSwitch ?? (assignment.failure === 'block')) === true
-                        : mode === 'full'));
+                        : true);
             const backup = !noRoute && !blocked && assignment?.backup && assignment.backup !== server ? assignment.backup : '';
-            const failure = blocked || mode === 'full_multi' || killSwitch ? 'block'
-                : assignment?.failure === 'backup' && backup ? 'backup' : 'wan';
+            const failure = blocked || killSwitch ? 'block'
+                : mode === 'full' && assignment?.failure === 'backup' && backup ? 'backup' : 'wan';
             const reserveIp = kind === 'lan' && discovered?.reserveIp && discovered.canUseInterface &&
                 (!assignment || assignment.bindMac === true);
             return {
@@ -1306,11 +1307,9 @@
                     const selectedMode = server.value === blockServer ? 'blocked'
                         : server.value === noRouteServer ? (['multi', 'full_multi'].includes(assignment?.mode) ? 'multi' : 'disabled')
                             : ['multi', 'full_multi'].includes(assignment?.mode) ? 'full_multi' : 'full';
-                    const required = selectedMode === 'full_multi';
-                    const available = selectedMode === 'full';
+                    const available = selectedMode === 'full' || selectedMode === 'full_multi';
                     kill.disabled = !serverEditable || !available;
-                    if (required) kill.checked = true;
-                    else if (!available) kill.checked = selectedMode === 'multi' &&
+                    if (!available) kill.checked = selectedMode === 'multi' &&
                         assignment?.mode === 'multi' && savedKill && server.value === currentServer;
                     else if (typeof state.deviceKillDrafts.get(row.dataset.deviceKey) === 'boolean') {
                         kill.checked = state.deviceKillDrafts.get(row.dataset.deviceKey);
@@ -1399,7 +1398,7 @@
                         const ping = document.createElement('span');
                         ping.className = 'bv-device-ping';
                         testSlot.append(ping);
-                        appendConnectionTest(testSlot, 'testDeviceRoute', assignment.id, name, {ping});
+                        appendConnectionTest(testSlot, 'pingDeviceRoute', assignment.id, name, {ping});
                     }
                     editActions.append(save);
                     let tailnetToggle = null;
@@ -1919,7 +1918,7 @@
             test.hidden = !tailnet?.enabled || tailnet.coverage !== 'network' || !usesBaseServer(tailnet.networkMode);
             test.replaceChildren();
             if (!test.hidden) {
-                appendConnectionTest(test, 'testTailnetBase', tailnet.networkProfile, 'Tailscale base', {title: 'Test base route'});
+                appendConnectionTest(test, 'pingTailnetBase', tailnet.networkProfile, 'Tailscale base', {title: 'Test base route'});
             }
             byId('routing-enabled').hidden = !settings?.enabled;
             byId('tailnet-routing-enabled').hidden = !tailnet?.enabled;
@@ -2922,7 +2921,7 @@
             const kill = byId('device-kill');
             const supportsKillSwitch = baseServer;
             byId('device-kill-field').hidden = !(supportsKillSwitch || mode === 'multi');
-            limitKillSwitchToBase(kill, supportsKillSwitch, combined);
+            limitKillSwitchToBase(kill, supportsKillSwitch);
             const allowOnDemand = full && !tailnet;
             byId('device-on-demand-field').hidden = !allowOnDemand;
             byId('device-on-demand-note').hidden = !supportsKillSwitch;
@@ -2964,12 +2963,14 @@
                 if (!tailnet) notes.push('Public IPv6 is blocked for this interface.');
             }
             if (killSwitch) {
-                notes.push(combined ? 'An offline Multi-Path server blocks only its matching destinations. An offline base server blocks internet.'
+                notes.push(combined ? 'An offline Multi-Path server blocks only its matching destinations. An offline base server blocks default traffic; healthy Multi-Path routes continue.'
                     : full ? 'The Kill Switch blocks internet for this device if its server goes offline.'
                         : 'If a Multi-Path server goes offline, its matching destinations are blocked.');
                 notes.push('Bypass is unavailable while the Kill Switch is on.');
             } else if (supportsKillSwitch) {
-                notes.push('Bypass uses direct internet when available.');
+                notes.push(combined
+                    ? 'If the base server goes offline, default traffic uses direct internet. An offline Multi-Path server still blocks its matching destinations.'
+                    : 'Bypass uses direct internet when available.');
             }
             const strict = list(state.settings?.strictInterfaces).includes(interfaceId);
             if (killSwitch && !tailnet) {
@@ -3310,7 +3311,8 @@
 
         function appendConnectionTest(actions, action, id, name, {nodeId, disabled = false, title = 'Test', ping, atEnd = false} = {}) {
             const key = nodeId ? 'proxy:' + nodeId
-                : ({testDeviceRoute: 'device:', testTailnetBase: 'tailnet-base:'}[action] || 'exit:') + id;
+                : ({testDeviceRoute: 'device:', pingDeviceRoute: 'device:', testTailnetBase: 'tailnet-base:',
+                    pingTailnetBase: 'tailnet-base:'}[action] || 'exit:') + id;
             const control = button(title, () => void testConnection(action, id, key, Boolean(nodeId)), title + ' ' + name);
             control.dataset.testKey = key;
             control.dataset.proxyTest = String(Boolean(nodeId));
@@ -3759,9 +3761,10 @@
                 label: byId('device-label').value.trim(),
                 profile: byId('profile').value,
                 backup: byId('backup').required ? byId('backup').value : '',
-                killSwitch: mode === 'full_multi' || (!byId('device-kill').disabled && byId('device-kill').checked),
+                killSwitch: !byId('device-kill').disabled && byId('device-kill').checked,
                 onDemand: !byId('device-on-demand').disabled && byId('device-on-demand').checked,
-                failure: byId('device-kill').checked || mode !== 'full' ? 'block' : byId('failure').value
+                failure: byId('device-kill').checked || !usesBaseServer(mode) ? 'block'
+                    : mode === 'full_multi' ? 'wan' : byId('failure').value
             };
             if (payload.kind === 'lan') {
                 payload.bindMac = deviceMacBinding();

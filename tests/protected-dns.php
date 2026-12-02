@@ -182,11 +182,25 @@ checkDnsPlan(str_contains($devices[$base['dnsPort']], 'server=/example.net/9.9.9
     str_contains($devices[$protectedMulti], 'server=/video.example.net/'),
     'Protected and unprotected devices on the same profile keep separate DNS paths, including overlapping lists.');
 
+$uncheckedDevice = ['interface' => 'lan', 'profile' => 'base', 'mode' => 'full_multi',
+    'killSwitch' => '0', 'failure' => 'wan'];
+$mixedDevices = [...$assignments, $uncheckedDevice];
+$scoped = new ReflectionMethod(Resolver::class, 'scopedListenerPlan');
+$devicePlan = $scoped->invoke(null, ['scopes' => [$deviceSettings + ['scope' => 'local']]],
+    'blankvpn.home.arpa', '192.0.2.1', $mixedDevices, $profiles, ['video' => $routed], $wan, $liveRules,
+    ['base' => ['reachable' => false]]);
+checkDnsPlan(isset($devicePlan[$combinedPort], $devicePlan[Resolver::combinedPort($base)],
+    $devicePlan[Resolver::COMBINED_FALLBACK_PORT]) &&
+    str_contains($devicePlan[Resolver::COMBINED_FALLBACK_PORT], "\nserver=9.9.9.9@192.0.2.9\n") &&
+    str_contains($devicePlan[Resolver::COMBINED_FALLBACK_PORT], 'server=/video.example.net/') &&
+    !str_contains($devicePlan[$combinedPort], '9.9.9.9') &&
+    str_contains($devicePlan[Resolver::combinedPort($base)], 'server=/video.example.net/'),
+    'Mixed combined devices retain protected DNS and give only unchecked devices a classified WAN fallback listener.');
+
 $unchecked = $makePlan(array_replace($settings, ['networkKillSwitch' => false]), fallback: true);
 checkDnsPlan(str_contains($unchecked[Resolver::COMBINED_FALLBACK_PORT], "\nserver=9.9.9.9@192.0.2.9\n") &&
     !isset($unchecked[$combinedPort]), 'Unchecked Whole-Network coverage can retain explicit WAN DNS fallback.');
 
-$scoped = new ReflectionMethod(Resolver::class, 'scopedListenerPlan');
 $tailnet = array_replace($settings, ['scope' => 'tailscale', 'interfaces' => ['tailscale0'], 'smartInterfaces' => ['tailscale0']]);
 $localOnly = $routed + ['scope' => 'local'];
 $tailnetOnly = ['id' => 'remote', 'profile' => 'video', 'domains' => ['remote.example.net'], 'scope' => 'tailscale'];
