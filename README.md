@@ -51,10 +51,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.117** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.118** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.117.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.117/scripts/install.sh && sha256 -c 162863bb4ea68901b7fee8e4a57c855dd15bf952b218148e68853cf9e4e95d83 /tmp/blankvpn-install-0.8.117.sh && sh /tmp/blankvpn-install-0.8.117.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.118.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.118/scripts/install.sh && sha256 -c 07c47a7cb511c6b1aa77dab96af12737dbfcae65aab35fd44a012c5fa54710e0 /tmp/blankvpn-install-0.8.118.sh && sh /tmp/blankvpn-install-0.8.118.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -63,7 +63,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require `dnsmasq`, `php85-curl`, `python313`, and `os-tor` to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.117 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.117), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.118 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.118), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -347,7 +347,9 @@ Use **Test** beside an active device rule with a base server. The **Ping** colum
 
 Open **Local Network** for LAN and VLAN clients, or **Tailscale Network** for peers using the OPNsense exit node. Each page has its own saved coverage, base server, and Kill Switch. **Whole-Network coverage** applies to every client on the selected local interfaces or to all peers forwarding through the exit node. Choose **Whole-Network + Multi-Path**, select a **Base server**, click **Save**, then **Enable VPN**. Every client in that scope is covered, including clients still missing from the device list. For one device or Tailscale peer, choose **Base VPN + Multi-Path** in its device rule. Set each service's exit under **Multi-Path Settings**. For example, set Chicago as the base, Korea for Netflix and Hong Kong for Disney+. Unmatched IPv4 traffic and ordinary DNS use Chicago. Connected local networks and router access are still governed by your OPNsense rules.
 
-For an iPhone using the R86S as its **Tailscale exit node**, with ordinary traffic on the R86S WAN and YouTube on a Mysterium Trinidad server, use **Multi-Path** on the iPhone’s Tailscale peer rule and leave its Kill Switch off. In **Multi-Path Settings**, choose the **YouTube** preset and set its destination to the saved Trinidad server. Enable Tailscale routing in Blank VPN. Choose **Base VPN + Multi-Path** only when a saved VPN should carry the ordinary traffic. The iPhone must select the R86S as its Tailscale exit node and send ordinary DNS through the router; traffic that never reaches OPNsense cannot match these rules. After saving, reopen YouTube so new DNS lookups and connections receive the rule.
+For an iPhone using the R86S as its **Tailscale exit node**, with ordinary traffic on the R86S WAN and YouTube on a Mysterium Trinidad server, use **Multi-Path** on the iPhone’s Tailscale peer rule. In **Multi-Path Settings**, choose the **YouTube** preset and set its destination to the saved Trinidad server. Enable Tailscale routing in Blank VPN. Choose **Base VPN + Multi-Path** only when a saved VPN should carry the ordinary traffic. The iPhone must select the R86S as its Tailscale exit node and send ordinary DNS through the router; traffic that never reaches OPNsense cannot match these rules. After saving, reopen YouTube so new DNS lookups and connections receive the rule.
+
+Multi-Path without a base server uses normal internet for unmatched traffic, so its Kill Switch cannot be enabled. Choose a base server to use Multi-Path with a Kill Switch. This applies to Local and Tailscale device rules and Whole-Network coverage. Existing saved rules with a no-base Kill Switch remain protected until edited; saving one requires choosing a base server or turning the Kill Switch off.
 
 Every Multi-Path list applies to all devices using Multi-Path, whether they reach the router through local Wi-Fi or Tailscale. When the same phone alternates between them, give both its local device and Tailscale peer a Multi-Path routing mode. Existing lists with an older Local-only or Tailscale-only setting become global on upgrade. Confirm the chosen exit with a fresh connection and the route test; choosing a country does not guarantee a streaming service will omit ads.
 
