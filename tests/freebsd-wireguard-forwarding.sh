@@ -310,14 +310,18 @@ test "$(jexec "$router" wg show "$router_wg" public-key)" = "$router_key"
 test "$(jexec "$router" wg show "$router_wg" endpoints | cut -f2)" = "$exit_underlay:$wireguard_port"
 check_forwarding
 echo 'The same WireGuard identity and relay passed forwarded TCP over alternate UDP port 53.'
-pf -k "$client_addr/32" >/dev/null
+if [ "$(freebsd-version -u | cut -d. -f1)" -ge 15 ]; then
+    pf -k "$client_addr/32" >/dev/null
+    pf -k nat -k "$client_addr/32" >/dev/null
+else
+    pf -M -k "$client_addr/32" >/dev/null
+fi
 if pf -ss | grep -Fq "$client_addr"; then
     echo 'The client state survived the source reset.' >&2
     exit 1
 fi
 if [ "$(freebsd-version -u | cut -d. -f1)" -ge 15 ]; then
-    pf -k nat -k "$client_addr/32" >/dev/null
     echo 'Client-source and pre-NAT state resets completed inside the isolated PF router.'
 else
-    echo 'Client-source state reset completed inside the isolated FreeBSD 14 PF router.'
+    echo 'Client-source and opposite-interface state resets completed inside the isolated FreeBSD 14 PF router.'
 fi
