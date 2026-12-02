@@ -308,9 +308,43 @@ final class SmartRouting
     public static function table(array $service): string
     {
         if (!empty($service['managed']) && self::hasDomains($service['domains'])) {
-            return self::tableName('bvs_', [], [$service['id'], (string)$service['profile'], ChinaRules::digest()]);
+            return self::tableName('bvs_', [], [$service['id'], ChinaRules::digest()]);
         }
-        return self::tableName('bvs_', self::domainEntries($service['domains']), [$service['id'], $service['profile']]);
+        return self::tableName('bvs_', self::domainEntries($service['domains']), [$service['id']]);
+    }
+
+    /** Carry DNS-learned addresses forward when upgrading from exit-specific tables. */
+    public static function migrateLegacyLearnedTables(array $settings, array $services, array $routes): void
+    {
+        $active = self::forwardServices($settings, $services);
+        if ($active === []) {
+            return;
+        }
+        $stats = self::learnedTableStats();
+        foreach ($active as $service) {
+            if (!self::hasDomains($service['domains'])) {
+                continue;
+            }
+            $current = self::table($service);
+            if (empty($stats[$current]['referenced'])) {
+                continue;
+            }
+            foreach (array_unique([...array_keys($routes), (string)$service['profile']]) as $profile) {
+                $legacy = !empty($service['managed'])
+                    ? self::tableName('bvs_', [], [$service['id'], $profile, ChinaRules::digest()])
+                    : self::tableName('bvs_', self::domainEntries($service['domains']), [$service['id'], $profile]);
+                if ($legacy === $current || empty($stats[$legacy]['count'])) {
+                    continue;
+                }
+                Resolver::command(['/sbin/pfctl', '-t', $legacy, '-T', 'expire', (string)self::TABLE_MAX_AGE]);
+                $raw = Resolver::command(['/sbin/pfctl', '-t', $legacy, '-T', 'show']);
+                $addresses = array_values(array_unique(array_filter(array_map('trim', explode("\n", $raw)),
+                    static fn (string $ip): bool => filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) !== false)));
+                foreach (array_chunk($addresses, self::MAX_ADDRESS_TEST_BATCH) as $batch) {
+                    Resolver::command(['/sbin/pfctl', '-t', $current, '-T', 'add', ...$batch]);
+                }
+            }
+        }
     }
 
     public static function addressTable(array $service): string
