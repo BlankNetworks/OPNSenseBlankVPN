@@ -2111,7 +2111,8 @@
                         + (killSwitch ? 'If a Multi-Path server goes offline, only its destinations are blocked. If the base server goes offline, only default traffic is blocked. Bypass is unavailable while the Kill Switch is on.'
                             : 'Traffic assigned to the base server uses direct internet if it goes offline. Bypass uses direct internet.')
                     : 'Choose a base server for default traffic. Set destination overrides in Multi-Path.',
-                blocked: tailnet ? 'Internet is blocked for clients using the exit node.' : 'Internet is blocked on the selected LANs and VLANs.',
+                blocked: tailnet ? 'Internet and router Tor proxy access are blocked for clients using the exit node. Local network access remains available.'
+                    : 'Internet and router Tor proxy access are blocked on the selected LANs and VLANs. Local network access remains available.',
                 disabled: 'Devices use your normal OPNsense routing.'
             };
             field('coverage-note').textContent = network ? summary[mode] +
@@ -2959,7 +2960,8 @@
                 }
             }
             if (mode === 'blocked') {
-                notes.push('Internet is blocked for the assigned addresses. Approved local access follows your firewall rules.');
+                notes.push('Internet and router Tor proxy access are blocked for this device. Local network access follows your firewall rules.');
+                if (!tailnet) notes.push('Public IPv6 is blocked for this interface.');
             }
             if (killSwitch) {
                 notes.push(combined ? 'An offline Multi-Path server blocks only its matching destinations. An offline base server blocks internet.'
