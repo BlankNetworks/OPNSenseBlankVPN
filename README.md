@@ -51,10 +51,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.119** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.120** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.119.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.119/scripts/install.sh && sha256 -c c17b73a34a6fa7c8e56751759bb760a0aba80f69e0557bc5b3fa610b12322dfa /tmp/blankvpn-install-0.8.119.sh && sh /tmp/blankvpn-install-0.8.119.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.120.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.120/scripts/install.sh && sha256 -c 66cb2cc6c4eccb9f0ef992f7905d45f6aabc87c35148161556a7c19bdd75f3c2 /tmp/blankvpn-install-0.8.120.sh && sh /tmp/blankvpn-install-0.8.120.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -63,7 +63,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require `dnsmasq`, `php85-curl`, `python313`, and `os-tor` to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.119 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.119), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.120 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.120), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -400,7 +400,7 @@ Blank redirects client DNS over TCP/UDP port 53 to its selected resolver. With K
 2. Select the destination. Every list applies to local and Tailscale devices that use Multi-Path. You can leave the list unassigned and edit it later. An unassigned list adds no DNS or firewall rules. Edit any list to replace the domains from a file, change its exit, or download the editor contents as a text file.
 3. Choose **Multi-Path** under **Whole-Network coverage** on the **Local Network** or **Tailscale Network** page, or enable Multi-Path for selected local interfaces under **More routing options** and assign the Multi-Path mode to devices. Each device assigned Multi-Path uses the same destination lists, whether it is an iPhone, iPad, Mac, or Tailscale peer; its base server and Kill Switch remain that device's own settings. Use ordinary DNS on the managed interface. Restart the test application and refresh its DNS cache. Check the learned address count and confirm the expected path from the client.
 
-Use the **Destination** dropdown beside a saved list and choose **Save** to switch servers without editing its domains. Reopen the application or start a new connection and refresh its DNS cache to verify the change.
+Use the **Destination** dropdown beside a saved list and choose **Save** to switch servers without editing its domains. The list keeps its recently learned destination addresses across server changes; existing connections are reset so new ones use the selected route. Reopen the application or start a new connection and refresh its DNS cache to verify the change. Multi-Path can only classify destinations learned from DNS visible to the router or listed explicitly by IP. An application that uses encrypted DNS or cached addresses unknown to Blank VPN can still use its base route or WAN.
 
 Choose **Bypass (direct internet)** to use the router’s ISP WAN for matching destinations when the device’s applicable **Kill Switch** is off. Bypass takes priority over overlapping tunnel lists and its DNS uses Quad9 through the ISP WAN. A Kill Switch pauses Bypass. **Block internet** denies direct internet, the router's Tor SOCKS listener, and its Tailscale proxy path for the assigned device or network. Local LAN addresses remain available. Because iPhone IPv6 privacy addresses cannot be tied to one IPv4 reservation, a blocked LAN device also blocks public IPv6 for its whole interface. A separate local device deliberately acting as an internet proxy can still relay traffic; block local access too if that must be impossible. Cellular data and other networks on the client are outside the router's control. A matching address is blocked if the router cannot use a direct WAN gateway. A domain entry takes effect when Blank VPN & Proxy sees the client's ordinary DNS request and learns the answer. IP and CIDR entries apply immediately.
 
