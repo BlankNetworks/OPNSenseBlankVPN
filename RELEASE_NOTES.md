@@ -1,3 +1,9 @@
+## 0.8.121
+
+- Keep proxy client DNS inside the selected proxy while using two independent DNS-over-HTTPS resolvers. A reachable Trojan proxy could browse by IP but strand its Kill Switch protected clients because its sole Cloudflare DNS endpoint timed out. Existing active proxy slots restart once on upgrade to load the new DNS configuration.
+- Include a public A-record response from each proxy's own DNS listener in periodic health checks. A failed DNS path closes the protected route, and a failed proxy is checked again on the next maintenance minute for recovery.
+- Keep Tor's separate proxy DNS configuration unchanged.
+
 ## 0.8.120
 
 - Keep each Multi-Path domain list's learned destination table when switching its VPN or proxy server. Previously a server switch started an empty table, so cached app connections could leave through the base route or WAN until DNS learned those addresses again.

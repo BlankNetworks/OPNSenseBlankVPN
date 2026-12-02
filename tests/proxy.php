@@ -341,8 +341,21 @@ assertProxy($ssConfig['mihomo']['dns']['default-nameserver'] === ['tls://1.1.1.1
     $ssConfig['mihomo']['dns']['proxy-server-nameserver'] === ['tls://1.1.1.1', 'tls://9.9.9.9'],
     'Resolve proxy endpoints only with encrypted, IP-literal DNS bootstrap servers.');
 assertProxy($ssConfig['mihomo']['dns']['ipv6'] === false &&
-    $ssConfig['mihomo']['dns']['nameserver'] === ['https://1.1.1.1/dns-query#blankvpn-upstream'],
-    'Do not offer unsupported client IPv6 answers, and resolve client DNS through the selected proxy.');
+    $ssConfig['mihomo']['dns']['nameserver'] === [
+        'https://9.9.9.9/dns-query#blankvpn-upstream',
+        'https://8.8.8.8/dns-query#blankvpn-upstream'
+    ],
+    'Do not offer unsupported client IPv6 answers, and keep independent client DNS upstreams inside the proxy.');
+$dnsResponse = new ReflectionMethod(ProxyRuntime::class, 'clientDnsResponseOk');
+$dnsId = "\x12\x34";
+$dnsHeader = $dnsId . pack('n5', 0x8180, 1, 1, 0, 0);
+assertProxy($dnsResponse->invoke(null, $dnsHeader, "\x12\x35") === false,
+    'A proxy DNS health response must match the outstanding query ID.');
+assertProxy($dnsResponse->invoke(null, $dnsHeader, $dnsId) &&
+    !$dnsResponse->invoke(null, $dnsId . pack('n5', 0x8182, 1, 1, 0, 0), $dnsId) &&
+    !$dnsResponse->invoke(null, $dnsId . pack('n5', 0x8180, 1, 0, 0, 0), $dnsId) &&
+    !$dnsResponse->invoke(null, $dnsId . pack('n5', 0x0100, 1, 1, 0, 0), $dnsId),
+    'Proxy health must reject SERVFAIL, empty answers and packets that are not DNS responses.');
 $xray = ProxyRuntime::configuration($route, proxyNode($vless));
 assertProxy($xray['adapter']['inbounds'][0]['listen'] === '127.0.0.1' &&
     $xray['adapter']['outbounds'][0]['protocol'] === 'vless' &&

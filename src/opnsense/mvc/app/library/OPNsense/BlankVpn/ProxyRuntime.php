@@ -30,7 +30,7 @@ final class ProxyRuntime
         return false;
     }
 
-    private const CONFIG_VERSION = 4;
+    private const CONFIG_VERSION = 5;
     private const RETRY_LIMIT = 900;
     private const STATUS_FILE = 'proxy-status.json';
     private const PROBE_TARGETS = [
@@ -258,7 +258,14 @@ final class ProxyRuntime
                     'ipv6' => false, 'enhanced-mode' => 'redir-host',
                     'default-nameserver' => ['tls://1.1.1.1', 'tls://9.9.9.9'],
                     'proxy-server-nameserver' => ['tls://1.1.1.1', 'tls://9.9.9.9'],
-                    'nameserver' => ['https://1.1.1.1/dns-query#blankvpn-upstream']
+                    // Client DNS must stay inside the selected proxy. One DoH host can be
+                    // unreachable from a particular exit while HTTPS browsing still works.
+                    'nameserver' => ($node['provider'] ?? '') === 'tor'
+                        ? ['https://1.1.1.1/dns-query#blankvpn-upstream']
+                        : [
+                            'https://9.9.9.9/dns-query#blankvpn-upstream',
+                            'https://8.8.8.8/dns-query#blankvpn-upstream'
+                        ]
                 ]
             ]
         ];
@@ -478,7 +485,34 @@ final class ProxyRuntime
         if (!self::ready($route)) {
             return ['reachable' => false, 'detail' => 'The proxy tunnel is not running.'];
         }
+        if (!self::clientDnsReady((int)$route['proxyDns'])) {
+            return ['reachable' => false, 'detail' => 'The proxy tunnel is running, but its client DNS could not resolve a public address.'];
+        }
         return self::probeSocks($route['socksPort']);
+    }
+
+    private static function clientDnsReady(int $port): bool
+    {
+        $socket = @stream_socket_client('udp://127.0.0.1:' . $port, $errno, $error, 1);
+        if ($socket === false) {
+            return false;
+        }
+        try {
+            stream_set_timeout($socket, 3);
+            $id = random_bytes(2);
+            $query = $id . pack('n5', 0x0100, 1, 0, 0, 0) . "\x07example\x03com\0" . pack('n2', 1, 1);
+            $response = @fwrite($socket, $query) === strlen($query) ? @fread($socket, 512) : false;
+            return is_string($response) && self::clientDnsResponseOk($response, $id);
+        } finally {
+            fclose($socket);
+        }
+    }
+
+    private static function clientDnsResponseOk(string $response, string $id): bool
+    {
+        return strlen($response) >= 12 && substr($response, 0, 2) === $id &&
+            (ord($response[2]) & 0x80) !== 0 && (ord($response[3]) & 0x0f) === 0 &&
+            unpack('n', substr($response, 6, 2))[1] > 0;
     }
 
     private static function testSocks(int $port, array $node): array

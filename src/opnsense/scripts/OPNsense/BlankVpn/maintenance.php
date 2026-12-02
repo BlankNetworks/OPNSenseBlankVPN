@@ -230,7 +230,7 @@ try {
                     } elseif (($profile['kind'] ?? '') === 'proxy') {
                         if ($profile['slot'] % 4 !== (int)gmdate('i') % 4 &&
                             isset($runningProxySet[$id], $previousProxySet[$id]) &&
-                            empty($old[$id]['onDemand'])) {
+                            empty($old[$id]['onDemand']) && ($old[$id]['reachable'] ?? true) !== false) {
                             continue;
                         }
                         $probe = ProxyRuntime::probe($profile);
