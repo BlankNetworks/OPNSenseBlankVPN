@@ -318,6 +318,11 @@
             return element;
         }
 
+        function revealEditor(section, focusTarget) {
+            focusTarget.focus({preventScroll: true});
+            section.scrollIntoView?.({block: 'start'});
+        }
+
         function nameEditor(row, name, id, action, render, onSave, renderDetails = null) {
             const edit = button('Edit', () => {
                 state.nameEditor = {id, action, draft: name};
@@ -2040,7 +2045,11 @@
                     }
                 }, 'Test ' + group.name));
                 row.append(testResult);
-                row.append(button('Edit', () => { state.groupDraft = {id: group.id, name: group.name, members: [...group.members]}; renderGroups(); }));
+                row.append(button('Edit', () => {
+                    state.groupDraft = {id: group.id, name: group.name, members: [...group.members]};
+                    renderGroups();
+                    revealEditor(byId('group-editor-title'), byId('group-name'));
+                }));
                 row.append(button('Remove', () => void mutate(null, () => api('removeGroup', {id: group.id}),
                     'Group removed.', () => {
                         state.groups = state.groups.filter((saved) => saved.id !== group.id);
@@ -2416,7 +2425,7 @@
             byId('download-domains').disabled = !service;
             byId('cancel-service').hidden = !service;
             if (service) {
-                byId('service-name').focus();
+                revealEditor(byId('service-form'), byId('service-name'));
             }
         }
 
@@ -3095,7 +3104,7 @@
             }
             byId('network-device-note').textContent = notes.join(' ');
             byId('network-device').hidden = false;
-            name.focus();
+            revealEditor(byId('network-device'), name);
         }
 
         function openAssignment(assignment = null, kind = 'lan', discovered = null) {
@@ -3145,7 +3154,7 @@
             updateFailure();
             byId('backup').value = assignment?.backup || '';
             byId('remove-assignment').hidden = !assignment;
-            byId('assignment-title').focus();
+            revealEditor(byId('assignment'), byId('assignment-title'));
         }
 
         async function mutate(control, operation, success, onSuccess, recover) {

@@ -1,3 +1,7 @@
+## 0.8.125
+
+- Bring the relevant editor into view when Edit opens a device rule, device name, saved server group, or Multi-Path list. The editor is ready for typing without searching the page.
+
 ## 0.8.124
 
 - Local and Tailscale device server menus start with one `Local ISP (No VPN or Proxy)` choice, followed by `Block internet`, saved servers, and groups. Remove the duplicate `Choose a server` row without changing the saved routing modes.
