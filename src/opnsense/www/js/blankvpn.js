@@ -28,6 +28,23 @@
                 delete control.dataset.previousChecked;
             }
         }
+
+        function limitKillSwitchToBase(control, allowed, required = false) {
+            if (!allowed) {
+                requireKillSwitch(control, false);
+                if (control.dataset.basePreviousChecked === undefined) {
+                    control.dataset.basePreviousChecked = String(control.checked);
+                }
+                control.checked = false;
+            } else {
+                if (control.dataset.basePreviousChecked !== undefined) {
+                    control.checked = control.dataset.basePreviousChecked === 'true';
+                    delete control.dataset.basePreviousChecked;
+                }
+                requireKillSwitch(control, required);
+            }
+            control.disabled = !allowed || required;
+        }
         const insecureWebGui = window.location.protocol === 'http:';
         const bypassDestination = 'bypass';
         let serviceOrder = new Intl.Collator(undefined, {sensitivity: 'base', numeric: true});
@@ -899,7 +916,7 @@
             const multipath = ['multi', 'full_multi'].includes(assignment?.mode);
             const mode = blocked ? 'blocked' : multipath ? noRoute ? 'multi' : 'full_multi'
                 : noRoute ? 'disabled' : 'full';
-            const killSwitch = mode === 'full_multi' || (['full', 'multi'].includes(mode) &&
+            const killSwitch = mode === 'full_multi' || (mode === 'full' &&
                 (typeof requestedKillSwitch === 'boolean' ? requestedKillSwitch
                     : assignment ? (assignment.killSwitch ?? (assignment.failure === 'block')) === true
                         : mode === 'full'));
@@ -1290,17 +1307,17 @@
                         : server.value === noRouteServer ? (['multi', 'full_multi'].includes(assignment?.mode) ? 'multi' : 'disabled')
                             : ['multi', 'full_multi'].includes(assignment?.mode) ? 'full_multi' : 'full';
                     const required = selectedMode === 'full_multi';
-                    const available = ['full', 'multi'].includes(selectedMode);
+                    const available = selectedMode === 'full';
                     kill.disabled = !serverEditable || !available;
                     if (required) kill.checked = true;
-                    else if (!available) kill.checked = false;
+                    else if (!available) kill.checked = selectedMode === 'multi' &&
+                        assignment?.mode === 'multi' && savedKill && server.value === currentServer;
                     else if (typeof state.deviceKillDrafts.get(row.dataset.deviceKey) === 'boolean') {
                         kill.checked = state.deviceKillDrafts.get(row.dataset.deviceKey);
                     } else if (selectedMode === 'full' && !assignment) {
                         kill.checked = true;
                     } else {
-                        kill.checked = savedKill && selectedMode !== 'multi' ||
-                            (selectedMode === 'multi' && assignment?.mode === 'multi' && savedKill);
+                        kill.checked = savedKill;
                     }
                 };
                 updateKillAvailability();
@@ -1360,7 +1377,7 @@
                     const updateDraft = () => {
                         updateKillAvailability();
                         const serverChanged = serverEditable && server.value !== '' && server.value !== currentServer;
-                        const killChanged = serverEditable && !kill.disabled && kill.checked !== savedKill;
+                        const killChanged = serverEditable && kill.checked !== savedKill;
                         if (serverChanged) {
                             state.deviceServerDrafts.set(row.dataset.deviceKey, server.value);
                         } else {
@@ -2062,7 +2079,7 @@
             const baseServer = usesBaseServer(mode);
             const exit = field('network-profile');
             const kill = field('network-kill');
-            const supportsKillSwitch = baseServer || mode === 'multi';
+            const supportsKillSwitch = baseServer;
             if (!tailnet) {
                 const selected = checkedInterfaces('managed');
                 byId('device-options').hidden = network;
@@ -2071,13 +2088,14 @@
                 }
             }
             field('network-fields').hidden = !network;
-            field('network-kill-field').hidden = !network || !supportsKillSwitch;
-            kill.disabled = !network || !supportsKillSwitch;
+            field('network-kill-field').hidden = !network || !(supportsKillSwitch || mode === 'multi');
+            limitKillSwitchToBase(kill, network && supportsKillSwitch);
             const killSwitch = kill.checked;
             field('network-profile-label').textContent = combined ? 'Base server' : 'Saved server';
             field('network-profile-field').hidden = !network || !baseServer;
             field('network-backup-field').hidden = !network || !baseServer;
             exit.required = network && baseServer;
+            const saved = coverageSettings(tailnet);
             const summary = {
                 full: exit.value
                     ? 'Default traffic uses ' + profileName(exit.value) + (field('network-backup-profile').value
@@ -2085,9 +2103,7 @@
                         + (killSwitch ? ' The Kill Switch blocks internet if the server goes offline. Bypass is unavailable while the Kill Switch is on.'
                             : ' Traffic uses direct internet if the server goes offline.')
                     : 'Add a VPN or proxy server, then select it here.',
-                multi: 'Matching destinations use your Multi-Path servers. '
-                    + (killSwitch ? 'Only destinations with a working VPN or proxy can connect. Bypass is unavailable while the Kill Switch is on.'
-                        : 'Other traffic uses regular internet.'),
+                multi: 'Matching destinations use your Multi-Path servers. Other traffic uses regular internet. Choose a base server to enable Kill Switch.',
                 full_multi: exit.value
                     ? 'Default traffic uses ' + profileName(exit.value) + (field('network-backup-profile').value
                         ? ', then ' + profileName(field('network-backup-profile').value) + ' if the first server fails.' : '.')
@@ -2098,10 +2114,11 @@
                 blocked: tailnet ? 'Internet is blocked for clients using the exit node.' : 'Internet is blocked on the selected LANs and VLANs.',
                 disabled: 'Devices use your normal OPNsense routing.'
             };
-            field('coverage-note').textContent = network ? summary[mode]
+            field('coverage-note').textContent = network ? summary[mode] +
+                (mode === 'multi' && saved?.networkMode === 'multi' && saved?.networkKillSwitch
+                    ? ' Existing saved Kill Switch protection remains active until you save these settings.' : '')
                 : tailnet ? 'Unassigned Tailscale peers use the local ISP with no VPN or proxy, subject to OPNsense firewall rules. Assign individual rules below.'
                     : 'Select the interfaces to manage, then assign routing rules to individual LAN devices below.';
-            const saved = coverageSettings(tailnet);
             const ipv6Interfaces = list(saved?.killSwitchIpv6Interfaces).map(networkName);
             const unboundInterfaces = list(saved?.killSwitchUnboundInterfaces).map(networkName);
             const active = Object.entries(saved?.networkRouting || {}).map(([id, route]) =>
@@ -2902,10 +2919,9 @@
             byId('profile-field').hidden = !baseServer;
             byId('profile').required = baseServer;
             const kill = byId('device-kill');
-            const supportsKillSwitch = baseServer || mode === 'multi';
-            byId('device-kill-field').hidden = !supportsKillSwitch;
-            kill.disabled = !supportsKillSwitch || combined;
-            requireKillSwitch(kill, combined);
+            const supportsKillSwitch = baseServer;
+            byId('device-kill-field').hidden = !(supportsKillSwitch || mode === 'multi');
+            limitKillSwitchToBase(kill, supportsKillSwitch, combined);
             const allowOnDemand = full && !tailnet;
             byId('device-on-demand-field').hidden = !allowOnDemand;
             byId('device-on-demand-note').hidden = !supportsKillSwitch;
@@ -2934,7 +2950,10 @@
             if (mode === 'multi' || combined) {
                 notes.push('Matching destinations use their Multi-Path servers.');
                 notes.push(combined ? 'Default traffic uses the base server.'
-                    : killSwitch ? 'Other internet traffic is blocked.' : 'Other traffic uses regular internet.');
+                    : 'Other traffic uses regular internet. Choose a base server to enable Kill Switch.');
+                if (mode === 'multi' && state.editing?.mode === 'multi' && state.editing?.killSwitch) {
+                    notes.push('The saved Kill Switch remains active until you save this rule.');
+                }
                 if (!state.services.some((service) => service.profile && service.profile !== bypassDestination)) {
                     notes.push('Assign a server to a list in Multi-Path Settings.');
                 }
