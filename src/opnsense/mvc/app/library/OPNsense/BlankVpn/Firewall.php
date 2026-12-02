@@ -296,6 +296,9 @@ final class Firewall
                 continue;
             }
             $local = $killSwitch || $mode === 'blocked' || $tailnet ? Policy::COMBINED_LOCAL_TABLE : Policy::LOCAL_TABLE;
+            if ($mode === 'blocked') {
+                self::registerBlockedProxyGuards($firewall, $id, $interface, $sources['inet'], $sources['inet6']);
+            }
             if ($profile !== null) {
                 $firewall->registerFilterRule(Policy::PRIORITY + 10, self::stateOptions($profile, $tailnet) + [
                     'type' => 'pass', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => 'inet',
@@ -618,6 +621,7 @@ final class Firewall
                 'descr' => 'Blank VPN & Proxy device routing'
             ] + $rule;
             if ($mode === 'blocked') {
+                self::registerBlockedProxyGuards($firewall, $id, $interface, $ip, $ipv6);
                 self::registerProtectedPolicy($firewall, $id, $interface, $ip, $ipv6, false);
                 continue;
             }
@@ -832,6 +836,66 @@ final class Firewall
                     'from' => $source, 'to' => '<' . Policy::COMBINED_LOCAL_TABLE . '>',
                     'to_not' => true, 'quick' => true, 'label' => Policy::marker('kill_outage', $id . ':' . $family)
                 ]);
+            }
+        }
+    }
+
+    private static function registerBlockedProxyGuards(
+        Plugin $firewall,
+        string $id,
+        string $interface,
+        string $ip,
+        string $ipv6
+    ): void {
+        $torPort = self::torSocksPort();
+        foreach (['inet' => $ip, 'inet6' => $ipv6] as $family => $source) {
+            if ($source === '') {
+                continue;
+            }
+            $rule = [
+                'type' => 'block', 'direction' => 'in', 'interface' => $interface,
+                'ipprotocol' => $family, 'from' => $source, 'quick' => true
+            ];
+            $firewall->registerFilterRule(Policy::PRIORITY + 6, [
+                'to' => $family === 'inet' ? Policy::TAILSCALE_V4 : Policy::TAILSCALE_V6,
+                'label' => Policy::marker('blocked_tailnet', $id . ':' . $family),
+                'descr' => 'Blank VPN & Proxy blocked device cannot use Tailscale as a relay'
+            ] + $rule);
+            foreach (array_unique([$torPort, 19050]) as $port) {
+                $firewall->registerFilterRule(Policy::PRIORITY + 6, [
+                    'protocol' => 'tcp', 'to_port' => (string)$port,
+                    'label' => Policy::marker('blocked_proxy', $id . ':' . $family . ':' . $port),
+                    'descr' => 'Blank VPN & Proxy blocked device cannot use router proxy'
+                ] + $rule);
+            }
+        }
+    }
+
+    private static function torSocksPort(): int
+    {
+        if (class_exists(\OPNsense\Tor\General::class)) {
+            $configured = (int)(string)(new \OPNsense\Tor\General())->socks_listen_port;
+            if ($configured >= 1 && $configured <= 65535) {
+                return $configured;
+            }
+        }
+        return 9050;
+    }
+
+    private static function verifyBlockedProxyGuards(array $loaded, string $id, string $ip, string $ipv6): void
+    {
+        foreach (['inet' => $ip, 'inet6' => $ipv6] as $family => $source) {
+            if ($source === '') {
+                continue;
+            }
+            $markers = [Policy::marker('blocked_tailnet', $id . ':' . $family)];
+            foreach (array_unique([self::torSocksPort(), 19050]) as $port) {
+                $markers[] = Policy::marker('blocked_proxy', $id . ':' . $family . ':' . $port);
+            }
+            foreach ($markers as $marker) {
+                if (($loaded[$marker]['action'] ?? '') !== 'block') {
+                    throw new \RuntimeException('A Block Internet proxy guard did not load for ' . $id . '.');
+                }
             }
         }
     }
@@ -1531,6 +1595,9 @@ final class Firewall
                         }
                     }
                 }
+                if ($networkMode === 'blocked') {
+                    self::verifyBlockedProxyGuards($loaded, $id, 'any', 'any');
+                }
             }
         }
         $diagnostics = new Diagnostics();
@@ -1579,6 +1646,9 @@ final class Firewall
             if (($row['ip'] !== '' && $failClosed && ($guard['action'] ?? '') !== 'block') ||
                 (!empty($row['ipv6']) && $expectIpv6 && ($ipv6Guard['action'] ?? '') !== 'block')) {
                 throw new \RuntimeException('A per-IP fail-closed firewall guard is missing.');
+            }
+            if ($mode === 'blocked') {
+                self::verifyBlockedProxyGuards($loaded, $id, $row['ip'], $row['ipv6'] ?? '');
             }
         }
         foreach (Policy::killSwitchIpv6Interfaces($settings, $assignments) as $interface) {
