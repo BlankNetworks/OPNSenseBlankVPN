@@ -1,3 +1,7 @@
+## 0.8.124
+
+- Local and Tailscale device server menus start with one `Local ISP (No VPN or Proxy)` choice, followed by `Block internet`, saved servers, and groups. Remove the duplicate `Choose a server` row without changing the saved routing modes.
+
 ## 0.8.123
 
 - Add separate packages and signed update catalogs for OPNsense Community Edition 25.7 and 26.1 on FreeBSD 14, alongside 26.7 on FreeBSD 15. Each series has amd64 and aarch64 packages with its own PHP, Python, and Dnsmasq dependencies.

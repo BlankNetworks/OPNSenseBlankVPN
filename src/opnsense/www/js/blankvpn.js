@@ -421,7 +421,8 @@
         }
 
         function options(select, choices, placeholder, previous = select.value) {
-            select.replaceChildren(new Option(placeholder, ''));
+            select.replaceChildren();
+            if (placeholder !== null) select.append(new Option(placeholder, ''));
             const groups = new Map();
             for (const choice of choices) {
                 const option = new Option(choice.label, choice.value);
@@ -437,7 +438,8 @@
                 }
                 groups.get(choice.group).append(option);
             }
-            select.value = choices.some((choice) => choice.value === previous) ? previous : '';
+            select.value = choices.some((choice) => choice.value === previous) ? previous
+                : placeholder === null ? (choices[0]?.value || '') : '';
         }
 
         function providerName(profile) {
@@ -1254,12 +1256,12 @@
                 const server = document.createElement('select');
                 server.className = 'form-control bv-device-server';
                 server.setAttribute('aria-label', 'Server for ' + name);
-                const currentServer = networkDraft ? (usesBaseServer(policy?.networkMode) ? policy.networkProfile : '')
+                const currentServer = networkDraft ? (usesBaseServer(policy?.networkMode) ? policy.networkProfile
+                    : policy?.networkMode === 'blocked' ? blockServer : noRouteServer)
                     : assignment && usesBaseServer(assignment.mode) ? assignment.profile
                         : assignment?.mode === 'blocked' ? blockServer
-                            : assignment && ['default', 'disabled', 'multi'].includes(assignment.mode) ? noRouteServer : '';
-                const choices = [{value: noRouteServer, label: assignment?.mode === 'multi'
-                    ? 'No base server · Multi-Path' : 'No VPN or Proxy · local ISP'},
+                            : noRouteServer;
+                const choices = [{value: noRouteServer, label: 'Local ISP (No VPN or Proxy)'},
                     {value: blockServer, label: 'Block internet'}, ...routingServers().map(exitChoice)];
                 if (currentServer && !choices.some((choice) => choice.value === currentServer)) {
                     choices.push({value: currentServer, label: 'Unavailable · ' + profileName(currentServer)});
@@ -1269,8 +1271,7 @@
                 if (drafted && selectedServer !== drafted) {
                     state.deviceServerDrafts.delete(row.dataset.deviceKey);
                 }
-                options(server, choices, networkDraft ? 'Whole-Network policy'
-                    : assignment?.mode === 'multi' ? 'Choose a server' : 'Choose a server or No VPN or Proxy', selectedServer);
+                options(server, choices, null, selectedServer);
                 const serverEditable = state.canManage && !networkDraft && !paused && canUseInterface &&
                     (!assignment || ['full', 'multi', 'full_multi', 'default', 'disabled', 'blocked'].includes(assignment.mode)) &&
                     (assignment || (device && ip && !device.addressConflict &&

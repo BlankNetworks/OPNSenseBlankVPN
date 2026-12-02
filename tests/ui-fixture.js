@@ -697,6 +697,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             expectedDeviceColumns, 'Local and Tailscale device tables must share the requested columns.');
     }
     const initialRule = bv('device-list').querySelector('[aria-label="Edit <b>Device rule</b>"]').closest('tr');
+    for (const table of [bv('device-list'), bv('tailnet-device-list')]) {
+        const choices = [...table.querySelector('.bv-device-server').options];
+        assert(choices[0]?.textContent === 'Local ISP (No VPN or Proxy)' &&
+            choices[1]?.textContent === 'Block internet' &&
+            !choices.some(option => option.textContent === 'Choose a server'),
+        'Local and Tailscale server menus must begin with one Local ISP choice, then Block internet.');
+    }
     assert(initialRule.cells[3].querySelector('select[aria-label="Server for <b>Device rule</b>"]') &&
         initialRule.cells[5].querySelector('input[type="checkbox"][aria-label="Kill Switch for <b>Device rule</b>"]') &&
         [...initialRule.cells[6].querySelectorAll('button')].slice(0, 3).map(control => control.textContent).join(',') ===
@@ -2798,8 +2805,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             request.data.mode === 'multi' && request.data.profile === '' && request.data.killSwitch === false) &&
         rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104').querySelector('.bv-device-server').value === '__blankvpn_no_route__' &&
         [...rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104').querySelector('.bv-device-server').options]
-            .filter(option => option.textContent === 'No base server · Multi-Path').length === 1,
-        'A Tailscale Multi-Path device must keep its rules and show No base server only once.');
+            .filter(option => option.textContent === 'Local ISP (No VPN or Proxy)').length === 1,
+        'A Tailscale Multi-Path device must keep its rules and show Local ISP only once.');
     const peerNoBaseKill = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104')
         .cells[5].querySelector('input[type="checkbox"]');
     assert(peerNoBaseKill.disabled && !peerNoBaseKill.checked,
