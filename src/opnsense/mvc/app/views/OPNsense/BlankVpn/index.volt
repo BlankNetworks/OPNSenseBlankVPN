@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.115" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.115" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.116" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.116" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -233,12 +233,13 @@
                 </form>
                 <div id="bv-openvpn-setup" hidden>
                     <h4>OpenVPN client</h4>
-                    <p class="text-muted">Upload your provider's .ovpn client profile. Enter its VPN credentials and tunnel DNS if the file does not contain DNS. Blank VPN saves it as a selectable VPN server.</p>
+                    <p class="text-muted">Upload a provider profile to add a selectable VPN server. Use the manual form below if you do not have a .ovpn file.</p>
                     <form id="bv-openvpn-upload">
-                        <div class="bv-fields">
+                        <h5>Upload a profile</h5>
+                        <div class="bv-fields bv-openvpn-fields">
                             <label>VPN service<select id="bv-ovpn-upload-provider" class="form-control"></select></label>
                             <label>Tunnel name<input id="bv-ovpn-upload-name" type="text" maxlength="64" class="form-control" required></label>
-                            <label>OpenVPN profile (.ovpn)<input id="bv-ovpn-upload-file" type="file" accept=".ovpn,.conf,.txt" class="form-control" required></label>
+                            <label class="bv-openvpn-wide">OpenVPN profile (.ovpn)<input id="bv-ovpn-upload-file" type="file" accept=".ovpn,.conf,.txt" class="form-control" required></label>
                             <label>VPN username<input id="bv-ovpn-upload-username" type="text" maxlength="256" autocomplete="username" class="form-control"></label>
                             <label>VPN password<input id="bv-ovpn-upload-password" type="password" maxlength="1024" autocomplete="new-password" class="form-control"></label>
                             <label>Tunnel IPv4 DNS<input id="bv-ovpn-upload-dns" type="text" maxlength="64" placeholder="Provider DNS, if absent from file" class="form-control"></label>
@@ -250,15 +251,22 @@
                     <details id="bv-openvpn-manual">
                         <summary class="bv-disclosure-link">Configure OpenVPN manually</summary>
                         <form id="bv-openvpn-manual-form">
-                            <div class="bv-fields">
+                            <h5>Connection</h5>
+                            <div class="bv-fields bv-openvpn-fields">
                                 <label>VPN service<select id="bv-ovpn-provider" class="form-control"></select></label>
                                 <label>Tunnel name<input id="bv-ovpn-name" type="text" maxlength="64" class="form-control" required></label>
                                 <label>Server hostname or IPv4<input id="bv-ovpn-host" type="text" maxlength="253" class="form-control" required></label>
                                 <label>Server port<input id="bv-ovpn-port" type="number" min="1" max="65535" value="1194" class="form-control" required></label>
                                 <label>Transport<select id="bv-ovpn-proto" class="form-control"><option value="udp4">UDP IPv4</option><option value="tcp4">TCP IPv4</option></select></label>
                                 <label>Tunnel IPv4 DNS<input id="bv-ovpn-dns" type="text" maxlength="64" class="form-control" required></label>
+                            </div>
+                            <h5>Authentication</h5>
+                            <div class="bv-fields bv-openvpn-fields">
                                 <label>VPN username<input id="bv-ovpn-username" type="text" maxlength="256" autocomplete="username" class="form-control"></label>
                                 <label>VPN password<input id="bv-ovpn-password" type="password" maxlength="1024" autocomplete="new-password" class="form-control"></label>
+                            </div>
+                            <h5>Advanced connection options</h5>
+                            <div class="bv-fields bv-openvpn-fields">
                                 <label>TLS key mode<select id="bv-ovpn-tls-mode" class="form-control"><option value="">None</option><option value="crypt">tls-crypt</option><option value="auth">tls-auth (client direction 1)</option><option value="crypt-v2">tls-crypt-v2</option></select></label>
                                 <label>Server certificate name (optional)<input id="bv-ovpn-verify" type="text" maxlength="255" class="form-control"></label>
                                 <label>Authentication digest (optional)<input id="bv-ovpn-auth" type="text" maxlength="64" placeholder="SHA256" class="form-control"></label>
@@ -269,10 +277,13 @@
                                 <label>Keepalive interval (seconds)<input id="bv-ovpn-keepalive-interval" type="number" min="1" max="3600" value="10" class="form-control" required></label>
                                 <label>Keepalive timeout (seconds)<input id="bv-ovpn-keepalive-timeout" type="number" min="2" max="7200" value="60" class="form-control" required></label>
                             </div>
-                            <label>CA certificate (PEM)<textarea id="bv-ovpn-ca" maxlength="32768" rows="5" spellcheck="false" class="form-control bv-config-text" required></textarea></label>
-                            <label>Client certificate (PEM, if required)<textarea id="bv-ovpn-cert" maxlength="32768" rows="4" spellcheck="false" class="form-control bv-config-text"></textarea></label>
-                            <label>Client private key (PEM, if required)<textarea id="bv-ovpn-key" maxlength="32768" rows="4" spellcheck="false" class="form-control bv-config-text"></textarea></label>
-                            <label>TLS key (if required)<textarea id="bv-ovpn-tls-key" maxlength="32768" rows="4" spellcheck="false" class="form-control bv-config-text"></textarea></label>
+                            <h5>Certificates and keys</h5>
+                            <div class="bv-openvpn-keys">
+                                <label>CA certificate (PEM)<textarea id="bv-ovpn-ca" maxlength="32768" rows="5" spellcheck="false" class="form-control bv-config-text" required></textarea></label>
+                                <label>Client certificate (PEM, if required)<textarea id="bv-ovpn-cert" maxlength="32768" rows="4" spellcheck="false" class="form-control bv-config-text"></textarea></label>
+                                <label>Client private key (PEM, if required)<textarea id="bv-ovpn-key" maxlength="32768" rows="4" spellcheck="false" class="form-control bv-config-text"></textarea></label>
+                                <label>TLS key (if required)<textarea id="bv-ovpn-tls-key" maxlength="32768" rows="4" spellcheck="false" class="form-control bv-config-text"></textarea></label>
+                            </div>
                             <p class="text-muted">Use the VPN service's OpenVPN credentials, not its website password unless the service says they are the same. Server certificate verification is always enabled. Routing stays under Blank VPN control.</p>
                             <button type="submit" class="btn btn-primary">Save OpenVPN client</button>
                         </form>
@@ -928,6 +939,7 @@
         </section>
         <section id="bv-system-updates" class="bv-panel" aria-labelledby="bv-update-title" hidden>
             <h2 id="bv-update-title">Package updates</h2>
+            <p class="text-muted">Check the signed Blank Networks repository and install an update over this package. Saved settings stay on the router.</p>
             <p id="bv-update-status" role="status"></p>
             <div class="bv-actions">
                 <button type="button" id="bv-update-check" class="btn btn-default" disabled>Check for update</button>

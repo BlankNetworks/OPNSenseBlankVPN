@@ -255,6 +255,67 @@
     border-top: 1px solid var(--bv-line);
 }
 
+.blankvpn #bv-openvpn-setup {
+    max-width: 60rem;
+}
+
+.blankvpn #bv-openvpn-setup > p {
+    max-width: 48rem;
+}
+
+.blankvpn #bv-openvpn-upload,
+.blankvpn #bv-openvpn-manual {
+    margin-top: 1rem;
+    padding: 1rem;
+    border: 1px solid var(--bv-line);
+    border-radius: .55rem;
+}
+
+.blankvpn #bv-openvpn-setup h5 {
+    margin: .25rem 0 .5rem;
+    font-weight: 650;
+}
+
+.blankvpn #bv-openvpn-manual h5:not(:first-child) {
+    margin-top: 1.5rem;
+}
+
+.blankvpn .bv-openvpn-fields {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: .8rem 1.25rem;
+}
+
+.blankvpn .bv-openvpn-fields > label,
+.blankvpn .bv-openvpn-keys > label {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+.blankvpn .bv-openvpn-fields .form-control,
+.blankvpn .bv-openvpn-keys .form-control {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    box-sizing: border-box;
+}
+
+.blankvpn .bv-openvpn-wide {
+    grid-column: 1 / -1;
+}
+
+.blankvpn .bv-openvpn-keys {
+    display: grid;
+    gap: .75rem;
+    margin: .85rem 0;
+}
+
+@media (max-width: 767px) {
+    .blankvpn .bv-openvpn-fields {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
 .blankvpn .bv-relay-heading h4 {
     margin: 0;
 }

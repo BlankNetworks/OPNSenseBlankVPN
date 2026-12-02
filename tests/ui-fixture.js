@@ -555,10 +555,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('tor-lan-status').textContent === 'Disabled', 'LAN SOCKS access must be removable.');
     document.querySelector('[data-bv-section="groups"]').click();
     await wait();
-    assert([...bv('group-vpn-list').querySelectorAll('[data-group-choice]')].some(item => item.value === 'proxy-tor-node') &&
-        ![...bv('group-proxy-list').querySelectorAll('[data-group-choice]')].some(item => item.value === 'proxy-tor-node'),
-        'Tor must appear as a route in VPN groups, not in Proxy Login groups.');
-    assert(bv('group-vpn-list').textContent.includes('Tor network (Tor)'), 'Tor routes need a clear Group Lists label.');
+    assert(![...document.querySelectorAll('#bv-group-vpn-list [data-group-choice], #bv-group-proxy-list [data-group-choice]')]
+        .some(item => item.value === 'proxy-tor-node'),
+        'Tor must remain an independent route outside Group Lists.');
     bv('tor-host').click();
     assert(!bv('tor-host-fields').hidden, 'Exit hosting settings must be visible only when selected.');
     bv('tor-nickname').value = 'TestExit';
@@ -2126,6 +2125,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('ovpn-upload-provider').value === 'openvpn' && bv('ovpn-provider').value === 'openvpn' &&
         bv('ovpn-upload-file').accept.includes('.ovpn'), 'OpenVPN must show upload first and the manual form second.');
     bv('openvpn-manual').open = true;
+    for (const grid of bv('openvpn-setup').querySelectorAll('.bv-openvpn-fields')) {
+        const labels = [...grid.children];
+        for (const label of labels) {
+            const field = label.querySelector('.form-control');
+            const outer = label.getBoundingClientRect();
+            const inner = field.getBoundingClientRect();
+            assert(inner.left >= outer.left - 1 && inner.right <= outer.right + 1 &&
+                outer.left >= 0 && outer.right <= document.documentElement.clientWidth + 1,
+                'OpenVPN fields must fit their labels and the visible screen.');
+        }
+        for (let i = 0; i < labels.length; i++) {
+            const a = labels[i].getBoundingClientRect();
+            for (let j = i + 1; j < labels.length; j++) {
+                const b = labels[j].getBoundingClientRect();
+                assert(a.right <= b.left + 1 || b.right <= a.left + 1 ||
+                    a.bottom <= b.top + 1 || b.bottom <= a.top + 1,
+                    'OpenVPN labels must not overlap.');
+            }
+        }
+    }
     bv('ovpn-provider').value = 'proton';
     bv('ovpn-name').value = 'Proton OpenVPN test';
     bv('ovpn-host').value = 'vpn.example.net';

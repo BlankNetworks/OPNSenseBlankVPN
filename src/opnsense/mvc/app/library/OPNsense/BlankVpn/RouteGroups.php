@@ -59,6 +59,9 @@ final class RouteGroups
                 throw new DomainException('A group contains a duplicate or unavailable server. Refresh the list and try again.');
             }
             $route = $routes[$member];
+            if (($route['node'] ?? '') === ProxyCatalog::torId()) {
+                throw new DomainException('Tor is an independent route and cannot be added to a server group.');
+            }
             if (!SmartRouting::canResolve($route)) {
                 throw new DomainException('Every VPN server in a routing group must have an IPv4 DNS resolver.');
             }

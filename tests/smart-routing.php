@@ -210,7 +210,7 @@ namespace {
     use OPNsense\BlankVpn\SmartRouting;
     use OPNsense\Firewall\Plugin;
 
-    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
+    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
         require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/' . $file . '.php';
     }
 
@@ -701,6 +701,15 @@ namespace {
     checkRouting(!isset($groupModel->groups) &&
         (RouteGroups::all($groupModel)[$groupId]['name'] ?? '') === 'USA',
         'Read groups from the OPNsense model even when magic-property isset reports false.');
+    $torGroupRejected = false;
+    try {
+        RouteGroups::validate('Tor group', ['proxy-tor'], [
+            'proxy-tor' => ['node' => ProxyCatalog::torId(), 'kind' => 'proxy']
+        ]);
+    } catch (\DomainException $error) {
+        $torGroupRejected = str_contains($error->getMessage(), 'independent route');
+    }
+    checkRouting($torGroupRejected, 'Tor cannot be saved as a Group Lists member.');
     $groupHealth = ['jp' => ['reachable' => false]];
     $groupRoute = RouteGroups::aliases($groupModel, $backupProfiles, $groupHealth, false, null, false)[$groupId] ?? [];
     $groupPolicies = $backupProfiles + [$groupId => $groupRoute];

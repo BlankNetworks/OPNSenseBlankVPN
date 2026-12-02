@@ -1,3 +1,9 @@
+## 0.8.116
+
+- Give OpenVPN upload and manual setup room to read and edit on narrow and wide screens. Group the manual connection, authentication, advanced, and certificate fields without changing saved tunnel behavior.
+- Keep Tor as an independent Local, Tailscale, or Multi-Path route. Omit it from Group Lists and reject new group membership on the router.
+- Clarify that Package updates checks the signed Blank Networks repository and installs over the current package while retaining router settings.
+
 ## 0.8.115
 
 - Add OpenVPN client setup in VPN Login. Upload a provider `.ovpn` profile first, or use the complete manual form for server, port, transport, provider DNS, credentials or client certificate, CA, TLS key, ciphers, certificate name, MTU, renegotiation, and keepalive. The selected VPN service appears with the saved server in routing lists.
