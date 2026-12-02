@@ -1,3 +1,9 @@
+## 0.8.119
+
+- Close a Block Internet bypass through the router's Tor SOCKS listener. Blocked Local, Tailscale, and Whole-Network rules now deny the router's Tor SOCKS port, its Tailscale SOCKS forward, and tailnet destinations before local exceptions; keep other local LAN addresses available.
+- Include blocked LAN devices in the interface-wide public IPv6 guard, since iPhone privacy IPv6 addresses cannot be tied to one IPv4 reservation. Verify the new proxy guards loaded before applying a routing change.
+- Clarify that router rules cannot stop a phone's cellular connection or a separate local device deliberately relaying internet traffic.
+
 ## 0.8.118
 
 - Disable the Kill Switch control when Multi-Path has no base server, for Local and Tailscale device and Whole-Network rules. The router rejects new no-base Multi-Path saves that request Kill Switch and keeps existing protected rules active until edited.
