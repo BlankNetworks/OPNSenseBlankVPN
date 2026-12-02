@@ -772,11 +772,14 @@ final class Operations
         }
         // A busy device can have thousands of states. Listing and killing them
         // one by one exceeds both the list limit and configd's action timeout.
-        // PF can close states for the exact client source and its pre-NAT form
-        // in two bounded commands, regardless of the global state table size.
+        // PF can close states for the exact client source in a bounded command,
+        // regardless of the global state table size. FreeBSD 15 also accepts
+        // the pre-NAT form; FreeBSD 14 treats "nat" as a hostname here.
         // This also resets existing local sessions for this one client.
         Resolver::command(['/sbin/pfctl', '-k', $network]);
-        Resolver::command(['/sbin/pfctl', '-k', 'nat', '-k', $network]);
+        if (!str_starts_with(php_uname('r'), '14.')) {
+            Resolver::command(['/sbin/pfctl', '-k', 'nat', '-k', $network]);
+        }
     }
 
     private static function scopedStateIds(mixed $data, array $networks, array $local): array

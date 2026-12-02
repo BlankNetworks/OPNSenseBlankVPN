@@ -2,6 +2,7 @@
 
 - Add separate packages and signed update catalogs for OPNsense Community Edition 25.7 and 26.1 on FreeBSD 14, alongside 26.7 on FreeBSD 15. Each series has amd64 and aarch64 packages with its own PHP, Python, and Dnsmasq dependencies.
 - Use the older OPNsense firewall NAT registration methods when required, and run the PHP code on the PHP 8.3 runtime used by 25.7 and 26.1. The 25.7 package uses Python 3.11; 26.1 and 26.7 use Python 3.13.
+- Reset managed client states with the FreeBSD 14 PF command form on older routers; retain the extra pre-NAT reset on FreeBSD 15.
 - Keep installer and in-dashboard updates pinned to the router's exact OPNsense series and package ABI. CI checks package installation and bundled core execution on FreeBSD 14.3 and 15.1 for both architectures. Live routing and Kill Switch behavior on older OPNsense builds still require device testing.
 
 ## 0.8.122
