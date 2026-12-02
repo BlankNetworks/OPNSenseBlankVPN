@@ -799,7 +799,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('device-kind').dispatchEvent(new Event('change'));
     bv('mode').value = 'blocked';
     bv('mode').dispatchEvent(new Event('change'));
-    assert(bv('ipv6').required && bv('profile-field').hidden && bv('mac-field').hidden, 'Tailscale block form has incorrect fields');
+    assert(bv('ipv6').required && bv('profile-field').hidden && bv('mac-field').hidden &&
+        bv('route-note').textContent.includes('router Tor proxy access are blocked'),
+        'Tailscale Block Internet must hide server fields and explain proxy blocking.');
     bv('close-assignment').click();
     assert(!bv('device-list').textContent.includes('Connections') && !bv('connections'),
         'Connection inspection must be removed from Network Settings.');
