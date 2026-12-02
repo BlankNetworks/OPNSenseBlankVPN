@@ -1,3 +1,8 @@
+## 0.8.118
+
+- Disable the Kill Switch control when Multi-Path has no base server, for Local and Tailscale device and Whole-Network rules. The router rejects new no-base Multi-Path saves that request Kill Switch and keeps existing protected rules active until edited.
+- Keep the Kill Switch available when a base server is selected. Explain the requirement in the routing screens and setup guide.
+
 ## 0.8.117
 
 - Rebuild missing protected WireGuard probe paths on the next maintenance run after a Kill Switch protected peer reconnects. Keep clients blocked until a source-bound probe succeeds, then restore their saved tunnel route. Limit repeat rebuilds and retain the scheduled fallback for other exits.
