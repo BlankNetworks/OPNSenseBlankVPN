@@ -1772,6 +1772,12 @@ class ServiceController extends ApiControllerBase
             $networkBackupProfile = $this->input('networkBackupProfile', 80, $current['networkBackupProfile']);
             $networkKillSwitch = $this->request->hasPost('networkKillSwitch')
                 ? ($this->flag('networkKillSwitch') ? '1' : '0') : null;
+            if ($networkMode === 'multi') {
+                if ($networkKillSwitch === '1') {
+                    throw new \DomainException('Choose a base server before enabling the Kill Switch for Multi-Path.');
+                }
+                $networkKillSwitch = '0';
+            }
             if (!in_array($coverage, ['network', 'device'], true) ||
                 !Policy::validNetworkMode($networkMode)) {
                 throw new \DomainException('Choose a coverage scope and routing mode.');
@@ -1946,6 +1952,12 @@ class ServiceController extends ApiControllerBase
                 $backupId = $this->input('networkBackupProfile', 80, $settings['tailnetNetworkBackupProfile']);
                 $kill = $this->request->hasPost('networkKillSwitch')
                     ? $this->flag('networkKillSwitch') : $settings['tailnetNetworkKillSwitch'];
+                if ($mode === 'multi' && $kill) {
+                    throw new \DomainException('Choose a base server before enabling the Kill Switch for Multi-Path.');
+                }
+                if ($mode === 'multi') {
+                    $kill = false;
+                }
                 if (!in_array($coverage, ['network', 'device'], true) || !Policy::validNetworkMode($mode)) {
                     throw new \DomainException('Choose a Tailscale coverage option and routing mode.');
                 }
@@ -2049,6 +2061,12 @@ class ServiceController extends ApiControllerBase
             $profile = Policy::usesBase($mode) ? $profile : '';
             $killSwitch = $this->request->hasPost('killSwitch')
                 ? ($this->flag('killSwitch') ? '1' : '0') : null;
+            if ($mode === 'multi') {
+                if ($killSwitch === '1') {
+                    throw new \DomainException('Choose a base server before enabling the Kill Switch for Multi-Path.');
+                }
+                $killSwitch = '0';
+            }
             $failure = $profile === '' ? 'block' : $this->input('failure', 12, $killSwitch === '0' ? 'wan' : 'block');
             if ($mode === 'full_multi') {
                 $killSwitch = '1';
