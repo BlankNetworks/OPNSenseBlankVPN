@@ -11,6 +11,7 @@ case "$machine" in
     x86_64) machine=amd64 ;;
 esac
 expected_arch=@BLANKVPN_ARCH@
+expected_series=@BLANKVPN_SERIES@
 if [ "$machine" != "$expected_arch" ]; then
     echo "This Blank VPN & Proxy package targets $expected_arch. Select the package matching this router ($machine)." >&2
     exit 1
@@ -18,8 +19,8 @@ fi
 
 version_tool=/usr/local/sbin/opnsense-version
 if [ ! -x "$version_tool" ] || [ "$("$version_tool" -n)" != opnsense ] ||
-    [ "$("$version_tool" -a)" != 26.7 ] ||
+    [ "$("$version_tool" -a)" != "$expected_series" ] ||
     [ ! -x /usr/bin/wg ] || [ ! -x /usr/local/sbin/dnsmasq ]; then
-    echo "Blank VPN & Proxy requires OPNsense Community Edition 26.7 with WireGuard and Dnsmasq." >&2
+    echo "Blank VPN & Proxy requires OPNsense Community Edition $expected_series with WireGuard and Dnsmasq." >&2
     exit 1
 fi

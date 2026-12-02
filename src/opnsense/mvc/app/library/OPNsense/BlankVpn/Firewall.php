@@ -1122,6 +1122,24 @@ final class Firewall
         return ['tag' => self::TAILNET_WAN_TAG, 'state-policy' => 'if-bound'];
     }
 
+    private static function registerSourceNatRule(Plugin $firewall, int $priority, array $rule): void
+    {
+        if (method_exists($firewall, 'registerSourceNatRule')) {
+            $firewall->registerSourceNatRule($priority, $rule);
+        } else {
+            $firewall->registerSNatRule($priority, $rule);
+        }
+    }
+
+    private static function registerDestinationNatRule(Plugin $firewall, int $priority, array $rule): void
+    {
+        if (method_exists($firewall, 'registerDestinationNatRule')) {
+            $firewall->registerDestinationNatRule($priority, $rule);
+        } else {
+            $firewall->registerForwardRule($priority, $rule);
+        }
+    }
+
     private static function registerClientNat(
         Plugin $firewall,
         array $profile,
@@ -1133,7 +1151,7 @@ final class Firewall
         if (($profile['kind'] ?? '') === 'proxy') {
             return;
         }
-        $firewall->registerSourceNatRule($priority, [
+        self::registerSourceNatRule($firewall, $priority, [
             'interface' => $profile['logicalInterface'], 'ipprotocol' => $family,
             'from' => $source, 'to' => $destination, 'target' => explode('/', $profile['address'])[0],
             'descr' => 'Blank VPN & Proxy client source NAT'
@@ -1180,10 +1198,13 @@ final class Firewall
             ($output['tagged'] ?? '') !== self::TAILNET_TUNNEL_TAG) {
             return false;
         }
-        return array_any($markers, static fn (string $path): bool =>
-            ($loaded[$path]['tag'] ?? '') === self::TAILNET_TUNNEL_TAG &&
-            ($loaded[$path]['source'] ?? '') === $source) &&
-            self::sourceNatLoaded($nat, $profile['interface'], $source, $address);
+        foreach ($markers as $path) {
+            if (($loaded[$path]['tag'] ?? '') === self::TAILNET_TUNNEL_TAG &&
+                ($loaded[$path]['source'] ?? '') === $source) {
+                return self::sourceNatLoaded($nat, $profile['interface'], $source, $address);
+            }
+        }
+        return false;
     }
 
     private static function sourceNatLoaded(string $nat, string $interface, string $source, string $address): bool
@@ -1198,7 +1219,7 @@ final class Firewall
     private static function bypassSmartDns(Plugin $firewall, string $interface, string $ip, string $family): void
     {
         if (self::dnsRedirectionAvailable()) {
-            $firewall->registerDestinationNatRule(55, [
+            self::registerDestinationNatRule($firewall, 55, [
                 'nordr' => true, 'interface' => $interface, 'ipprotocol' => $family,
                 'from' => $ip, 'to' => 'any', 'protocol' => 'tcp/udp', 'to_port' => '53', 'natreflection' => 'disable',
                 'descr' => 'Blank VPN & Proxy uses regular DNS for this address'
@@ -1243,7 +1264,7 @@ final class Firewall
         }
         $tag = Policy::marker('dns', $id . ':' . $family);
         $target = $family === 'inet6' ? '::1' : '127.0.0.1';
-        $firewall->registerDestinationNatRule($priority, [
+        self::registerDestinationNatRule($firewall, $priority, [
             'interface' => $interface, 'ipprotocol' => $family, 'protocol' => 'tcp/udp',
             'from' => $ip, 'to' => 'any', 'to_port' => '53', 'target' => $target, 'local-port' => (string)$port,
             'tag' => $tag, 'natreflection' => 'disable', 'descr' => 'Blank VPN & Proxy DNS redirection'
@@ -1322,7 +1343,7 @@ final class Firewall
             $destinations[] = ['to' => $target, 'to_port' => (string)Policy::PROBE_PORT, 'protocol' => 'tcp', 'kind' => 'probe'];
             // Outbound translation runs before the source-bound pass and fallback block.
             // Preserve the exact probe's source even if its initial route points at a WAN.
-            $firewall->registerSourceNatRule(self::PROBE_NO_NAT_PRIORITY, [
+            self::registerSourceNatRule($firewall, self::PROBE_NO_NAT_PRIORITY, [
                 'nonat' => true, 'ipprotocol' => 'inet', 'protocol' => 'tcp',
                 'from' => $address, 'to' => $target, 'dstport' => (string)Policy::PROBE_PORT,
                 'descr' => 'Blank VPN & Proxy prevents source NAT on a tunnel probe'
@@ -1340,7 +1361,7 @@ final class Firewall
                 // The kernel initially selects WAN for the provider resolver. PF
                 // translates that source before the filter's route-to can use
                 // WireGuard, so exclude this exact tunnel DNS flow from WAN NAT.
-                $firewall->registerSourceNatRule(self::PROBE_NO_NAT_PRIORITY, [
+                self::registerSourceNatRule($firewall, self::PROBE_NO_NAT_PRIORITY, [
                     'nonat' => true, 'ipprotocol' => 'inet', 'protocol' => 'tcp/udp',
                     'from' => $address, 'to' => $destination['to'], 'dstport' => '53',
                     'descr' => 'Blank VPN & Proxy preserves tunnel DNS source'

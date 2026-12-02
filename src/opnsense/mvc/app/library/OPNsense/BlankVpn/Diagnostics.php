@@ -654,9 +654,12 @@ final class Diagnostics
             $port = (int)($state['dst_port'] ?? 0);
             $redirectedDns = $destination !== null && in_array($destination, ['127.0.0.1', '::1'], true) &&
                 Resolver::allowedPort($port);
-            if ($port !== 53 && !$redirectedDns && $destination !== null &&
-                array_any($local, static fn (string $cidr): bool => Policy::contains($cidr, $destination))) {
-                continue;
+            if ($port !== 53 && !$redirectedDns && $destination !== null) {
+                foreach ($local as $cidr) {
+                    if (Policy::contains($cidr, $destination)) {
+                        continue 2;
+                    }
+                }
             }
             $id = $state['id'] ?? '';
             if (!preg_match('/^[0-9a-f]{16}\/[0-9a-f]{8}$/iD', $id)) {

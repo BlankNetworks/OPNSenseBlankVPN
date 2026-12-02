@@ -6,14 +6,15 @@ Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and servic
 
 ## Compatibility
 
-Blank VPN & Proxy targets OPNsense Community Edition 26.7.x with the FreeBSD 15 package ABI, standard WebGUI process mode, WireGuard, and Dnsmasq.
+Blank VPN & Proxy builds separate packages for OPNsense Community Edition 25.7.x, 26.1.x, and 26.7.x. The router must have a matching FreeBSD package ABI, standard WebGUI process mode, WireGuard, and Dnsmasq. Choose the package for the exact OPNsense series and architecture shown by `opnsense-version -a` and `pkg config ABI`.
 
-| Package suffix | OPNsense ABI | Target |
-| --- | --- | --- |
-| `amd64` | `FreeBSD:15:amd64` | Official x86-64 OPNsense, including Intel and AMD appliances and x86-64 VMs |
-| `aarch64` | `FreeBSD:15:aarch64` | Compatible community ARM64 OPNsense, including supported NanoPi builds and ARM64 VMs |
+| OPNsense series | FreeBSD ABI | Release package suffixes | Runtime dependencies |
+| --- | --- | --- | --- |
+| 25.7 | `FreeBSD:14` | `25.7-amd64`, `25.7-aarch64` | PHP 8.3 cURL, Python 3.11, Dnsmasq, os-tor |
+| 26.1 | `FreeBSD:14` | `26.1-amd64`, `26.1-aarch64` | PHP 8.3 cURL, Python 3.13, Dnsmasq, os-tor |
+| 26.7 | `FreeBSD:15` | `amd64`, `aarch64` | PHP 8.5 cURL, Python 3.13, Dnsmasq, os-tor |
 
-OPNsense officially distributes x86-64 images. For NanoPi R4S/R4SE and R5S, start with a board-compatible community OPNsense 26.7 image and check its device notes. Other ARM64 boards need their own working OPNsense image. OpenWrt, Linux firmware, and 32-bit ARM require a different package and runtime. Live OPNsense routing still needs lab verification. [Official hardware support](https://docs.opnsense.org/manual/hardware.html) · [Community NanoPi images](https://github.com/matheusber/opnsense/releases) · [Validation](VALIDATION.md)
+OPNsense officially distributes x86-64 images. ARM64 requires a compatible community OPNsense image with the matching FreeBSD ABI and an OPNsense package source for its dependencies. Check the board's image notes before installing. OpenWrt, Linux firmware, and 32-bit ARM require a different package and runtime. The older-series packages are compatibility builds; live VPN, proxy, DNS, and Kill Switch routing on 25.7 and 26.1 still need router tests before they can be considered fully verified. [Official hardware support](https://docs.opnsense.org/manual/hardware.html) · [Community ARM64 images](https://github.com/maurice-w/opnsense-vm-images/releases) · [Validation](VALIDATION.md)
 
 <a id="lab-installation"></a>
 
@@ -31,7 +32,7 @@ For a first install or an SSH upgrade:
 ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'
 ```
 
-The [installer](scripts/install-latest.sh) selects the router's architecture, verifies its package checksum, and saves a protected configuration backup. On a fresh router, it installs any missing Dnsmasq, PHP cURL, Python, or os-tor packages from the configured OPNsense repository. It checks the package plan first and stops if that plan would change an existing package. OPNsense 26.7, a supported ABI, and access to that repository are required. Keep console access available when testing routing. For manual installation from the local console, use **8) Shell** and check `opnsense-version -n`, `opnsense-version -a`, and `pkg config ABI` against [Compatibility](#compatibility). [OPNsense console and SSH](https://docs.opnsense.org/manual/install.html)
+The [installer](scripts/install-latest.sh) selects the router's OPNsense series and architecture, verifies its package checksum, and saves a protected configuration backup. On a fresh router, it installs any missing Dnsmasq, PHP cURL, Python, or os-tor packages from the configured OPNsense repository. It checks the package plan first and stops if that plan would change an existing package. A supported series and ABI plus access to that repository are required. Keep console access available when testing routing. For manual installation from the local console, use **8) Shell** and check `opnsense-version -n`, `opnsense-version -a`, and `pkg config ABI` against [Compatibility](#compatibility). [OPNsense console and SSH](https://docs.opnsense.org/manual/install.html)
 
 Tailscale SSH may periodically require a fresh approval if its rule uses **check** mode. A tailnet administrator can change that rule to **accept** if appropriate. [Tailscale SSH check mode](https://tailscale.com/docs/features/tailscale-ssh#check-mode)
 
@@ -51,19 +52,19 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.122** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.123** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.122.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.122/scripts/install.sh && sha256 -c fb478fea0ab28c5e9abdeb1e5ca2059e1eea719ca8871b77ed3242e8e9f937ca /tmp/blankvpn-install-0.8.122.sh && sh /tmp/blankvpn-install-0.8.122.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.123.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.123/scripts/install.sh && sha256 -c 418bb2d8bc7f25e3a5aadab00474f406fe87c2622b7a5842af5064528b6eb8ff /tmp/blankvpn-install-0.8.123.sh && sh /tmp/blankvpn-install-0.8.123.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
 
 ### Download on your computer
 
-The manual `pkg add` commands below require `dnsmasq`, `php85-curl`, `python313`, and `os-tor` to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
+The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.122 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.122), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.123 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.123), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -100,7 +101,7 @@ For delegated access, assign **VPN: Blank VPN & Proxy: View devices and connecti
 
 Once the first check succeeds, **System → Firmware → Updates** can also find Blank VPN & Proxy releases. Version 0.8.15 has a separate **Enable signed updates** button. Click it once if you start from that release's WebGUI.
 
-The in-plugin update installs the signed Blank VPN & Proxy package for OPNsense Community Edition 26.7.x. The OPNsense Firmware page manages system updates. [OPNsense firmware management](https://docs.opnsense.org/manual/firmware.html)
+The in-plugin update installs the signed Blank VPN & Proxy package for the router's current OPNsense 25.7.x, 26.1.x, or 26.7.x series. It does not upgrade OPNsense itself. The OPNsense Firmware page manages system updates. [OPNsense firmware management](https://docs.opnsense.org/manual/firmware.html)
 
 ## Screenshots
 

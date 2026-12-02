@@ -2,7 +2,7 @@
 # Install the package pinned to this release on a supported OPNsense router.
 set -eu
 
-version=0.8.122
+version=0.8.123
 repository=BlankNetworks/OPNSenseBlankVPN
 
 fail() {
@@ -14,12 +14,16 @@ fail() {
 [ "$(uname -s)" = FreeBSD ] || fail 'this installer runs only on OPNsense/FreeBSD.'
 command -v opnsense-version >/dev/null 2>&1 || fail 'OPNsense was not found.'
 [ "$(opnsense-version -n)" = opnsense ] || fail 'this router is not OPNsense.'
-[ "$(opnsense-version -a)" = 26.7 ] || fail 'OPNsense Community Edition 26.7 is required.'
-
-case "$(pkg config ABI)" in
-    FreeBSD:15:amd64) arch=amd64 ;;
-    FreeBSD:15:aarch64) arch=aarch64 ;;
-    *) fail 'this FreeBSD package ABI is unsupported; use the matching release package.' ;;
+series=$(opnsense-version -a)
+case "$series:$(pkg config ABI)" in
+    25.7:FreeBSD:14:amd64|26.1:FreeBSD:14:amd64|26.7:FreeBSD:15:amd64) arch=amd64 ;;
+    25.7:FreeBSD:14:aarch64|26.1:FreeBSD:14:aarch64|26.7:FreeBSD:15:aarch64) arch=aarch64 ;;
+    *) fail 'this OPNsense series and FreeBSD package ABI combination is unsupported.' ;;
+esac
+case "$series" in
+    25.7) dependencies='dnsmasq php83-curl python311 os-tor'; suffix="$series-$arch" ;;
+    26.1) dependencies='dnsmasq php83-curl python313 os-tor'; suffix="$series-$arch" ;;
+    26.7) dependencies='dnsmasq php85-curl python313 os-tor'; suffix=$arch ;;
 esac
 
 [ -f /conf/config.xml ] || fail 'the OPNsense configuration is unavailable.'
@@ -29,7 +33,7 @@ command -v sha256sum >/dev/null 2>&1 || fail 'sha256sum is unavailable.'
 # A local pkg add cannot download missing dependencies. Resolve them from the
 # router's signed OPNsense repository before installing the Blank VPN archive.
 missing=''
-for dependency in dnsmasq php85-curl python313 os-tor; do
+for dependency in $dependencies; do
     if ! pkg query %v "$dependency" >/dev/null 2>&1; then
         missing="$missing $dependency"
     fi
@@ -50,7 +54,7 @@ stage=$(mktemp -d /tmp/blankvpn-install.XXXXXXXX) || fail 'cannot create a tempo
 trap 'rm -rf "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 
-package="os-blank-vpn-$version-$arch.pkg"
+package="os-blank-vpn-$version-$suffix.pkg"
 checksum="$package.sha256"
 release="https://github.com/$repository/releases/download/v$version"
 fetch -o "$stage/$package" "$release/$package" || fail 'package download failed.'
@@ -66,12 +70,12 @@ if [ -n "$missing" ]; then
         fail 'required OPNsense packages could not be installed; the configuration backup is retained.'
 fi
 
-for dependency in dnsmasq php85-curl python313 os-tor; do
+for dependency in $dependencies; do
     origin=$(pkg query %o "$dependency") ||
         fail "required OPNsense package $dependency is missing; Blank VPN was not installed."
     case "$dependency:$origin" in
-        dnsmasq:opnsense/dnsmasq|php85-curl:ftp/php85-curl|\
-        python313:lang/python313|os-tor:opnsense/os-tor) ;;
+        dnsmasq:opnsense/dnsmasq|php85-curl:ftp/php85-curl|php83-curl:ftp/php83-curl|\
+        python313:lang/python313|python311:lang/python311|os-tor:opnsense/os-tor) ;;
         *) fail "required package $dependency has an unexpected origin; Blank VPN was not installed." ;;
     esac
 done

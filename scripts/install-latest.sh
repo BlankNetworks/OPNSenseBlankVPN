@@ -11,12 +11,14 @@ fail() {
 [ "$(uname -s)" = FreeBSD ] || fail 'this installer runs only on OPNsense/FreeBSD.'
 command -v opnsense-version >/dev/null 2>&1 || fail 'OPNsense was not found.'
 [ "$(opnsense-version -n)" = opnsense ] || fail 'this router is not OPNsense.'
-[ "$(opnsense-version -a)" = 26.7 ] || fail 'OPNsense Community Edition 26.7 is required.'
-case "$(pkg config ABI)" in
-    FreeBSD:15:amd64) arch=amd64 ;;
-    FreeBSD:15:aarch64) arch=aarch64 ;;
-    *) fail 'this FreeBSD package ABI is unsupported.' ;;
+series=$(opnsense-version -a)
+case "$series:$(pkg config ABI)" in
+    25.7:FreeBSD:14:amd64|26.1:FreeBSD:14:amd64|26.7:FreeBSD:15:amd64) arch=amd64 ;;
+    25.7:FreeBSD:14:aarch64|26.1:FreeBSD:14:aarch64|26.7:FreeBSD:15:aarch64) arch=aarch64 ;;
+    *) fail 'this OPNsense series and FreeBSD package ABI combination is unsupported.' ;;
 esac
+asset_suffix=$arch
+[ "$series" = 26.7 ] || asset_suffix="$series-$arch"
 command -v fetch >/dev/null 2>&1 || fail 'FreeBSD fetch is unavailable.'
 command -v php >/dev/null 2>&1 || fail 'The OPNsense PHP runtime is unavailable.'
 command -v sha256 >/dev/null 2>&1 || fail 'FreeBSD sha256 is unavailable.'
@@ -46,7 +48,7 @@ selection=$(php -r '
     }
     if ($best === null) { exit(1); }
     echo $best, " ", $digest;
-' "$stage/releases.json" "$arch") || fail 'no published release matches this router.'
+' "$stage/releases.json" "$asset_suffix") || fail 'no published release matches this router.'
 set -- $selection
 [ "$#" = 2 ] || fail 'the published installer checksum is missing.'
 version=$1

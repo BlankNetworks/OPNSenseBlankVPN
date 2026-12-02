@@ -36,24 +36,30 @@ cmp -s "$public_key" "$work/repo.pub" || {
 # Keep the signed index readable on supported pkg builds that lack Zstandard.
 printf '%s\n' 'version = 2; packing_format = "txz";' > "$work/repo-meta.conf"
 
-for arch in amd64 aarch64; do
-    abi=FreeBSD:15:$arch
-    original=$package_name-$version-$arch.pkg
-    test "$("$pkg" -o ABI="$abi" query -F "$release/$original" '%n %v %o %q')" = "$package_name $version $package_origin $abi"
-    test "$(cat "$release/$original.sha256")" = "$(openssl dgst -sha256 < "$release/$original" | awk '{print $NF}')  $original"
-    tar -xOf "$release/$original" /usr/local/share/blankvpn/repo.pub > "$work/packaged.pub"
-    cmp -s "$public_key" "$work/packaged.pub"
-    directory=$site/pkg/26.7/$abi
-    mkdir -p "$directory/All"
-    cp "$release/$original" "$directory/All/$package_name-$version.pkg"
-    "$pkg" -o ABI="$abi" repo -l -m "$work/repo-meta.conf" "$directory" "rsa:$key"
-    test -s "$directory/meta.conf"
-    test -s "$directory/packagesite.pkg"
-    test -s "$directory/data.pkg"
-    test -s "$directory/files.pkg"
+for series in 25.7 26.1 26.7; do
+    freebsd=14
+    [ "$series" = 26.7 ] && freebsd=15
+    for arch in amd64 aarch64; do
+        abi=FreeBSD:$freebsd:$arch
+        suffix=$series-$arch
+        [ "$series" = 26.7 ] && suffix=$arch
+        original=$package_name-$version-$suffix.pkg
+        test "$("$pkg" -o ABI="$abi" query -F "$release/$original" '%n %v %o %q')" = "$package_name $version $package_origin $abi"
+        test "$(cat "$release/$original.sha256")" = "$(openssl dgst -sha256 < "$release/$original" | awk '{print $NF}')  $original"
+        tar -xOf "$release/$original" /usr/local/share/blankvpn/repo.pub > "$work/packaged.pub"
+        cmp -s "$public_key" "$work/packaged.pub"
+        directory=$site/pkg/$series/$abi
+        mkdir -p "$directory/All"
+        cp "$release/$original" "$directory/All/$package_name-$version.pkg"
+        "$pkg" -o ABI="$abi" repo -l -m "$work/repo-meta.conf" "$directory" "rsa:$key"
+        test -s "$directory/meta.conf"
+        test -s "$directory/packagesite.pkg"
+        test -s "$directory/data.pkg"
+        test -s "$directory/files.pkg"
+    done
+    printf '%s\n' "$version" > "$site/pkg/$series/version.txt"
 done
 
 cp "$public_key" "$site/pkg/repo.pub"
-printf '%s\n' "$version" > "$site/pkg/26.7/version.txt"
-printf '%s\n' '<!doctype html><html lang="en"><meta charset="utf-8"><title>Blank VPN &amp; Proxy package repository</title><h1>Blank VPN &amp; Proxy package repository</h1><p>Signed OPNsense Community Edition 26.7 packages for amd64 and aarch64.</p></html>' > "$site/index.html"
+printf '%s\n' '<!doctype html><html lang="en"><meta charset="utf-8"><title>Blank VPN &amp; Proxy package repository</title><h1>Blank VPN &amp; Proxy package repository</h1><p>Signed OPNsense Community Edition 25.7, 26.1, and 26.7 packages for amd64 and aarch64.</p></html>' > "$site/index.html"
 touch "$site/.nojekyll"

@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parent.parent
 SCRIPT = ROOT / "scripts/install-latest.sh"
 
 
-def run(corrupt=False):
+def run(corrupt=False, series="26.7", arch="amd64"):
     with tempfile.TemporaryDirectory(prefix="blankvpn-latest-fixture-") as name:
         root = Path(name)
         release = root / "release"
@@ -23,8 +23,9 @@ def run(corrupt=False):
         installer = b"#!/bin/sh\nversion=0.8.37\necho fixture-install-ran\n"
         (release / "install.sh").write_bytes(installer + (b"corrupt" if corrupt else b""))
         digest = hashlib.sha256(installer).hexdigest()
-        assets = [{"name": f"os-blank-vpn-0.8.37-amd64.pkg"},
-                  {"name": f"os-blank-vpn-0.8.37-amd64.pkg.sha256"}]
+        suffix = arch if series == "26.7" else f"{series}-{arch}"
+        assets = [{"name": f"os-blank-vpn-0.8.37-{suffix}.pkg"},
+                  {"name": f"os-blank-vpn-0.8.37-{suffix}.pkg.sha256"}]
         releases = [
             {"tag_name": "v0.8.38", "draft": True, "assets": assets, "body": ""},
             {"tag_name": "v0.8.37", "draft": False, "assets": assets,
@@ -48,9 +49,10 @@ if name == "id" and args == ["-u"]:
 elif name == "uname" and args == ["-s"]:
     print("FreeBSD")
 elif name == "opnsense-version":
-    print({"-n": "opnsense", "-a": "26.7"}[args[0]])
+    print({"-n": "opnsense", "-a": os.environ["FIXTURE_SERIES"]}[args[0]])
 elif name == "pkg" and args == ["config", "ABI"]:
-    print("FreeBSD:15:amd64")
+    freebsd = "15" if os.environ["FIXTURE_SERIES"] == "26.7" else "14"
+    print(f"FreeBSD:{freebsd}:{os.environ['FIXTURE_ARCH']}")
 elif name == "fetch" and len(args) == 4 and args[:2] == ["-q", "-o"]:
     source = "releases.json" if "api.github.com" in args[3] else "install.sh"
     shutil.copyfile(Path(os.environ["FIXTURE_RELEASE"]) / source, args[2])
@@ -63,7 +65,8 @@ else:
         for command in ("id", "uname", "opnsense-version", "pkg", "fetch", "sha256"):
             (bin_dir / command).symlink_to(stub)
         environment = os.environ | {"PATH": str(bin_dir) + os.pathsep + os.environ["PATH"],
-                                    "FIXTURE_RELEASE": str(release)}
+                                    "FIXTURE_RELEASE": str(release), "FIXTURE_SERIES": series,
+                                    "FIXTURE_ARCH": arch}
         result = subprocess.run(["sh", str(SCRIPT)], env=environment, capture_output=True, text=True)
         if corrupt:
             assert result.returncode != 0 and "checksum does not match" in result.stderr
@@ -78,7 +81,9 @@ if __name__ == "__main__":
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "main/scripts/install-latest.sh" in readme
     if shutil.which("php"):
-        run()
+        for series in ("25.7", "26.1", "26.7"):
+            for arch in ("amd64", "aarch64"):
+                run(series=series, arch=arch)
         run(corrupt=True)
         print("Latest SSH installer verified selection and checksum rejection.")
     else:

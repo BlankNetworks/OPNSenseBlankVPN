@@ -18,19 +18,33 @@ from pathlib import Path, PurePosixPath
 
 ROOT = Path(__file__).resolve().parent.parent
 NAME = "os-blank-vpn"
-VERSION = "0.8.122"
+VERSION = "0.8.123"
 SERIES = "26.7"
 LEGACY_ARCHES = {"amd64": "x86:64", "aarch64": "aarch64:64"}
 LICENSES = ["BSD2CLAUSE", "GPLv3", "GPLv3+", "MIT", "MPL20"]
 CORE_INSTALLER = ROOT / "src/opnsense/scripts/OPNsense/BlankVpn/install_proxy_cores.py"
 PREFIX = "/usr/local"
-DEPENDENCIES = {
-    "opnsense": {"origin": "opnsense/opnsense", "version": SERIES},
-    "dnsmasq": {"origin": "opnsense/dnsmasq", "version": "2.93"},
-    "php85-curl": {"origin": "ftp/php85-curl", "version": "8.5"},
-    "python313": {"origin": "lang/python313", "version": "3.13"},
-    "os-tor": {"origin": "opnsense/os-tor", "version": "1.10"},
+PLATFORMS = {
+    "25.7": {"freebsd": "14", "dnsmasq": "2.91", "php": "83", "python": "311"},
+    "26.1": {"freebsd": "14", "dnsmasq": "2.93", "php": "83", "python": "313"},
+    "26.7": {"freebsd": "15", "dnsmasq": "2.93", "php": "85", "python": "313"},
 }
+
+
+def dependencies(series):
+    platform = PLATFORMS[series]
+    return {
+        "opnsense": {"origin": "opnsense/opnsense", "version": series},
+        "dnsmasq": {"origin": "opnsense/dnsmasq", "version": platform["dnsmasq"]},
+        f"php{platform['php']}-curl": {"origin": f"ftp/php{platform['php']}-curl",
+                                     "version": f"{platform['php'][0]}.{platform['php'][1]}"},
+        f"python{platform['python']}": {"origin": f"lang/python{platform['python']}",
+                                         "version": f"{platform['python'][0]}.{platform['python'][1:]}"},
+        "os-tor": {"origin": "opnsense/os-tor", "version": "1.10"},
+    }
+
+
+DEPENDENCIES = dependencies(SERIES)
 VERSION_FILE = PurePosixPath("opnsense/version/blank-vpn")
 HOOKS = ("pre-install", "post-install", "pre-deinstall", "post-deinstall")
 
@@ -39,7 +53,7 @@ def command(*args):
     return subprocess.check_output(args, text=True).strip()
 
 
-def payload(arch, runtime_dir=None):
+def payload(arch, runtime_dir=None, series=SERIES):
     source = ROOT / "src"
     files = {}
     for path in sorted(source.rglob("*")):
@@ -57,7 +71,10 @@ def payload(arch, runtime_dir=None):
         if relative.as_posix() == VERSION_FILE.as_posix():
             raise ValueError(f"The build generates {VERSION_FILE}")
         mode = 0o755 if path.stat().st_mode & 0o111 else 0o644
-        files[f"{PREFIX}/{relative.as_posix()}"] = (path.read_bytes(), mode)
+        data = path.read_bytes()
+        if series == "25.7":
+            data = data.replace(b"/usr/local/bin/python3.13", b"/usr/local/bin/python3.11")
+        files[f"{PREFIX}/{relative.as_posix()}"] = (data, mode)
     if not files:
         raise ValueError("No plugin files found under src/")
     files[f"{PREFIX}/share/blankvpn/repo.pub"] = ((ROOT / "build/repo.pub").read_bytes(), 0o644)
@@ -80,14 +97,14 @@ def payload(arch, runtime_dir=None):
     return files
 
 
-def version_info(files, arch):
+def version_info(files, arch, series):
     digest = hashlib.sha256()
     for name, (data, mode) in files.items():
         digest.update(name.encode("ascii") + b"\0")
         digest.update(mode.to_bytes(2, "big"))
         digest.update(hashlib.sha256(data).digest())
     return {
-        "product_abi": SERIES,
+        "product_abi": series,
         "product_arch": arch,
         "product_conflicts": "",
         "product_email": "N/A",
@@ -100,12 +117,17 @@ def version_info(files, arch):
     }
 
 
-def abi(arch):
-    return f"FreeBSD:15:{arch}"
+def abi(arch, series=SERIES):
+    return f"FreeBSD:{PLATFORMS[series]['freebsd']}:{arch}"
 
 
-def build_metadata(files, dependencies, arch):
-    version = version_info(files, arch)
+def package_filename(arch, series=SERIES):
+    suffix = arch if series == SERIES else f"{series}-{arch}"
+    return f"{NAME}-{VERSION}-{suffix}.pkg"
+
+
+def build_metadata(files, dependencies, arch, series):
+    version = version_info(files, arch, series)
     files[f"{PREFIX}/{VERSION_FILE}"] = (
         (json.dumps(version, indent=4) + "\n").encode(),
         0o644,
@@ -118,8 +140,8 @@ def build_metadata(files, dependencies, arch):
         "desc": (ROOT / "pkg-descr").read_text(encoding="utf-8").strip(),
         "maintainer": version["product_email"],
         "www": version["product_website"],
-        "abi": abi(arch),
-        "arch": f"freebsd:15:{LEGACY_ARCHES[arch]}",
+        "abi": abi(arch, series),
+        "arch": f"freebsd:{PLATFORMS[series]['freebsd']}:{LEGACY_ARCHES[arch]}",
         "prefix": PREFIX,
         "categories": ["net-vpn"],
         "licenselogic": "and",
@@ -130,17 +152,19 @@ def build_metadata(files, dependencies, arch):
     }
 
 
-def hook_scripts(arch):
+def hook_scripts(arch, series):
     scripts = {}
     for name in HOOKS:
         path = ROOT / "build" / "hooks" / name
-        script = path.read_text(encoding="utf-8").replace("@BLANKVPN_ARCH@", arch).strip()
+        script = (path.read_text(encoding="utf-8")
+                  .replace("@BLANKVPN_ARCH@", arch)
+                  .replace("@BLANKVPN_SERIES@", series)).strip()
         subprocess.run(["sh", "-n"], input=script, text=True, check=True)
         scripts[name] = script
     return scripts
 
 
-def native_pkg(arch):
+def native_pkg(arch, series):
     pkg = "/usr/local/sbin/pkg"
     version = "/usr/local/sbin/opnsense-version"
     if (
@@ -148,15 +172,15 @@ def native_pkg(arch):
         or not Path(pkg).is_file()
         or not Path(version).is_file()
         or command(version, "-n") != "opnsense"
-        or command(version, "-a") != SERIES
-        or command(pkg, "config", "ABI") != abi(arch)
+        or command(version, "-a") != series
+        or command(pkg, "config", "ABI") != abi(arch, series)
     ):
         raise ValueError(
-            f"Native build requires OPNsense Community Edition {SERIES} {abi(arch)}. "
+            f"Native build requires OPNsense Community Edition {series} {abi(arch, series)}. "
             "Use --cross to produce an archive for validation on that target."
         )
     installed = {}
-    for name, expected in DEPENDENCIES.items():
+    for name, expected in dependencies(series).items():
         version, origin = command(pkg, "query", "%v %o", name).split()
         if origin != expected["origin"]:
             raise ValueError(f"Unexpected {name} package origin: {origin}")
@@ -271,29 +295,31 @@ def main():
     parser.add_argument("--version", action="version", version=VERSION)
     parser.add_argument("--cross", action="store_true", help="Produce the native pkg format on a non-OPNsense host")
     parser.add_argument("--arch", choices=LEGACY_ARCHES, help="Target FreeBSD package architecture")
+    parser.add_argument("--series", choices=PLATFORMS, default=SERIES, help="Target OPNsense series")
     parser.add_argument("--output", type=Path, default=ROOT / "dist", help="Output directory")
     parser.add_argument("--runtime-dir", type=Path, help="Include the staged FreeBSD proxy runtimes and licenses")
     args = parser.parse_args()
+    series = args.series
     timestamp = int(os.environ.get("SOURCE_DATE_EPOCH", "0"))
     if timestamp < 0:
         raise ValueError("SOURCE_DATE_EPOCH must be nonnegative")
     if args.cross:
         arch = args.arch or "amd64"
-        pkg, dependencies = None, DEPENDENCIES
+        pkg, required = None, dependencies(series)
     else:
         normalize = runpy.run_path(str(CORE_INSTALLER))["architecture"]
         arch = args.arch or normalize(platform.machine())
         if arch not in LEGACY_ARCHES:
             parser.error("Use an amd64 or aarch64 OPNsense host, or cross-build with --cross --arch")
-        pkg, dependencies = native_pkg(arch)
-    files = payload(arch, args.runtime_dir)
-    metadata = build_metadata(files, dependencies, arch)
-    scripts = hook_scripts(arch)
+        pkg, required = native_pkg(arch, series)
+    files = payload(arch, args.runtime_dir, series)
+    metadata = build_metadata(files, required, arch, series)
+    scripts = hook_scripts(arch, series)
     output = args.output.resolve()
     output.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(prefix=".blank-vpn-package-", dir=output) as temporary:
         work = Path(temporary)
-        package = work / f"{NAME}-{VERSION}-{arch}.pkg"
+        package = work / package_filename(arch, series)
         if pkg is None:
             create_cross(package, metadata, scripts, files, timestamp)
         else:

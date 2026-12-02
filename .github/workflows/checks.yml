@@ -38,8 +38,11 @@ jobs:
         run: sh tests/check-proxy-cores.sh
       - name: Build and verify package archive
         run: |
-          python3 build/package.py --cross --arch amd64
-          python3 build/package.py --cross --arch aarch64
+          for series in 25.7 26.1 26.7; do
+            for arch in amd64 aarch64; do
+              python3 build/package.py --cross --series "$series" --arch "$arch"
+            done
+          done
           (cd dist && sha256sum -c ./*.pkg.sha256)
           if [ "$GITHUB_REF" = refs/heads/main ] || grep -qx "version=$(python3 build/package.py --version)" scripts/install.sh; then
             python3 build/release_notes.py --dist dist --repository "$GITHUB_REPOSITORY" > "$RUNNER_TEMP/blank-vpn-release.md"
@@ -48,15 +51,32 @@ jobs:
           fi
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: blank-vpn-opnsense-ce-26.7-source-packages
+          name: blank-vpn-opnsense-source-packages
           path: |
             dist/*.pkg
             dist/*.pkg.sha256
           if-no-files-found: error
 
+  php83:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.3"
+          extensions: curl, simplexml
+          coverage: none
+      - name: Verify older OPNsense PHP runtime
+        run: |
+          find src tests -type f \( -name '*.php' -o -name '*.inc' \) -print0 | xargs -0 -n1 php -l
+          for test in tests/*.php; do php "$test"; done
+
   wireguard-forwarding:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    strategy:
+      matrix:
+        release: ["14.3", "15.1"]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -64,7 +84,7 @@ jobs:
       - name: Verify policy routing over kernel WireGuard and PF
         uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         with:
-          release: "15.1"
+          release: ${{ matrix.release }}
           arch: x86_64
           copyback: false
           prepare: |
@@ -90,7 +110,7 @@ jobs:
 
   packages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish release]')
-    needs: checks
+    needs: [checks, php83]
     runs-on: ubuntu-24.04
     env:
       PACKAGE_VERSION: ${{ needs.checks.outputs.version }}
@@ -100,8 +120,28 @@ jobs:
         include:
           - arch: amd64
             vm_arch: x86_64
+            series: "25.7"
+            freebsd: "14.3"
           - arch: aarch64
             vm_arch: aarch64
+            series: "25.7"
+            freebsd: "14.3"
+          - arch: amd64
+            vm_arch: x86_64
+            series: "26.1"
+            freebsd: "14.3"
+          - arch: aarch64
+            vm_arch: aarch64
+            series: "26.1"
+            freebsd: "14.3"
+          - arch: amd64
+            vm_arch: x86_64
+            series: "26.7"
+            freebsd: "15.1"
+          - arch: aarch64
+            vm_arch: aarch64
+            series: "26.7"
+            freebsd: "15.1"
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -113,27 +153,35 @@ jobs:
       - name: Build the downloadable package
         env:
           ARCH: ${{ matrix.arch }}
+          SERIES: ${{ matrix.series }}
         run: |
-          python3 build/package.py --cross --arch "$ARCH" --runtime-dir "$RUNNER_TEMP/blankvpn-runtime"
-          cp "$RUNNER_TEMP/blankvpn-runtime/bin/sing-box" "dist/sing-box-$ARCH"
+          python3 build/package.py --cross --series "$SERIES" --arch "$ARCH" --runtime-dir "$RUNNER_TEMP/blankvpn-runtime"
+          if [ "$SERIES" = 26.7 ]; then
+            cp "$RUNNER_TEMP/blankvpn-runtime/bin/sing-box" "dist/sing-box-$ARCH"
+          fi
           cd dist
-          sha256sum -c "os-blank-vpn-$PACKAGE_VERSION-$ARCH.pkg.sha256"
-      - name: Verify package and cores in FreeBSD 15.1
+          suffix="$SERIES-$ARCH"
+          [ "$SERIES" = 26.7 ] && suffix=$ARCH
+          sha256sum -c "os-blank-vpn-$PACKAGE_VERSION-$suffix.pkg.sha256"
+      - name: Verify package and cores in FreeBSD
         uses: vmactions/freebsd-vm@811efaaac0668df8bfb8308c3ec997b5ab50037b # v1.6.0
         env:
           PACKAGE_ARCH: ${{ matrix.arch }}
+          PACKAGE_SERIES: ${{ matrix.series }}
         with:
-          release: "15.1"
+          release: ${{ matrix.freebsd }}
           arch: ${{ matrix.vm_arch }}
-          envs: PACKAGE_ARCH PACKAGE_VERSION
+          envs: PACKAGE_ARCH PACKAGE_SERIES PACKAGE_VERSION
           copyback: false
           prepare: env ASSUME_ALWAYS_YES=yes pkg bootstrap
           run: |
             set -eu
-            sh tests/freebsd-package.sh "dist/os-blank-vpn-$PACKAGE_VERSION-$PACKAGE_ARCH.pkg" "$PACKAGE_ARCH"
+            suffix="$PACKAGE_SERIES-$PACKAGE_ARCH"
+            [ "$PACKAGE_SERIES" = 26.7 ] && suffix=$PACKAGE_ARCH
+            sh tests/freebsd-package.sh "dist/os-blank-vpn-$PACKAGE_VERSION-$suffix.pkg" "$PACKAGE_ARCH" "$PACKAGE_SERIES"
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
-          name: blank-vpn-release-${{ matrix.arch }}
+          name: blank-vpn-release-${{ matrix.series }}-${{ matrix.arch }}
           path: |
             dist/*.pkg
             dist/*.pkg.sha256
@@ -141,7 +189,7 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: [checks, packages, wireguard-forwarding]
+    needs: [checks, php83, packages, wireguard-forwarding]
     runs-on: ubuntu-24.04
     permissions:
       contents: write

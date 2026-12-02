@@ -60,7 +60,9 @@ fi
 
 curl -fsS --retry 3 --max-time 20 "$base_url/pkg/repo.pub" -o "$work/downloaded.pub"
 cmp -s "$public_key" "$work/downloaded.pub"
-test "$(curl -fsS --retry 3 --max-time 20 "$base_url/pkg/26.7/version.txt")" = "$version"
+for series in 25.7 26.1 26.7; do
+    test "$(curl -fsS --retry 3 --max-time 20 "$base_url/pkg/$series/version.txt")" = "$version"
+done
 if [ "$site" != - ]; then
     openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 2>/dev/null | \
         openssl pkey -pubout -out "$work/untrusted.pub"
@@ -68,15 +70,18 @@ fi
 
 config()
 {
-    printf '%s: { url: "%s/pkg/26.7/${ABI}", enabled: true, signature_type: "pubkey", pubkey: "%s", priority: 0 }\n' \
-        "$3" "$base_url" "$2" > "$1/$3.conf"
+    printf '%s: { url: "%s/pkg/%s/${ABI}", enabled: true, signature_type: "pubkey", pubkey: "%s", priority: 0 }\n' \
+        "$3" "$base_url" "$4" "$2" > "$1/$3.conf"
 }
 
-for arch in amd64 aarch64; do
-    abi=FreeBSD:15:$arch
-    directory=$work/$arch
+for series in 25.7 26.1 26.7; do
+    freebsd=14
+    [ "$series" = 26.7 ] && freebsd=15
+    for arch in amd64 aarch64; do
+    abi=FreeBSD:$freebsd:$arch
+    directory=$work/$series-$arch
     mkdir -p "$directory/repos" "$directory/db" "$directory/cache" "$directory/fetched"
-    config "$directory/repos" "$public_key" BlankNetworks
+    config "$directory/repos" "$public_key" BlankNetworks "$series"
     set -- -R "$directory/repos" -o ABI="$abi" -o PKG_DBDIR="$directory/db" -o PKG_CACHEDIR="$directory/cache"
     "$pkg" "$@" update -f -r BlankNetworks
     expected="$package_name $version $package_origin $abi"
@@ -89,9 +94,9 @@ for arch in amd64 aarch64; do
     tar -xOf "$package" /usr/local/share/blankvpn/repo.pub > "$directory/packaged.pub"
     cmp -s "$public_key" "$directory/packaged.pub"
     if [ "$site" != - ]; then
-        cmp -s "$package" "$site/pkg/26.7/$abi/All/$package_name-$version.pkg"
+        cmp -s "$package" "$site/pkg/$series/$abi/All/$package_name-$version.pkg"
         mkdir "$directory/untrusted-repos" "$directory/untrusted-db" "$directory/untrusted-cache"
-        config "$directory/untrusted-repos" "$work/untrusted.pub" UntrustedBlankNetworks
+        config "$directory/untrusted-repos" "$work/untrusted.pub" UntrustedBlankNetworks "$series"
         set -- -R "$directory/untrusted-repos" -o ABI="$abi" -o PKG_DBDIR="$directory/untrusted-db" \
             -o PKG_CACHEDIR="$directory/untrusted-cache"
         "$pkg" "$@" update -f -r UntrustedBlankNetworks > "$directory/rejected.log" 2>&1 || :
@@ -101,4 +106,5 @@ for arch in amd64 aarch64; do
             exit 1
         fi
     fi
+    done
 done

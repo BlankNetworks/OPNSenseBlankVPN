@@ -11,20 +11,31 @@ final class PackageUpdate
 {
     private const PACKAGE = 'os-blank-vpn';
     private const ORIGIN = 'opnsense/os-blank-vpn';
-    private const SERIES = '26.7';
+    private const PLATFORMS = [
+        '25.7' => ['freebsd' => '14', 'dependencies' => [
+            'opnsense' => 'opnsense/opnsense', 'dnsmasq' => 'opnsense/dnsmasq',
+            'php83-curl' => 'ftp/php83-curl', 'python311' => 'lang/python311',
+            'os-tor' => 'opnsense/os-tor',
+        ]],
+        '26.1' => ['freebsd' => '14', 'dependencies' => [
+            'opnsense' => 'opnsense/opnsense', 'dnsmasq' => 'opnsense/dnsmasq',
+            'php83-curl' => 'ftp/php83-curl', 'python313' => 'lang/python313',
+            'os-tor' => 'opnsense/os-tor',
+        ]],
+        '26.7' => ['freebsd' => '15', 'dependencies' => [
+            'opnsense' => 'opnsense/opnsense', 'dnsmasq' => 'opnsense/dnsmasq',
+            'php85-curl' => 'ftp/php85-curl', 'python313' => 'lang/python313',
+            'os-tor' => 'opnsense/os-tor',
+        ]],
+    ];
     private const PKG = '/usr/local/sbin/pkg';
     private const VERSION_FILE = '/usr/local/opnsense/version/core';
     private const REPO = 'BlankNetworks';
     private const REPO_DIR = '/usr/local/etc/pkg/repos';
     private const KEY = '/usr/local/share/blankvpn/repo.pub';
     private const KEY_HASH = 'dad2499cd97e6c44f590daa89a62ef6a05527c328c6324d3908c3d6045dc1e88';
-    private const URL = 'https://blanknetworks.github.io/OPNSenseBlankVPN/pkg/26.7/${ABI}';
+    private const URL = 'https://blanknetworks.github.io/OPNSenseBlankVPN/pkg/';
     private const STATE = 'package-update.json';
-    private const DEPENDENCIES = [
-        'opnsense' => 'opnsense/opnsense', 'dnsmasq' => 'opnsense/dnsmasq',
-        'php85-curl' => 'ftp/php85-curl', 'python313' => 'lang/python313',
-        'os-tor' => 'opnsense/os-tor',
-    ];
     public const LAUNCHER = '/usr/local/opnsense/scripts/firmware/launcher.sh';
     public const WORKER = '/usr/local/opnsense/scripts/OPNsense/BlankVpn/package_update.php';
 
@@ -65,7 +76,7 @@ final class PackageUpdate
 
         $message = $state['message'] ?? 'Check for a Blank VPN & Proxy update.';
         if (!$supported) {
-            $message = 'Updates require OPNsense Community Edition 26.7 on FreeBSD 15 amd64 or aarch64.';
+            $message = 'Updates require OPNsense Community Edition 25.7, 26.1, or 26.7 with a matching FreeBSD package ABI.';
         } elseif ($running && self::interrupted($state)) {
             $phase = 'failed';
             $running = false;
@@ -275,7 +286,11 @@ final class PackageUpdate
 
     private static function repoConfiguration(): string
     {
-        return self::REPO . ': { url: "' . self::URL . '", enabled: true, signature_type: "pubkey", pubkey: "' .
+        $series = self::platformSeries();
+        if ($series === null) {
+            return '';
+        }
+        return self::REPO . ': { url: "' . self::URL . $series . '/${ABI}", enabled: true, signature_type: "pubkey", pubkey: "' .
             self::KEY . '", priority: 0 }' . "\n";
     }
 
@@ -306,26 +321,39 @@ final class PackageUpdate
         }
     }
 
+    private static function platformSeries(): ?string
+    {
+        $data = @file_get_contents(self::VERSION_FILE, false, null, 0, 8192);
+        $product = is_string($data) ? json_decode($data, true) : null;
+        $series = $product['product_abi'] ?? null;
+        if (($product['product_id'] ?? null) !== 'opnsense' || !is_string($series) ||
+            !isset(self::PLATFORMS[$series])) {
+            return null;
+        }
+        return $series;
+    }
+
     private static function supportedAbi(): ?string
     {
+        $series = self::platformSeries();
         $data = @file_get_contents(self::VERSION_FILE, false, null, 0, 8192);
         $product = is_string($data) ? json_decode($data, true) : null;
         $arch = $product['product_arch'] ?? null;
         $actualArch = str_replace(['x86_64', 'arm64'], ['amd64', 'aarch64'], php_uname('m'));
-        if (PHP_OS !== 'FreeBSD' || !is_executable(self::PKG) || !is_executable(self::LAUNCHER) ||
-            !in_array($arch, ['amd64', 'aarch64'], true) || $arch !== $actualArch ||
-            ($product['product_id'] ?? null) !== 'opnsense' || ($product['product_abi'] ?? null) !== self::SERIES ||
-            !str_starts_with(php_uname('r'), '15.')) {
+        $freebsd = $series !== null ? self::PLATFORMS[$series]['freebsd'] : null;
+        if ($freebsd === null || PHP_OS !== 'FreeBSD' || !is_executable(self::PKG) ||
+            !is_executable(self::LAUNCHER) || !in_array($arch, ['amd64', 'aarch64'], true) ||
+            $arch !== $actualArch || !str_starts_with(php_uname('r'), $freebsd . '.')) {
             return null;
         }
-        return 'FreeBSD:15:' . $arch;
+        return 'FreeBSD:' . $freebsd . ':' . $arch;
     }
 
     private static function requireSupported(): string
     {
         $abi = self::supportedAbi();
         if ($abi === null || trim(self::pkg(['config', 'ABI'], 4, 'The native package ABI could not be verified.')) !== $abi) {
-            throw new DomainException('The signed updates require OPNsense Community Edition 26.7 and its native FreeBSD 15 package ABI.');
+            throw new DomainException('The signed updates require OPNsense Community Edition 25.7, 26.1, or 26.7 and the matching native package ABI.');
         }
         return $abi;
     }
@@ -440,12 +468,14 @@ final class PackageUpdate
             'The signed package manifest could not be verified.', 2097152);
         $metadata = json_decode($manifest, true, 16);
         $deps = $metadata['deps'] ?? null;
-        if (!is_array($deps) || array_diff_key($deps, self::DEPENDENCIES) !== [] ||
-            array_diff_key(self::DEPENDENCIES, $deps) !== [] || !empty($metadata['conflicts']) ||
+        $series = self::platformSeries();
+        $expected = $series !== null ? self::PLATFORMS[$series]['dependencies'] : [];
+        if ($expected === [] || !is_array($deps) || array_diff_key($deps, $expected) !== [] ||
+            array_diff_key($expected, $deps) !== [] || !empty($metadata['conflicts']) ||
             !empty($metadata['shlibs_required']) || !is_array($metadata['files'] ?? null)) {
             throw new DomainException('This release requires a dependency or package change outside Blank VPN & Proxy. Use OPNsense Firmware.');
         }
-        foreach (self::DEPENDENCIES as $name => $origin) {
+        foreach ($expected as $name => $origin) {
             $minimum = $deps[$name]['version'] ?? '';
             $row = self::pkg(['query', '%n %v %o %q', $name], 3,
                 'Install the required OPNsense dependencies before updating Blank VPN & Proxy.');

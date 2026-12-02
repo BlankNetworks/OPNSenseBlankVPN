@@ -716,9 +716,14 @@ class ServiceController extends ApiControllerBase
         }
         $gateway = $loaded[$markers[0] ?? '']['gateway'] ?? null;
         $route = $gateway !== null && $gateway === ($backup['interface'] ?? null) ? $backup : $assigned;
-        $active = array_any($markers, static fn (string $marker): bool =>
-            ($loaded[$marker]['action'] ?? '') === 'pass' &&
-            ($loaded[$marker]['gateway'] ?? '') === ($route['interface'] ?? null));
+        $active = false;
+        foreach ($markers as $marker) {
+            if (($loaded[$marker]['action'] ?? '') === 'pass' &&
+                ($loaded[$marker]['gateway'] ?? '') === ($route['interface'] ?? null)) {
+                $active = true;
+                break;
+            }
+        }
         if (!$active) {
             return ['reachable' => false, 'detail' => 'The base tunnel is not the active device route.'];
         }
