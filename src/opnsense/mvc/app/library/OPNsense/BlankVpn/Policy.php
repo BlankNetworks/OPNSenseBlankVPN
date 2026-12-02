@@ -382,7 +382,7 @@ final class Policy
 
     public static function killSwitchIpv6Interfaces(array $settings, array $assignments): array
     {
-        return array_values(array_unique(array_column(self::protectedLanAssignments($settings, $assignments), 'interface')));
+        return array_values(array_unique(array_column(self::protectedLanAssignments($settings, $assignments, true), 'interface')));
     }
 
     public static function unboundKillSwitchInterfaces(array $settings, array $assignments, ?Diagnostics $diagnostics = null): array
@@ -399,16 +399,17 @@ final class Policy
         return array_values(array_unique(array_column($rows, 'interface')));
     }
 
-    private static function protectedLanAssignments(array $settings, array $assignments): array
+    private static function protectedLanAssignments(array $settings, array $assignments, bool $includeBlocked = false): array
     {
         if (isset($settings['scopes'])) {
-            return self::protectedLanAssignments($settings['scopes']['local'] ?? ['enabled' => false], $assignments);
+            return self::protectedLanAssignments($settings['scopes']['local'] ?? ['enabled' => false], $assignments, $includeBlocked);
         }
         if (empty($settings['enabled']) || ($settings['coverage'] ?? '') !== 'device') {
             return [];
         }
         return array_filter($assignments, static fn (array $row): bool =>
-            ($row['kind'] ?? 'lan') !== 'tailnet' && !self::assignmentPaused($row) && self::killSwitch($row) &&
+            ($row['kind'] ?? 'lan') !== 'tailnet' && !self::assignmentPaused($row) &&
+            (self::killSwitch($row) || ($includeBlocked && self::mode($row) === 'blocked')) &&
             self::interfaceId($row['interface']) && in_array($row['interface'], $settings['interfaces'], true) &&
             !in_array($row['interface'], $settings['tailscaleInterfaces'] ?? [], true));
     }
