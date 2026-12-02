@@ -1272,8 +1272,32 @@ namespace {
         ['mode' => 'blocked', 'profile' => '', 'ipv6' => '2001:db8::23'])], $profiles, [], $diag);
     checkRouting(!isset($blocked->rules[Policy::marker('device', 'device-a')]) &&
         $blocked->rules[Policy::marker('kill', 'device-a')]['from'] === '192.0.2.23' &&
-        $blocked->rules[Policy::marker('kill_v6', 'device-a')]['from'] === '2001:db8::23',
-        'Blocked mode protects both assigned addresses without an exit.');
+        $blocked->rules[Policy::marker('kill', 'device-a')]['to_not'] === true &&
+        $blocked->rules[Policy::marker('kill_v6', 'device-a')]['from'] === '2001:db8::23' &&
+        $blocked->rules[Policy::marker('blocked_proxy', 'device-a:inet:9050')]['to_port'] === '9050' &&
+        $blocked->rules[Policy::marker('blocked_proxy', 'device-a:inet:19050')]['to_port'] === '19050' &&
+        $blocked->rules[Policy::marker('blocked_proxy', 'device-a:inet6:9050')]['from'] === '2001:db8::23' &&
+        $blocked->rules[Policy::marker('blocked_tailnet', 'device-a:inet')]['to'] === Policy::TAILSCALE_V4 &&
+        $blocked->rules[Policy::marker('blocked_proxy', 'device-a:inet:9050')]['priority'] <
+            $blocked->rules[Policy::marker('kill', 'device-a')]['priority'],
+        'Blocked mode denies direct internet and router-hosted Tor or Tailscale proxy access.');
+    $wholeBlocked = new Plugin();
+    $network->invoke(null, $wholeBlocked, array_replace($networkSettings, [
+        'networkMode' => 'blocked', 'networkProfile' => '', 'networkKillSwitch' => false
+    ]), $interfaces, $profiles, []);
+    checkRouting($wholeBlocked->rules[Policy::marker('blocked_proxy', 'network:lan:inet:9050')]['from'] === 'any' &&
+        $wholeBlocked->rules[Policy::marker('blocked_tailnet', 'network:lan:inet')]['to'] === Policy::TAILSCALE_V4,
+        'Whole-Network Blocked mode denies Tor and Tailscale relay access for every LAN client.');
+    $blockedLan = ['device-a' => array_replace($assignment, [
+        'mode' => 'blocked', 'profile' => '', 'killSwitch' => '0', 'ipv6' => ''
+    ])];
+    $blockedSettings = array_replace($settings, ['coverage' => 'device', 'tailscaleInterfaces' => []]);
+    $sharedBlocked = new Plugin();
+    $sharedLan->invoke(null, $sharedBlocked, $interfaces, $blockedSettings, $blockedLan, $diag);
+    checkRouting(Policy::killSwitchIpv6Interfaces($blockedSettings, $blockedLan) === ['lan'] &&
+        isset($sharedBlocked->rules[Policy::marker('kill_interface_v6', 'lan')]) &&
+        !isset($sharedBlocked->rules[Policy::marker('kill_unbound_v4', 'lan')]),
+        'A blocked LAN device prevents unknown privacy IPv6 from leaving without blocking other IPv4 clients.');
     $scoped = new Plugin();
     $compileSmart->invoke(null, $scoped, $settings + ['smartAssignedOnly' => true], $interfaces, $services, $profiles, []);
     checkRouting(!isset($scoped->rules[$smartScope]) && $scoped->dns === [],
