@@ -205,6 +205,7 @@ namespace {
     use OPNsense\BlankVpn\NativeVpn;
     use OPNsense\BlankVpn\Operations;
     use OPNsense\BlankVpn\Policy;
+    use OPNsense\BlankVpn\ProxyCatalog;
     use OPNsense\BlankVpn\RouteGroups;
     use OPNsense\BlankVpn\Resolver;
     use OPNsense\BlankVpn\SmartRouting;
