@@ -145,6 +145,7 @@ final class Resolver
             $profiles = Policy::routes($model);
             $assignments = Policy::assignments($model, true);
             $services = SmartRouting::services($model);
+            SmartRouting::migrateLegacyLearnedTables($settings, $services, $profiles);
             $wan = SmartRouting::hasBypassDomains($settings, $services) ? WanEgress::gateways() : [];
             foreach (Policy::scopes($settings) as $scope) {
                 if (self::usesWanFallback($scope) || Policy::networkBypassAssignments($scope, $assignments) !== []) {
