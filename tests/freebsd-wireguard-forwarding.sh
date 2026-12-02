@@ -125,7 +125,7 @@ EOF
 }
 
 listen_tcp() {
-    timeout -k 2 7 jexec "$exit_node" sh -c 'printf "%s\n" "$3" | timeout -f -k 2 7 nc -N -l "$1" "$2"' \
+    timeout -k 2 7 jexec "$exit_node" sh -c 'printf "%s\n" "$3" | timeout -k 2 7 nc -N -l "$1" "$2"' \
         sh "$service" "$1" "$2" &
     listener=$!
     for attempt in 1 2 3 4 5 6 7 8 9 10; do

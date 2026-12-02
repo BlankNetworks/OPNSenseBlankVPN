@@ -125,7 +125,7 @@ jexec "$router" pfctl -f "$stage/pf.conf"
 check_exit() {
     exit_jail=$1 service=$2 expected=$3
     timeout -k 2 7 jexec "$exit_jail" sh -c \
-        'printf "%s\n" "$3" | timeout -f -k 2 7 nc -N -l "$1" "$2"' \
+        'printf "%s\n" "$3" | timeout -k 2 7 nc -N -l "$1" "$2"' \
         sh "$service" "$port" "$expected" &
     listener=$!
     for attempt in 1 2 3 4 5 6 7 8 9 10; do
