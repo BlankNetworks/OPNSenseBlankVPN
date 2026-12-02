@@ -1,3 +1,8 @@
+## 0.8.120
+
+- Keep each Multi-Path domain list's learned destination table when switching its VPN or proxy server. Previously a server switch started an empty table, so cached app connections could leave through the base route or WAN until DNS learned those addresses again.
+- Migrate addresses from the prior exit-specific tables into the stable table during the first DNS reconciliation after upgrading. Existing sessions are still reset when a list destination changes.
+
 ## 0.8.119
 
 - Close a Block Internet bypass through the router's Tor SOCKS listener. Blocked Local, Tailscale, and Whole-Network rules now deny the router's Tor SOCKS port, its Tailscale SOCKS forward, and tailnet destinations before local exceptions; keep other local LAN addresses available.
