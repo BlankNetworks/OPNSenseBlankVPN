@@ -206,6 +206,8 @@ try {
                     if (!isset($selected[$id]) || !empty($profile['disabled'])) {
                         continue;
                     }
+                    $rebuildProbePins = false;
+                    $now = time();
                     $runtimeUnavailable = isset($repair['unavailable'][$id]);
                     if (!$runtimeUnavailable && isset($onDemand[$id]) &&
                         (($profile['kind'] ?? '') !== 'proxy' || isset($runningProxySet[$id]))) {
@@ -235,11 +237,23 @@ try {
                     } else {
                         $nat ??= Resolver::command(['/sbin/pfctl', '-sn']);
                         $targets = Firewall::probePathsInstalled($profile, $loaded, $nat);
-                        if (count($targets) < count(Policy::PROBE_TARGETS) &&
-                            ($profile['address'] ?? '') !== '' && (int)gmdate('i') % 4 === 0) {
-                            // Rebuild missing pins without sending any unpinned probes.
-                            $changed = true;
+                        $missingTargets = count($targets) < count(Policy::PROBE_TARGETS);
+                        $recentHandshake = false;
+                        if ($missingTargets && isset($watchedExits[$id]) &&
+                            ($old[$id]['reachable'] ?? true) === false && isset($profile['peerKey'])) {
+                            try {
+                                $recentHandshake = WireGuard::status($profile)['status'] === 'recent handshake';
+                            } catch (\Throwable) {
+                                // The regular four-minute pin rebuild remains available.
+                            }
                         }
+                        // Rebuild on the next maintenance minute when a protected WireGuard peer
+                        // reconnects. Until verified pins exist, all client traffic stays blocked.
+                        $rebuildProbePins = ($profile['address'] ?? '') !== '' &&
+                            Operations::probePinsNeedReload(count($targets), count(Policy::PROBE_TARGETS),
+                                isset($watchedExits[$id]), ($old[$id]['reachable'] ?? true) === false,
+                                $recentHandshake, (int)($old[$id]['probePinRebuildAt'] ?? 0), $now);
+                        $changed = $changed || $rebuildProbePins;
                         $probe = ($profile['kind'] ?? '') === 'native'
                             ? WireGuard::probeSource($profile, $targets)
                             : WireGuard::probe($profile, $targets);
@@ -250,6 +264,9 @@ try {
                     );
                     if ($observation['health'] !== []) {
                         $health[$id] = $observation['health'];
+                        if ($rebuildProbePins) {
+                            $health[$id]['probePinRebuildAt'] = $now;
+                        }
                     }
                     $changed = $changed || $observation['reload'];
                     if ($observation['failed']) {

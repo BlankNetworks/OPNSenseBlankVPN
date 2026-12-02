@@ -357,6 +357,14 @@ namespace {
         'networkKillSwitch' => true, 'networkProfile' => 'base',
         'interfaces' => ['lan', 'opt1'], 'smartInterfaces' => ['lan', 'opt1']
     ];
+    $offCycle = gmmktime(0, 1, 0, 12, 2, 2026);
+    checkRouting(Operations::probePinsNeedReload(0, 2, true, true, true, 0, $offCycle) &&
+        !Operations::probePinsNeedReload(0, 2, true, true, false, 0, $offCycle) &&
+        !Operations::probePinsNeedReload(0, 2, false, true, true, 0, $offCycle) &&
+        !Operations::probePinsNeedReload(2, 2, true, true, true, 0, $offCycle) &&
+        !Operations::probePinsNeedReload(0, 2, true, true, true, $offCycle - 60, $offCycle) &&
+        Operations::probePinsNeedReload(0, 2, false, false, false, 0, $offCycle + 180),
+        'A reconnected protected peer rebuilds missing probe pins next minute without repeated reloads.');
     $direct = ['action' => 'pass', 'gateway' => 'igb1'];
     $vpn = ['action' => 'pass', 'gateway' => 'wg0'];
     $guard = ['action' => 'block'];

@@ -1,3 +1,8 @@
+## 0.8.117
+
+- Rebuild missing protected WireGuard probe paths on the next maintenance run after a Kill Switch protected peer reconnects. Keep clients blocked until a source-bound probe succeeds, then restore their saved tunnel route. Limit repeat rebuilds and retain the scheduled fallback for other exits.
+- Record the live Justin iPhone Kill Switch outage and recovery test in the validation plan. A repeat outage after installing this fix is required before 1.0 readiness is confirmed.
+
 ## 0.8.116
 
 - Give OpenVPN upload and manual setup room to read and edit on narrow and wide screens. Group the manual connection, authentication, advanced, and certificate fields without changing saved tunnel behavior.

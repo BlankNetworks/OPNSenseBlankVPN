@@ -369,6 +369,21 @@ final class Operations
         ];
     }
 
+    /** Rebuild a missing protected probe promptly after a failed WireGuard peer reconnects. */
+    public static function probePinsNeedReload(
+        int $installed,
+        int $expected,
+        bool $watched,
+        bool $unhealthy,
+        bool $recentHandshake,
+        int $lastRebuild,
+        int $now
+    ): bool {
+        return $installed < $expected &&
+            ((int)gmdate('i', $now) % 4 === 0 ||
+                ($watched && $unhealthy && $recentHandshake && $lastRebuild <= $now - 240));
+    }
+
     public static function killSwitchProbeExits(array $settings, array $assignments, array $services): array
     {
         if (isset($settings['scopes'])) {

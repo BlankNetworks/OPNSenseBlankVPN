@@ -51,10 +51,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.116** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.117** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.116.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.116/scripts/install.sh && sha256 -c ee8f1ca90067d1181235af6f9d7d845482784e4c3430615373d96fbc8add10fa /tmp/blankvpn-install-0.8.116.sh && sh /tmp/blankvpn-install-0.8.116.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.117.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.117/scripts/install.sh && sha256 -c 162863bb4ea68901b7fee8e4a57c855dd15bf952b218148e68853cf9e4e95d83 /tmp/blankvpn-install-0.8.117.sh && sh /tmp/blankvpn-install-0.8.117.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -63,7 +63,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require `dnsmasq`, `php85-curl`, `python313`, and `os-tor` to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.116 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.116), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
+1. Open the [0.8.117 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.117), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Each release lists both architectures and links to its `.pkg` and `.pkg.sha256` files.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
