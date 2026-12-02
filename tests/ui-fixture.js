@@ -1488,6 +1488,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('tailnet-snat-note').textContent.includes('Disable SNAT'),
         'Tailscale coverage shows only its own policy and peers.');
     bv('tailnet-coverage').value = 'network';
+    bv('tailnet-network-mode').value = 'multi';
+    bv('tailnet-network-mode').dispatchEvent(new Event('input', {bubbles:true}));
+    assert(bv('tailnet-network-kill').disabled && !bv('tailnet-network-kill').checked &&
+        bv('tailnet-coverage-note').textContent.includes('Choose a base server to enable Kill Switch'),
+        'Tailscale Multi-Path without a base server must not offer Kill Switch.');
     bv('tailnet-network-mode').value = 'full_multi';
     bv('tailnet-network-profile').value = 'vpn1';
     bv('tailnet-network-mode').dispatchEvent(new Event('input', {bubbles:true}));
@@ -1681,11 +1686,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(!bv('device-kill').checked && !bv('device-kill').disabled, 'Switching away from combined mode should restore the draft preference.');
     bv('mode').value = 'multi';
     bv('mode').dispatchEvent(new Event('change'));
-    bv('device-kill').click();
-    assert(bv('route-note').textContent.includes('Other internet traffic is blocked.') &&
-        bv('route-note').textContent.includes('its matching destinations are blocked'),
-        'A checked Multi-Path device must explain that unmatched traffic and destinations on a failed route are blocked.');
-    bv('device-kill').click();
+    assert(bv('device-kill').disabled && !bv('device-kill').checked &&
+        bv('route-note').textContent.includes('Choose a base server to enable Kill Switch'),
+        'A Multi-Path device without a base server must not offer Kill Switch.');
     bv('mode').value = 'full_multi';
     bv('mode').dispatchEvent(new Event('change'));
     bv('assign-form').requestSubmit(bv('save-device'));
@@ -1862,6 +1865,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(!dismiss.hidden && dismiss.getAttribute('aria-label') === 'Dismiss message',
         'Success messages must keep a labeled dismiss control.');
     bv('network-kill').click();
+    bv('network-mode').value = 'multi';
+    bv('network-mode').dispatchEvent(new Event('input', {bubbles:true}));
+    assert(bv('network-kill').disabled && !bv('network-kill').checked &&
+        bv('coverage-note').textContent.includes('Choose a base server to enable Kill Switch'),
+        'Local Whole-Network Multi-Path without a base server must not offer Kill Switch.');
     bv('network-mode').value = 'full_multi';
     bv('network-mode').dispatchEvent(new Event('input', {bubbles:true}));
     bv('network-profile').value = '';
@@ -2777,6 +2785,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         [...rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104').querySelector('.bv-device-server').options]
             .filter(option => option.textContent === 'No base server · Multi-Path').length === 1,
         'A Tailscale Multi-Path device must keep its rules and show No base server only once.');
+    const peerNoBaseKill = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104')
+        .cells[5].querySelector('input[type="checkbox"]');
+    assert(peerNoBaseKill.disabled && !peerNoBaseKill.checked,
+        'A Tailscale Multi-Path device without a base server must disable Kill Switch inline.');
+    peerSaved.killSwitch = true;
+    bv('refresh').click();
+    await wait();
+    const legacyMulti = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104');
+    const legacyKill = legacyMulti.cells[5].querySelector('input[type="checkbox"]');
+    assert(legacyKill.disabled && legacyKill.checked && legacyMulti.cells[4].textContent.includes('Kill Switch on'),
+        'A saved no-base Multi-Path Kill Switch must remain visibly protected until edited.');
+    peerSaved.killSwitch = false;
+    bv('refresh').click();
+    await wait();
     const nasPrimary = '02:00:00:00:00:90';
     const nasSecondary = '02:00:00:00:00:91';
     reply.dashboard.devices.push(
