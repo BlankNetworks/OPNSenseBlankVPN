@@ -377,11 +377,13 @@ final class Operations
         bool $unhealthy,
         bool $recentHandshake,
         int $lastRebuild,
-        int $now
+        int $now,
+        int $handshakeAt = 0
     ): bool {
         return $installed < $expected &&
             ((int)gmdate('i', $now) % 4 === 0 ||
-                ($watched && $unhealthy && $recentHandshake && $lastRebuild <= $now - 240));
+                ($watched && $unhealthy && $recentHandshake &&
+                    ($lastRebuild <= $now - 240 || $handshakeAt > $lastRebuild)));
     }
 
     public static function killSwitchProbeExits(array $settings, array $assignments, array $services): array

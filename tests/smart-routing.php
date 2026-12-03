@@ -363,8 +363,10 @@ namespace {
         !Operations::probePinsNeedReload(0, 2, false, true, true, 0, $offCycle) &&
         !Operations::probePinsNeedReload(2, 2, true, true, true, 0, $offCycle) &&
         !Operations::probePinsNeedReload(0, 2, true, true, true, $offCycle - 60, $offCycle) &&
+        Operations::probePinsNeedReload(0, 2, true, true, true, $offCycle - 60, $offCycle, $offCycle - 30) &&
+        !Operations::probePinsNeedReload(0, 2, true, true, true, $offCycle - 60, $offCycle, $offCycle - 120) &&
         Operations::probePinsNeedReload(0, 2, false, false, false, 0, $offCycle + 180),
-        'A reconnected protected peer rebuilds missing probe pins next minute without repeated reloads.');
+        'A protected peer with a new handshake rebuilds missing probe pins next minute without repeated reloads.');
     $direct = ['action' => 'pass', 'gateway' => 'igb1'];
     $vpn = ['action' => 'pass', 'gateway' => 'wg0'];
     $guard = ['action' => 'block'];

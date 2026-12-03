@@ -239,10 +239,13 @@ try {
                         $targets = Firewall::probePathsInstalled($profile, $loaded, $nat);
                         $missingTargets = count($targets) < count(Policy::PROBE_TARGETS);
                         $recentHandshake = false;
+                        $handshakeAt = 0;
                         if ($missingTargets && isset($watchedExits[$id]) &&
                             ($old[$id]['reachable'] ?? true) === false && isset($profile['peerKey'])) {
                             try {
-                                $recentHandshake = WireGuard::status($profile)['status'] === 'recent handshake';
+                                $wireGuardStatus = WireGuard::status($profile);
+                                $recentHandshake = $wireGuardStatus['status'] === 'recent handshake';
+                                $handshakeAt = $recentHandshake ? (int)($wireGuardStatus['handshake'] ?? 0) : 0;
                             } catch (\Throwable) {
                                 // The regular four-minute pin rebuild remains available.
                             }
@@ -252,7 +255,7 @@ try {
                         $rebuildProbePins = ($profile['address'] ?? '') !== '' &&
                             Operations::probePinsNeedReload(count($targets), count(Policy::PROBE_TARGETS),
                                 isset($watchedExits[$id]), ($old[$id]['reachable'] ?? true) === false,
-                                $recentHandshake, (int)($old[$id]['probePinRebuildAt'] ?? 0), $now);
+                                $recentHandshake, (int)($old[$id]['probePinRebuildAt'] ?? 0), $now, $handshakeAt);
                         $changed = $changed || $rebuildProbePins;
                         $probe = ($profile['kind'] ?? '') === 'native'
                             ? WireGuard::probeSource($profile, $targets)
