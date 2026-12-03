@@ -481,7 +481,11 @@ namespace {
     checkRouting($fileDomains === $domains, 'Plain text and CSV imports must accept BOM, comments and wildcards.');
     $largeList = array_map(static fn (int $n): string => "service{$n}.example.com", range(1, 1000));
     checkRouting(SmartRouting::domains(implode("\n", $largeList)) === $largeList, 'Accept a 1,000-domain list.');
-    rejectRouting(fn () => SmartRouting::domains(implode("\n", [...$largeList, 'extra.example.com'])));
+    checkRouting(count(SmartRouting::domains(implode("\n", [...$largeList, 'extra.example.com']))) === 1001,
+        'Custom lists must accept more than the former 1,000-entry limit.');
+    rejectRouting(fn () => SmartRouting::domains(implode("\n", array_map(
+        static fn (int $n): string => "service{$n}.example.com", range(1, SmartRouting::MAX_DOMAINS + 1)
+    ))));
     checkRouting(SmartRouting::matches('a.b.netflix.com', 'netflix.com'), 'Match multiple subdomain levels.');
     checkRouting(!SmartRouting::matches('fakenetflix.com', 'netflix.com'), 'Require a DNS label boundary.');
     $china = SmartRouting::domains(".CN, *.cn.\n.cn");
