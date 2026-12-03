@@ -97,6 +97,7 @@
             tor: null,
             torRequest: null,
             services: [],
+            pendingService: null,
             chinaRules: {available: false},
             serviceTests: new Map(),
             groupTests: new Map(),
@@ -2195,11 +2196,23 @@
                 ? [...choices, {value: current, label: 'Unavailable server'}] : choices;
             byId('smart-status').textContent = 'Routing: Local / Tailscale';
             const body = byId('service-list');
-            if (state.services.length === 0) {
+            const pending = state.pendingService;
+            if (state.services.length === 0 && !pending) {
                 empty(body, 'No saved lists.', 4);
             } else {
                 body.replaceChildren();
+                if (pending) {
+                    const row = body.insertRow();
+                    row.className = 'bv-service-pending';
+                    row.setAttribute('aria-live', 'polite');
+                    cell(row, pending.name, 'Service', 'Saving to router…');
+                    cell(row, pending.profile ? profileName(pending.profile) : 'Unassigned', 'Server');
+                    cell(row, 'Saving…', 'Routing');
+                    cell(row, '', 'Ping');
+                    cell(row, '', 'Actions');
+                }
                 for (const service of state.services) {
+                    if (service.id === pending?.id) continue;
                     const row = body.insertRow();
                     const entries = list(service.domains);
                     const entryCount = service.managed ? Number(service.entryCount || 0) : entries.length;
@@ -2327,7 +2340,8 @@
                     const inactive = blockedPolicies.length && blockedPolicies.length === applicable.length
                         ? 'Internet blocked' : blockedPolicies.length ? 'Internet blocked for some devices'
                             : bypassPaused ? 'Bypass paused by Kill Switch' : 'Inactive';
-                    cell(row, 'Local / Tailscale · ' + (saved ? (status.join(' / ') || inactive) : 'Unassigned'),
+                    cell(row, 'Local / Tailscale · ' + (service.pendingRefresh ? 'Saved · checking routing'
+                        : saved ? (status.join(' / ') || inactive) : 'Unassigned'),
                         'Routing', Number.isInteger(service.learned) ? service.learned + ' learned addresses' : '');
                     const pingCell = row.insertCell();
                     pingCell.dataset.label = 'Ping';
@@ -4272,6 +4286,10 @@
         byId('cancel-service').addEventListener('click', () => editService());
         byId('service-form').addEventListener('submit', (event) => {
             event.preventDefault();
+            if (state.busy) {
+                notice('Another router operation is still running. Wait for it to finish before saving.', 'warning');
+                return;
+            }
             const payload = {
                 id: state.editingService || '',
                 name: byId('service-name').value.trim(),
@@ -4280,9 +4298,22 @@
             };
             const message = payload.profile ? 'Multi-Path list saved with ' + profileName(payload.profile) + '.'
                 : 'Multi-Path list saved. Choose a destination when ready.';
-            void mutate(event.submitter, () => api('saveService', payload), message, () => {
+            state.pendingService = payload;
+            renderServices();
+            void mutate(event.submitter, () => api('saveService', payload), message, (result) => {
+                const service = result.service;
+                if (service?.id) {
+                    const index = state.services.findIndex((item) => item.id === service.id);
+                    if (index < 0) state.services.push({...service, pendingRefresh: true});
+                    else state.services[index] = {...service, pendingRefresh: true};
+                }
+                state.pendingService = null;
                 state.serviceDestinations.delete(payload.id);
                 editService();
+                renderServices();
+            }).finally(() => {
+                state.pendingService = null;
+                renderServices();
             });
         });
         byId('service-file').addEventListener('change', async (event) => {

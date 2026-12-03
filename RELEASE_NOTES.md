@@ -2,6 +2,7 @@
 
 - Rebuild a missing protected WireGuard probe route on the next maintenance cycle when the peer handshakes after the previous rebuild. This shortens recovery after an endpoint outage while retaining the Kill Switch until an HTTPS probe confirms the tunnel path.
 - Keep the four-minute fallback rebuild for missing probe routes without a newer handshake. The live recovery retest and its observed delay are recorded in `VALIDATION.md`.
+- Show a Multi-Path list in Services as Saving while its request is running, then show the saved list immediately after the router confirms it. Refresh routing status in the background so a slow full-dashboard response no longer hides a successful save.
 
 ## 0.8.125
 

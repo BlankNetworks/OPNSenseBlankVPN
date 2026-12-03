@@ -2868,7 +2868,14 @@ class ServiceController extends ApiControllerBase
             $settings = Policy::effectiveRouting($model);
             $current = ['profile' => $profileId, 'domains' => $domains, 'scope' => $scope];
             $changed = $current != array_intersect_key($previous ?? [], $current);
-            return $this->serviceChange($model, $settings, $changed ? array_filter([$previous, $current]) : []);
+            $result = $this->serviceChange($model, $settings, $changed ? array_filter([$previous, $current]) : []);
+            if ($name !== null) {
+                $result['service'] = [
+                    'id' => (string)$node->getAttribute('uuid'), 'name' => $name,
+                    'profile' => $profileId, 'domains' => $domains, 'scope' => $scope
+                ];
+            }
+            return $result;
         });
     }
 

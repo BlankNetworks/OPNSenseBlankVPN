@@ -8,6 +8,8 @@ let bulkRemoveError = null;
 let registerError = null;
 let coreStatusError = false;
 let coreCheckError = false;
+let holdServiceSave = null;
+let holdServiceDashboard = null;
 let packageCoreMode = false;
 let inlineAssignError = false;
 let tailnetTraffic = 'unseen';
@@ -103,6 +105,10 @@ window.jQuery.ajax = async (request) => {
     const data = request.data ? JSON.parse(request.data) : null;
     requests.push({controller, action, method:request.method, data});
     if (action === 'dashboard' && dashboardFailure) return dashboardFailure;
+    if (action === 'dashboard' && holdServiceDashboard) {
+        await new Promise(resolve => { holdServiceDashboard.resume = resolve; });
+        holdServiceDashboard = null;
+    }
     if (action === 'setDevicePins') {
         reply.dashboard.settings.devicePins = data.pins;
         reply.dashboard.settings.devicePinsSaved = true;
@@ -396,8 +402,13 @@ window.jQuery.ajax = async (request) => {
         reply.proxyCatalog.nodes.find(x => x.id === data.id).name = data.name;
     }
     if (action === 'saveService') {
+        if (holdServiceSave) {
+            await new Promise(resolve => { holdServiceSave.resume = resolve; });
+            holdServiceSave = null;
+        }
         reply.dashboard.services = [{id:'list1', name:data.name, profile:data.profile,
             domains:data.domains.split(/[,\s]+/), scope:'both'}];
+        return {ok:true, service:structuredClone(reply.dashboard.services[0])};
     }
     if (action === 'disable') {
         reply.dashboard.settings.enabled = false;
@@ -1077,7 +1088,25 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     assert(bv('domain-file-status').textContent.includes('Netflix.txt') && !bv('download-domains').disabled,
         'domain file was not loaded');
+    const serviceSave = {resume:null};
+    const serviceDashboard = {resume:null};
+    holdServiceSave = serviceSave;
+    holdServiceDashboard = serviceDashboard;
     bv('service-form').requestSubmit(bv('save-service'));
+    assert(bv('service-list').textContent.includes('Netflix') &&
+        bv('service-list').textContent.includes('Saving to router'),
+        'Multi-Path must show a pending list while the router saves it.');
+    await wait();
+    assert(typeof serviceSave.resume === 'function', 'The fixture did not pause the Multi-Path save.');
+    serviceSave.resume();
+    await wait();
+    assert(bv('service-list').textContent.includes('Netflix') &&
+        bv('service-list').textContent.includes('6 entries') &&
+        bv('service-list').textContent.includes('Saved · checking routing') &&
+        !bv('service-list').textContent.includes('Saving to router') &&
+        typeof serviceDashboard.resume === 'function',
+        'A saved Multi-Path list must appear before the full dashboard refresh completes.');
+    serviceDashboard.resume();
     await wait();
     assert(requests.some(x => x.action === 'saveService' && x.data.profile === '' &&
         x.data.domains === importedEntries) && bv('service-list').querySelector('select').value === '' &&

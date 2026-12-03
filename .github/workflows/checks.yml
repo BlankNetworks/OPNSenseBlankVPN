@@ -101,8 +101,8 @@ jobs:
             printf 'FreeBSD: { enabled: no }\n' > /usr/local/etc/pkg/repos/FreeBSD.conf
             printf 'FreeBSD-kmods: { enabled: no }\n' > /usr/local/etc/pkg/repos/FreeBSD-kmods.conf
             env ASSUME_ALWAYS_YES=yes pkg bootstrap
-            timeout -k 10 240 env ASSUME_ALWAYS_YES=yes pkg update -f
-            timeout -k 10 240 env ASSUME_ALWAYS_YES=yes pkg install -y wireguard-tools dnsmasq bind-tools
+            timeout -k 10 600 env ASSUME_ALWAYS_YES=yes pkg update -f
+            timeout -k 10 360 env ASSUME_ALWAYS_YES=yes pkg install -y wireguard-tools dnsmasq bind-tools
           run: |
             sh tests/freebsd-wireguard-forwarding.sh --isolated-vm
             sh tests/freebsd-shared-mullvad-key.sh --isolated-vm
