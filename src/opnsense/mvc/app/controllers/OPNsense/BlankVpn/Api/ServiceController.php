@@ -2573,12 +2573,13 @@ class ServiceController extends ApiControllerBase
 
     public function saveServiceAction()
     {
-        return $this->respond(fn () => Operations::exclusive(function () {
+        return $this->respond(function () {
             $id = $this->input('id', 64);
             $name = $this->name();
             $domains = SmartRouting::destinations($this->input('domains', SmartRouting::MAX_DOMAIN_BYTES));
-            return $this->saveDomainList($id, $this->input('profile', 80), $name, $domains);
-        }), true, true);
+            $profile = $this->input('profile', 80);
+            return Operations::exclusive(fn () => $this->saveDomainList($id, $profile, $name, $domains));
+        }, true, true);
     }
 
     public function serviceEntriesAction()

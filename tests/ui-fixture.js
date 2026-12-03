@@ -1107,8 +1107,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('service-list').textContent.includes('6 entries') &&
         bv('service-list').textContent.includes('Saved · checking routing') &&
         !bv('service-list').textContent.includes('Saving to router') &&
+        !bv('save-service').disabled &&
         typeof serviceDashboard.resume === 'function',
-        'A saved Multi-Path list must appear before the full dashboard refresh completes.');
+        'A saved Multi-Path list and available editor must appear before the full dashboard refresh completes.');
     serviceDashboard.resume();
     await wait();
     assert(requests.some(x => x.action === 'saveService' && x.data.profile === '' &&

@@ -17,6 +17,7 @@ final class SmartRouting
     public const MAX_DOMAIN_BYTES = 8388608;
     public const MAX_TOTAL_DESTINATIONS = 250000;
     private const INLINE_BYTES = 131072;
+    private const MAX_COMPRESSED_BYTES = self::MAX_DOMAIN_BYTES + 65536;
     private const FILE_PREFIX = 'custom-list-';
     private const FILE_MARKER = '@custom-list:';
     public const TABLE_MAX_AGE = 86400;
@@ -193,7 +194,7 @@ final class SmartRouting
         }
         $path = Policy::stateDirectory() . '/' . self::FILE_PREFIX . $digest . '.txt.gz';
         $compressed = @file_get_contents($path);
-        $text = $compressed === false || strlen($compressed) > self::MAX_DOMAIN_BYTES
+        $text = $compressed === false || strlen($compressed) > self::MAX_COMPRESSED_BYTES
             ? false : @gzdecode($compressed, self::MAX_DOMAIN_BYTES + 1);
         if (!is_string($text) || strlen($text) > self::MAX_DOMAIN_BYTES ||
             !hash_equals($digest, hash('sha256', $text))) {
