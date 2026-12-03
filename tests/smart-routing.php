@@ -246,9 +246,15 @@ namespace {
     checkRouting(count($largeDirectives) < 500 && str_contains(implode("\n", $largeDirectives), 'site10000.example.net'),
         'Large custom lists must render bounded, chunked dnsmasq directives.');
     rejectRouting(static fn () => SmartRouting::storedDestinations('@custom-list:' . str_repeat('0', 64)));
+    $badDigest = str_repeat('1', 64);
+    $GLOBALS['policyFiles']['custom-list-' . $badDigest . '.txt.gz'] = gzencode('damaged.example.net');
+    rejectRouting(static fn () => SmartRouting::storedDestinations('@custom-list:' . $badDigest));
     rejectRouting(static fn () => SmartRouting::checkTotalDestinations([
         ['domains' => array_fill(0, SmartRouting::MAX_TOTAL_DESTINATIONS + 1, 'example.net')]
     ]));
+    rejectRouting(static fn () => SmartRouting::checkTotalDestinations(array_fill(0, 3,
+        ['domains' => array_fill(0, 50000, str_repeat('a', 250))]
+    )));
 
     $globalLists = new BlankVpn();
     $legacyNode = static fn (string $scope, string $name) => new class ($scope, $name) {

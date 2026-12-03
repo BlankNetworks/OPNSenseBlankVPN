@@ -16,6 +16,7 @@ final class SmartRouting
     public const MAX_DOMAINS = 50000;
     public const MAX_DOMAIN_BYTES = 8388608;
     public const MAX_TOTAL_DESTINATIONS = 250000;
+    public const MAX_TOTAL_BYTES = 33554432;
     private const INLINE_BYTES = 131072;
     private const MAX_COMPRESSED_BYTES = self::MAX_DOMAIN_BYTES + 65536;
     private const FILE_PREFIX = 'custom-list-';
@@ -210,14 +211,21 @@ final class SmartRouting
     public static function checkTotalDestinations(array $services): void
     {
         $total = 0;
+        $bytes = 0;
         foreach ($services as $service) {
             if (!empty($service['managed']) || ($service['id'] ?? '') === ChinaRules::ID) {
                 continue;
             }
             $total += count($service['domains']);
+            foreach ($service['domains'] as $destination) {
+                $bytes += strlen($destination) + 1;
+            }
         }
         if ($total > self::MAX_TOTAL_DESTINATIONS) {
             throw new DomainException('Custom Multi-Path lists exceed 250,000 total destinations.');
+        }
+        if ($bytes > self::MAX_TOTAL_BYTES) {
+            throw new DomainException('Custom Multi-Path lists exceed 32 MiB of total destinations.');
         }
     }
 

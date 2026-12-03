@@ -890,7 +890,7 @@
             </div>
             <p id="bv-domain-file-status" class="text-muted" role="status"></p>
             <p id="bv-service-format" class="text-muted">
-                Custom lists can hold up to 50,000 entries or 8 MiB each, with 250,000 entries across all custom lists.
+                Custom lists can hold up to 50,000 entries or 8 MiB each, with 250,000 entries or 32 MiB across all custom lists.
                 Large lists are stored compressed on the router and included in settings backups.
                 Separate entries with new lines or commas. Both <code>example.com</code> and <code>*.example.com</code>
                 include the domain and its subdomains. Use <code>*.cn</code> or <code>.cn</code> for all .cn domains.

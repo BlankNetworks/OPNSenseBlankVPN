@@ -6,6 +6,8 @@ The [2026-11-28 release readiness audit](docs/RELEASE_READINESS.md) records curr
 
 | Check | Result |
 | --- | --- |
+| Large custom Multi-Path lists, 0.8.127 | PHP fixtures store and reload a 10,000-entry list through private compressed files, reject a missing or damaged reference, generate chunked DNS rules, enforce the total-entry cap, and round-trip 10,000 entries through a signed settings backup. The browser fixture verifies that dashboard summaries omit full stored lists, Edit fetches them on demand, and a confirmed save releases the editor while dashboard refresh continues. A 50,000-entry live list and its router apply duration have not been measured on the production R86S. |
+| Router package update, 0.8.126 | The signed BlankNetworks repository advertised 0.8.126; a dry run showed only `os-blank-vpn` would change. The R86S upgraded from 0.8.125, `pkg check -s os-blank-vpn` passed, PF remained enabled, Tailscale stayed Running, and the saved Apple direct-ISP list remained present. |
 | OPNsense 26.7 platform and upstream contracts | Reviewed stable/26.7 native WireGuard, gateways, firewall plugin API, configuration locking, diagnostics, ACLs and resolver integration. |
 | Mullvad integration references | Reviewed Mullvad’s published WireGuard tools and device API source. |
 | Dashboard browser fixture | Passed at 390 × 844 and 1280 × 900 with controlled API responses. Covered input escaping, assignment and retarget requests, read-only controls, connections, counters, account and relay rendering, the Netflix preset, service submission, Multi-Path settings, the proxy import and individual exit controls, MAC and On Demand options, signed-update controls, and routing backup and restore. |
