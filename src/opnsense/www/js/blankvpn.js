@@ -48,7 +48,7 @@
         const insecureWebGui = window.location.protocol === 'http:';
         const bypassDestination = 'bypass';
         let serviceOrder = new Intl.Collator(undefined, {sensitivity: 'base', numeric: true});
-        const maxDomainBytes = 131072;
+        const maxDomainBytes = 8388608;
         const bulkVpnPingConcurrency = 4;
         const bulkProxyPingConcurrency = 2;
         const testDisplays = new WeakMap();
@@ -2215,7 +2215,8 @@
                     if (service.id === pending?.id) continue;
                     const row = body.insertRow();
                     const entries = list(service.domains);
-                    const entryCount = service.managed ? Number(service.entryCount || 0) : entries.length;
+                    const entryCount = service.managed || service.stored
+                        ? Number(service.entryCount || 0) : entries.length;
                     const saved = service.profile || '';
                     const group = state.groups.find((item) => item.id === saved);
                     const pingTargets = group ? group.members : saved ? [saved] : [];
@@ -2239,9 +2240,15 @@
                         download.className = 'bv-service-link';
                         download.textContent = 'Download';
                         download.setAttribute('aria-label', 'Download ' + service.name + ' list');
-                        download.addEventListener('click', (event) => {
+                        download.addEventListener('click', async (event) => {
                             event.preventDefault();
-                            downloadEntries(service.name, entries);
+                            try {
+                                const current = service.stored
+                                    ? (await api('serviceEntries', {id: service.id})).domains : entries;
+                                downloadEntries(service.name, current);
+                            } catch (error) {
+                                notice(errorMessage(error, 'The list could not be downloaded.'), 'danger');
+                            }
                         });
                         serviceCell.append(download);
                     }
@@ -2424,9 +2431,9 @@
             window.setTimeout(() => URL.revokeObjectURL(url), 1000);
         }
 
-        function editService(service = null) {
+        async function editService(service = null) {
             state.editingService = service?.id || null;
-            state.domainRead++;
+            const read = ++state.domainRead;
             byId('service-form').reset();
             byId('service-name').value = service?.name || '';
             const exit = byId('service-profile');
@@ -2434,12 +2441,26 @@
                 exit.add(new Option('Unavailable server', service.profile));
             }
             exit.value = service?.profile || '';
-            byId('service-domains').value = list(service?.domains).join('\n');
-            byId('domain-file-status').textContent = '';
+            byId('service-domains').value = service?.stored ? '' : list(service?.domains).join('\n');
+            byId('save-service').disabled = Boolean(service?.stored);
+            byId('domain-file-status').textContent = service?.stored ? 'Loading saved list…' : '';
             byId('download-domains').disabled = !service;
             byId('cancel-service').hidden = !service;
             if (service) {
                 revealEditor(byId('service-form'), byId('service-name'));
+                if (service.stored) {
+                    try {
+                        const result = await api('serviceEntries', {id: service.id});
+                        if (state.domainRead !== read) return;
+                        byId('service-domains').value = list(result.domains).join('\n');
+                        byId('save-service').disabled = false;
+                        byId('domain-file-status').textContent = Number(service.entryCount).toLocaleString() + ' entries loaded.';
+                    } catch (error) {
+                        if (state.domainRead !== read) return;
+                        byId('domain-file-status').textContent = 'Could not load the saved list.';
+                        notice(errorMessage(error, 'The saved list could not be loaded.'), 'danger');
+                    }
+                }
             }
         }
 
@@ -3171,7 +3192,7 @@
             revealEditor(byId('assignment'), byId('assignment-title'));
         }
 
-        async function mutate(control, operation, success, onSuccess, recover) {
+        async function mutate(control, operation, success, onSuccess, recover, fastRefresh = false) {
             if (state.busy) {
                 notice('Another router operation is still running. Wait for it to finish before saving.', 'warning');
                 return false;
@@ -3198,11 +3219,18 @@
                 if (onSuccess) {
                     onSuccess(result);
                 }
-                if (state.dashboardRequest) {
-                    await state.dashboardRequest;
-                }
-                if (!await refreshDashboard() && !await refreshDashboard()) {
-                    notice('The change was saved, but the dashboard could not refresh. Press Refresh to load the current rule.', 'warning');
+                const reload = async () => {
+                    if (state.dashboardRequest) await state.dashboardRequest;
+                    if (!await refreshDashboard() && !await refreshDashboard() && (!fastRefresh || !state.busy)) {
+                        notice('The change was saved, but the dashboard could not refresh. Press Refresh to load the current rule.', 'warning');
+                    }
+                };
+                if (fastRefresh) {
+                    void reload().catch(() => {
+                        if (!state.busy) notice('Saved, but the dashboard refresh failed. Press Refresh.', 'warning');
+                    });
+                } else {
+                    await reload();
                 }
             } catch (error) {
                 if (error.ambiguous && recover) {
@@ -4311,7 +4339,7 @@
                 state.serviceDestinations.delete(payload.id);
                 editService();
                 renderServices();
-            }).finally(() => {
+            }, null, true).finally(() => {
                 state.pendingService = null;
                 renderServices();
             });
@@ -4325,7 +4353,7 @@
             }
             const status = byId('domain-file-status');
             if (file.size > maxDomainBytes) {
-                status.textContent = 'Choose a list file up to 128 KiB.';
+                status.textContent = 'Choose a list file up to 8 MiB.';
                 input.value = '';
                 return;
             }
@@ -4335,6 +4363,7 @@
                     return;
                 }
                 byId('service-domains').value = content;
+                byId('save-service').disabled = false;
                 if (!byId('service-name').value.trim()) {
                     byId('service-name').value = file.name.replace(/\.(txt|csv)$/i, '').replace(/[<>]/g, '').slice(0, 64);
                 }
@@ -4349,6 +4378,7 @@
         });
         byId('service-domains').addEventListener('input', (event) => {
             byId('download-domains').disabled = !event.target.value.trim();
+            byId('save-service').disabled = !event.target.value.trim();
         });
         byId('download-domains').addEventListener('click', () => {
             const name = byId('service-name').value.trim().replace(/[^a-z0-9_.-]+/gi, '-') || 'multi-path';
@@ -4843,8 +4873,8 @@
         byId('backup-check').addEventListener('click', async (event) => {
             const control = event.currentTarget;
             const file = byId('backup-file').files[0];
-            if (!file || file.size > 2097152) {
-                notice('Choose a settings backup file up to 2 MiB.', 'danger');
+            if (!file || file.size > 67108864) {
+                notice('Choose a settings backup file up to 64 MiB.', 'danger');
                 return;
             }
             state.backup = null;

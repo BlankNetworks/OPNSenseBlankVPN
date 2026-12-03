@@ -410,6 +410,9 @@ window.jQuery.ajax = async (request) => {
             domains:data.domains.split(/[,\s]+/), scope:'both'}];
         return {ok:true, service:structuredClone(reply.dashboard.services[0])};
     }
+    if (action === 'serviceEntries') {
+        return {ok:true, id:data.id, domains:['large.example.net', 'second.example.net']};
+    }
     if (action === 'disable') {
         reply.dashboard.settings.enabled = false;
     }
@@ -1112,6 +1115,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         x.data.domains === importedEntries) && bv('service-list').querySelector('select').value === '' &&
         bv('service-list').textContent.includes('6 entries'),
         'Multi-Path must keep mixed domain and IP entries before a destination is assigned.');
+    const originalServices = reply.dashboard.services;
+    reply.dashboard.services = [{id:'large-list',name:'Large list',profile:'',scope:'both',
+        stored:true,entryCount:10000,domains:[]}];
+    bv('refresh').click();
+    await wait();
+    assert(bv('service-list').textContent.includes('10,000 entries'),
+        'The dashboard must show a stored list count without including its entries.');
+    bv('service-list').querySelector('[aria-label="Edit Large list"]').click();
+    await wait();
+    assert(requests.some(x => x.action === 'serviceEntries' && x.data.id === 'large-list') &&
+        bv('service-domains').value === 'large.example.net\nsecond.example.net',
+        'Editing a stored list must fetch its full entries only on demand.');
+    bv('cancel-service').click();
+    reply.dashboard.services = originalServices;
     reply.dashboard.profiles = originalProfiles;
     bv('refresh').click();
     await wait();

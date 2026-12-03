@@ -75,7 +75,7 @@ expectFail(fn () => RoutingBackup::envelope($invalidNas, $key), 'invalid device 
 check(!str_contains($json, $key) && !isset($backup['ownership']), 'The backup must not expose local authentication material.');
 expectFail(fn () => RoutingBackup::decode($json, str_repeat('e', 64)), 'original Blank VPN & Proxy installation');
 expectFail(fn () => RoutingBackup::decode(substr($json, 0, -1), $key), 'not valid');
-expectFail(fn () => RoutingBackup::decode(str_repeat('x', RoutingBackup::MAX_BYTES + 1), $key), 'up to 2 MiB');
+expectFail(fn () => RoutingBackup::decode(str_repeat('x', RoutingBackup::MAX_BYTES + 1), $key), 'up to 64 MiB');
 expectFail(fn () => RoutingBackup::decode(str_replace('Office iPad', 'Different device', $json), $key), 'has changed');
 
 $corrupt = $policy;
@@ -106,6 +106,10 @@ $mixed = $policy;
 $mixed['services'][0]['domains'] = ['.cn', '203.0.113.42/32', '198.51.100.0/24', '2001:db8::/32'];
 check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($mixed, $key)), $key) === $mixed,
     'Mixed routing lists should retain exact address prefixes and DNS suffixes.');
+$large = $policy;
+$large['services'][0]['domains'] = array_map(static fn (int $n): string => 'site' . $n . '.example.net', range(1, 10000));
+check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($large, $key), JSON_THROW_ON_ERROR), $key) === $large,
+    'A large custom list must survive signed backup export and validation.');
 
 $legacy = $policy;
 unset($legacy['settings']['devicePins']);

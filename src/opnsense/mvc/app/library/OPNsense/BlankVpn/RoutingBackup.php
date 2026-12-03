@@ -10,7 +10,7 @@ use RuntimeException;
 
 final class RoutingBackup
 {
-    public const MAX_BYTES = 2097152;
+    public const MAX_BYTES = 67108864;
     private const FORMAT = 'blank-vpn-routing-settings';
     private const VERSION = 1;
     private const KEY = 'routing-backup-identity';
@@ -80,7 +80,8 @@ final class RoutingBackup
         foreach ($incoming['services'] as $row) {
             $node = $model->services->service->add($row['id']);
             $node->name = $row['name'];
-            $node->domains = implode(',', $row['domains']);
+            $node->domains = $row['id'] === ChinaRules::ID && $row['domains'] === [ChinaRules::MARKER]
+                ? ChinaRules::MARKER : SmartRouting::storeDestinations($row['domains']);
             $node->profile = $row['profile'];
             $node->scope = 'both';
         }
@@ -253,6 +254,7 @@ final class RoutingBackup
             $assignments[] = ['id' => $id] + $row;
         }
         $services = array_values(array_map(static function (array $service): array {
+            unset($service['stored']);
             if (!empty($service['managed'])) {
                 $service['domains'] = [ChinaRules::MARKER];
                 unset($service['managed'], $service['entryCount']);
@@ -321,7 +323,7 @@ final class RoutingBackup
             'integrity' => self::integrity($key, $policy),
         ] + $policy;
         if (strlen(json_encode($backup, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT)) > self::MAX_BYTES) {
-            throw new DomainException('These routing settings exceed the 2 MiB backup limit.');
+            throw new DomainException('These routing settings exceed the 64 MiB backup limit.');
         }
         return $backup;
     }
@@ -329,7 +331,7 @@ final class RoutingBackup
     public static function decode(string $json, string $key): array
     {
         if ($json === '' || strlen($json) > self::MAX_BYTES) {
-            throw new DomainException('Choose a Blank VPN & Proxy settings backup of up to 2 MiB.');
+            throw new DomainException('Choose a Blank VPN & Proxy settings backup of up to 64 MiB.');
         }
         try {
             $document = json_decode($json, true, 16, JSON_THROW_ON_ERROR);
@@ -552,6 +554,7 @@ final class RoutingBackup
                 }
             }
         }
+        SmartRouting::checkTotalDestinations($services);
         $interfaces = self::signatures($document['interfaces'] ?? null, self::interfaces($settings));
         $routes = self::signatures($document['routes'] ?? null, self::references($settings, $assignments, $services, $groups));
         return compact('settings', 'mullvadCatalog', 'interfaces', 'assignments', 'services', 'groups', 'routes');

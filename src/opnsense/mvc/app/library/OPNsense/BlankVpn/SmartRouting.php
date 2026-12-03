@@ -13,8 +13,12 @@ final class SmartRouting
     public const PORT = Resolver::LOCAL_PORT + 6;
     public const MAX_SERVICES = 17;
     public const MAX_CUSTOM_SERVICES = 16;
-    public const MAX_DOMAINS = 1000;
-    public const MAX_DOMAIN_BYTES = 131072;
+    public const MAX_DOMAINS = 50000;
+    public const MAX_DOMAIN_BYTES = 8388608;
+    public const MAX_TOTAL_DESTINATIONS = 250000;
+    private const INLINE_BYTES = 131072;
+    private const FILE_PREFIX = 'custom-list-';
+    private const FILE_MARKER = '@custom-list:';
     public const TABLE_MAX_AGE = 86400;
     private const MAX_ADDRESS_TEST_BATCH = 128;
     private const ORPHAN_CANDIDATES = 'learned-table-orphans.json';
@@ -39,7 +43,8 @@ final class SmartRouting
             }
             $services[$id] = [
                 'id' => $id, 'name' => $row['name'], 'profile' => $row['profile'] ?? '',
-                'domains' => self::destinations($row['domains']), 'scope' => 'both'
+                'domains' => self::storedDestinations($row['domains']), 'scope' => 'both',
+                'stored' => str_starts_with($row['domains'], self::FILE_MARKER)
             ];
         }
         if (!isset($services[ChinaRules::ID])) {
@@ -152,6 +157,67 @@ final class SmartRouting
     public static function destinations(string $input): array
     {
         return self::parseList($input, true);
+    }
+
+    /** Large lists are content addressed so a failed apply or config rollback keeps the old data intact. */
+    public static function storeDestinations(array $destinations): string
+    {
+        $text = implode("\n", $destinations);
+        if (count($destinations) <= 1000 && strlen($text) <= self::INLINE_BYTES) {
+            return implode(',', $destinations);
+        }
+        if (count($destinations) > self::MAX_DOMAINS || strlen($text) > self::MAX_DOMAIN_BYTES) {
+            throw new DomainException('The normalized Multi-Path list exceeds 50,000 entries or 8 MiB.');
+        }
+        $digest = hash('sha256', $text);
+        $compressed = gzencode($text, 6);
+        if ($compressed === false) {
+            throw new \RuntimeException('The Multi-Path list could not be compressed.');
+        }
+        Policy::writeState(self::FILE_PREFIX . $digest . '.txt.gz', $compressed);
+        return self::FILE_MARKER . $digest;
+    }
+
+    public static function storedDestinations(string $value): array
+    {
+        if (!str_starts_with($value, self::FILE_MARKER)) {
+            return self::destinations($value);
+        }
+        $digest = substr($value, strlen(self::FILE_MARKER));
+        if (!preg_match('/^[0-9a-f]{64}$/D', $digest)) {
+            throw new DomainException('A saved Multi-Path list reference is invalid.');
+        }
+        static $cache = [];
+        if (isset($cache[$digest])) {
+            return $cache[$digest];
+        }
+        $path = Policy::stateDirectory() . '/' . self::FILE_PREFIX . $digest . '.txt.gz';
+        $compressed = @file_get_contents($path);
+        $text = $compressed === false || strlen($compressed) > self::MAX_DOMAIN_BYTES
+            ? false : @gzdecode($compressed, self::MAX_DOMAIN_BYTES + 1);
+        if (!is_string($text) || strlen($text) > self::MAX_DOMAIN_BYTES ||
+            !hash_equals($digest, hash('sha256', $text))) {
+            throw new DomainException('A saved Multi-Path list is missing or damaged. Restore its settings backup.');
+        }
+        $destinations = self::destinations($text);
+        if (implode("\n", $destinations) !== $text) {
+            throw new DomainException('A saved Multi-Path list is malformed. Restore its settings backup.');
+        }
+        return $cache[$digest] = $destinations;
+    }
+
+    public static function checkTotalDestinations(array $services): void
+    {
+        $total = 0;
+        foreach ($services as $service) {
+            if (!empty($service['managed']) || ($service['id'] ?? '') === ChinaRules::ID) {
+                continue;
+            }
+            $total += count($service['domains']);
+        }
+        if ($total > self::MAX_TOTAL_DESTINATIONS) {
+            throw new DomainException('Custom Multi-Path lists exceed 250,000 total destinations.');
+        }
     }
 
     private static function parseList(string $input, bool $allowAddresses): array
@@ -408,7 +474,7 @@ final class SmartRouting
             }
             $table = $bypass ? $bypassTable : self::table($service);
             $serviceDomains = self::domainEntries($service['domains']);
-            if (!empty($service['managed'])) {
+            if (!empty($service['managed']) || count($serviceDomains) > 1000) {
                 // Keep the large ruleset out of config.xml and avoid one dnsmasq line per domain.
                 foreach (array_chunk($serviceDomains, 128) as $chunk) {
                     if (!$bypass) {

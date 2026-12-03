@@ -409,6 +409,9 @@ class ServiceController extends ApiControllerBase
                 if (!empty($service['managed'])) {
                     $service['entryCount'] = (int)($service['entryCount'] ?? count($service['domains']));
                     $service['domains'] = [];
+                } elseif (!empty($service['stored'])) {
+                    $service['entryCount'] = count($service['domains']);
+                    $service['domains'] = [];
                 }
                 return $service;
             }, array_values($services));
@@ -2578,6 +2581,18 @@ class ServiceController extends ApiControllerBase
         }), true, true);
     }
 
+    public function serviceEntriesAction()
+    {
+        return $this->respond(function () {
+            $id = $this->input('id', 64);
+            $service = SmartRouting::services(new BlankVpn())[$id] ?? null;
+            if ($service === null || !empty($service['managed'])) {
+                throw new \DomainException('This custom Multi-Path list no longer exists.');
+            }
+            return ['id' => $id, 'domains' => $service['domains']];
+        });
+    }
+
     public function testServiceRouteAction()
     {
         return $this->respond(function () {
@@ -2833,6 +2848,11 @@ class ServiceController extends ApiControllerBase
                 throw new \DomainException('The built-in China list is managed by its rule feeds and cannot be edited as a custom list.');
             }
             $domains ??= !empty($previous['managed']) ? ChinaRules::destinations() : $previous['domains'];
+            if ($name !== null) {
+                $candidate = $services;
+                $candidate[$id ?: '__new__'] = ['domains' => $domains];
+                SmartRouting::checkTotalDestinations($candidate);
+            }
             if (!empty($previous['managed']) && $profileId !== '' && $domains === []) {
                 throw new \DomainException('Get China Rules before assigning this list.');
             }
@@ -2861,7 +2881,7 @@ class ServiceController extends ApiControllerBase
             }
             if ($name !== null) {
                 $node->name = $name;
-                $node->domains = implode(',', $domains);
+                $node->domains = SmartRouting::storeDestinations($domains);
             }
             $node->profile = $profileId;
             $node->scope = $scope;
@@ -2870,9 +2890,11 @@ class ServiceController extends ApiControllerBase
             $changed = $current != array_intersect_key($previous ?? [], $current);
             $result = $this->serviceChange($model, $settings, $changed ? array_filter([$previous, $current]) : []);
             if ($name !== null) {
+                $stored = str_starts_with((string)$node->domains, '@custom-list:');
                 $result['service'] = [
                     'id' => (string)$node->getAttribute('uuid'), 'name' => $name,
-                    'profile' => $profileId, 'domains' => $domains, 'scope' => $scope
+                    'profile' => $profileId, 'domains' => $stored ? [] : $domains,
+                    'entryCount' => count($domains), 'stored' => $stored, 'scope' => $scope
                 ];
             }
             return $result;

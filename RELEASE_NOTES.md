@@ -1,3 +1,9 @@
+## 0.8.127
+
+- Store large custom Multi-Path lists as compressed, content-addressed files in the router's private state directory. Keep only a reference in OPNsense configuration and return counts rather than full lists in the dashboard. Existing small lists continue to work.
+- Accept up to 50,000 destinations or 8 MiB per custom list and 250,000 destinations across all custom lists. Generate chunked DNS rules for large lists. Download and edit full lists on demand.
+- Include large lists in signed settings backups, raise the backup limit to 64 MiB, and retain prior files for configuration rollback. Show a saved list as soon as the router confirms the save and release the editor while its dashboard refresh continues.
+
 ## 0.8.126
 
 - Rebuild a missing protected WireGuard probe route on the next maintenance cycle when the peer handshakes after the previous rebuild. This shortens recovery after an endpoint outage while retaining the Kill Switch until an HTTPS probe confirms the tunnel path.

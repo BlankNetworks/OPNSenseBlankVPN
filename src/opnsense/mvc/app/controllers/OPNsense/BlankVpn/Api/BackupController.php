@@ -94,7 +94,7 @@ final class BackupController extends ApiControllerBase
     {
         $backup = $this->request->getPost('backup');
         if (!is_string($backup) || $backup === '' || strlen($backup) > RoutingBackup::MAX_BYTES) {
-            throw new DomainException('Choose a Blank VPN & Proxy settings backup of up to 2 MiB.');
+            throw new DomainException('Choose a Blank VPN & Proxy settings backup of up to 64 MiB.');
         }
         return $backup;
     }

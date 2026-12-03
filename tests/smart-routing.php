@@ -89,12 +89,14 @@ namespace OPNsense\BlankVpn {
 
     function is_file(string $path): bool
     {
-        return $path === Policy::STATE_DIR . '/health-reload' ? isset($GLOBALS['policyFiles']['health-reload']) : \is_file($path);
+        return str_starts_with($path, Policy::STATE_DIR . '/custom-list-') || $path === Policy::STATE_DIR . '/health-reload'
+            ? isset($GLOBALS['policyFiles'][basename($path)]) : \is_file($path);
     }
 
     function file_get_contents(string $path, mixed ...$args): string|false
     {
-        return $path === Policy::STATE_DIR . '/health-reload' ? ($GLOBALS['policyFiles']['health-reload'] ?? false)
+        return str_starts_with($path, Policy::STATE_DIR . '/custom-list-') || $path === Policy::STATE_DIR . '/health-reload'
+            ? ($GLOBALS['policyFiles'][basename($path)] ?? false)
             : \file_get_contents($path, ...$args);
     }
 
@@ -231,6 +233,22 @@ namespace {
         }
         throw new RuntimeException('Expected invalid domain input to be rejected.');
     }
+
+    $largeInput = implode("\n", array_map(static fn (int $n): string => 'site' . $n . '.example.net', range(1, 10000)));
+    $largeDestinations = SmartRouting::destinations($largeInput);
+    $largeReference = SmartRouting::storeDestinations($largeDestinations);
+    checkRouting(str_starts_with($largeReference, '@custom-list:') &&
+        SmartRouting::storedDestinations($largeReference) === $largeDestinations &&
+        strlen($GLOBALS['policyFiles']['custom-list-' . substr($largeReference, 13) . '.txt.gz']) < strlen($largeInput),
+        'A ten-thousand-entry custom list must survive private compressed storage without entering config.xml.');
+    $largeService = ['id' => 'large-list', 'profile' => SmartRouting::BYPASS, 'domains' => $largeDestinations];
+    $largeDirectives = SmartRouting::dnsDirectives(['large-list' => $largeService], []);
+    checkRouting(count($largeDirectives) < 500 && str_contains(implode("\n", $largeDirectives), 'site10000.example.net'),
+        'Large custom lists must render bounded, chunked dnsmasq directives.');
+    rejectRouting(static fn () => SmartRouting::storedDestinations('@custom-list:' . str_repeat('0', 64)));
+    rejectRouting(static fn () => SmartRouting::checkTotalDestinations([
+        ['domains' => array_fill(0, SmartRouting::MAX_TOTAL_DESTINATIONS + 1, 'example.net')]
+    ]));
 
     $globalLists = new BlankVpn();
     $legacyNode = static fn (string $scope, string $name) => new class ($scope, $name) {
