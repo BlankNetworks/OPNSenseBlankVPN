@@ -1121,7 +1121,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         stored:true,entryCount:10000,domains:[]}];
     bv('refresh').click();
     await wait();
-    assert(bv('service-list').textContent.includes('10,000 entries'),
+    assert(/10[,\s\u00a0\u202f]?000 entries/.test(bv('service-list').textContent) &&
+        !bv('service-list').textContent.includes('large.example.net'),
         'The dashboard must show a stored list count without including its entries.');
     bv('service-list').querySelector('[aria-label="Edit Large list"]').click();
     await wait();
