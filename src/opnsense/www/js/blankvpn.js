@@ -150,6 +150,7 @@
             deviceAvailabilityRequest: null,
             deviceAvailabilityRevision: 0,
             deviceRefreshRunning: false,
+            deviceRulesRendered: false,
             settingsDirty: false,
             tailnetRoutingDirty: false,
             catalogLoaded: false,
@@ -366,7 +367,7 @@
                     }
                     onSave(renamed);
                     render();
-                });
+                }, null, true);
             });
             const nameCell = row.querySelector('[data-server-name]');
             nameCell.append(form);
@@ -775,7 +776,7 @@
             }
             state.section = section;
             if (section === 'network' || section === 'tailscale') {
-                selectRoutingScope(section === 'tailscale' ? 'tailscale' : 'local');
+                selectRoutingScope(section === 'tailscale' ? 'tailscale' : 'local', false);
             }
             for (const button of root.querySelectorAll('[data-bv-section]')) {
                 const active = button.dataset.bvSection === section;
@@ -796,7 +797,12 @@
                 void refreshCores();
             }
             if (section === 'vpns') {
+                renderProvider();
+                renderProfiles();
                 restoreSavedLogin();
+            }
+            if (section === 'proxies') {
+                renderProxyCatalog();
             }
             if (section === 'smart') {
                 renderServices();
@@ -813,7 +819,8 @@
                 }
             }
             if (section === 'network' || section === 'tailscale') {
-                renderDeviceRules();
+                renderSettings();
+                if (section === 'tailscale') renderTailscale();
             } else {
                 byId('assignment').hidden = true;
                 state.editing = null;
@@ -1056,6 +1063,7 @@
             const transit = list(state.settings?.tailscaleInterfaces);
             const unboundInterfaces = list(state.settings?.killSwitchUnboundInterfaces);
             const nativeTailnet = state.settings?.tailscaleSetup?.ready === true;
+            const routeChoices = routingServers().map(exitChoice);
             const lanAssignments = new Map();
             const tailnetByIPv4 = new Map();
             const tailnetByIPv6 = new Map();
@@ -1269,7 +1277,7 @@
                         : assignment?.mode === 'blocked' ? blockServer
                             : noRouteServer;
                 const choices = [{value: noRouteServer, label: 'Local ISP (No VPN or Proxy)'},
-                    {value: blockServer, label: 'Block internet'}, ...routingServers().map(exitChoice)];
+                    {value: blockServer, label: 'Block internet'}, ...routeChoices];
                 if (currentServer && !choices.some((choice) => choice.value === currentServer)) {
                     choices.push({value: currentServer, label: 'Unavailable · ' + profileName(currentServer)});
                 }
@@ -1465,6 +1473,7 @@
             byId('tailnet-routing-hint').textContent = nativeTailnet || transit.length ? ''
                 : state.settings?.tailscaleSetup?.reason || 'Open OPNsense Tailscale settings to finish exit node setup.';
             updateObservedCount();
+            state.deviceRulesRendered = true;
         }
 
         function deviceKey(device) {
@@ -1880,7 +1889,7 @@
             };
         }
 
-        function selectRoutingScope(scope) {
+        function selectRoutingScope(scope, renderRows = true) {
             byId('routing-scope').value = scope;
             const tailnet = scope === 'tailscale';
             byId('local-routing').hidden = tailnet || !state.canManage;
@@ -1890,7 +1899,7 @@
             byId('assignment').hidden = true;
             state.editing = null;
             closeNetworkDevice();
-            renderDeviceRules();
+            if (renderRows) renderDeviceRules();
         }
 
         function renderSettings() {
@@ -1942,7 +1951,9 @@
             byId('local-routing').hidden = showingTailnet || !state.canManage;
             byId('tailnet-coverage-panel').hidden = !showingTailnet || !state.canManage;
             updateCoverage();
-            renderDeviceRules();
+            if (!state.deviceRulesRendered || state.section === 'network' || state.section === 'tailscale') {
+                renderDeviceRules();
+            }
         }
 
         function routableExits() {
@@ -2052,7 +2063,7 @@
                     renderGroups();
                     revealEditor(byId('group-editor-title'), byId('group-name'));
                 }));
-                row.append(button('Remove', () => void mutate(null, () => api('removeGroup', {id: group.id}),
+                row.append(button('Remove', (event) => void mutate(event.currentTarget, () => api('removeGroup', {id: group.id}),
                     'Group removed.', () => {
                         state.groups = state.groups.filter((saved) => saved.id !== group.id);
                         if (state.groupDraft.id === group.id) {
@@ -2060,7 +2071,7 @@
                             byId('group-save-status').textContent = 'Group removed. Its VPN and proxy servers remain saved.';
                         }
                         renderRoutingChoices();
-                    })));
+                    }, null, true)));
                 saved.append(row);
             }
         }
@@ -2243,12 +2254,18 @@
                         download.setAttribute('aria-label', 'Download ' + service.name + ' list');
                         download.addEventListener('click', async (event) => {
                             event.preventDefault();
+                            if (download.getAttribute('aria-busy') === 'true') return;
+                            download.setAttribute('aria-busy', 'true');
+                            download.textContent = 'Preparing…';
                             try {
                                 const current = service.stored
                                     ? (await api('serviceEntries', {id: service.id})).domains : entries;
                                 downloadEntries(service.name, current);
                             } catch (error) {
                                 notice(errorMessage(error, 'The list could not be downloaded.'), 'danger');
+                            } finally {
+                                download.textContent = 'Download';
+                                download.removeAttribute('aria-busy');
                             }
                         });
                         serviceCell.append(download);
@@ -2406,10 +2423,12 @@
                                 void mutate(event.currentTarget, () => api('removeService', {id: service.id}),
                                     'Multi-Path list removed.', () => {
                                         state.serviceDestinations.delete(service.id);
+                                        state.services = state.services.filter((saved) => saved.id !== service.id);
                                         if (state.editingService === service.id) {
                                             editService();
                                         }
-                                    });
+                                        renderServices();
+                                    }, null, true);
                             }
                         }, 'Remove ' + service.name));
                     }
@@ -2848,13 +2867,15 @@
                 const providers = Object.entries(state.vpnProviders).map(([value, details]) => ({value, label: details.name}))
                     .sort((a, b) => serviceOrder.compare(a.label, b.label));
                 options(byId('provider'), providers, 'Choose a VPN service', state.provider);
-                renderProvider();
+                if (state.section === 'vpns') renderProvider();
                 if (state.section === 'vpns' && state.provider === 'mysterium' &&
                     state.providerAccounts.mysterium === true && !providerLoadBusy &&
                     state.providerLocations.get('mysterium')?.country !== byId('myst-type').value) {
                     void loadProviderServers();
                 }
                 state.canManage = data.canManage !== false;
+                updateServerSelection('vpn');
+                updateServerSelection('proxy');
                 state.activeSmartInterfaces = list(data.activeSmartInterfaces || data.settings?.smartInterfaces);
                 if (!state.signingIn && loginRevision === state.loginRevision) {
                     const signedIn = data.mullvadSignedIn === true && !insecureWebGui;
@@ -2887,14 +2908,14 @@
                 if (!byId('assignment').hidden && byId('device-kind').value === 'tailnet') {
                     renderAssignmentInterfaces();
                 }
-                renderProfiles();
-                if (state.catalogLoaded) {
+                if (state.section === 'vpns') renderProfiles();
+                if (state.section === 'vpns' && state.catalogLoaded) {
                     renderRelays();
                 }
                 renderServices();
-                renderProxyCatalog();
+                if (state.section === 'proxies') renderProxyCatalog();
                 renderSettings();
-                renderTailscale();
+                if (state.section === 'tailscale') renderTailscale();
                 if (state.section === 'groups') renderGroups();
                 renderWarnings(array(data.warnings));
                 renderPanels();
@@ -4490,7 +4511,7 @@
                 state.groupDraft = {id: group.id, name: group.name, members: [...group.members]};
                 saved = true;
                 renderRoutingChoices();
-            }).then(() => {
+            }, null, true).then(() => {
                 status.textContent = saved
                     ? 'Group saved and kept selected below. It is available in routing server selections; the VPN and proxy server lists are unchanged.'
                     : 'Group was not saved. Read the error above, then correct it and try again.';

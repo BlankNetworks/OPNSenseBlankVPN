@@ -1124,6 +1124,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(/10[,\s\u00a0\u202f]?000 entries/.test(bv('service-list').textContent) &&
         !bv('service-list').textContent.includes('large.example.net'),
         'The dashboard must show a stored list count without including its entries.');
+    const largeDownload = bv('service-list').querySelector('[aria-label="Download Large list list"]');
+    const downloadStart = requests.filter(x => x.action === 'serviceEntries').length;
+    largeDownload.click();
+    largeDownload.click();
+    assert(largeDownload.textContent === 'Preparing…' && largeDownload.getAttribute('aria-busy') === 'true',
+        'A stored list download must acknowledge the click immediately.');
+    await wait();
+    assert(requests.filter(x => x.action === 'serviceEntries').length === downloadStart + 1 &&
+        largeDownload.textContent === 'Download' && !largeDownload.hasAttribute('aria-busy'),
+        'A repeated download click must share one fetch and restore the action when ready.');
     bv('service-list').querySelector('[aria-label="Edit Large list"]').click();
     await wait();
     assert(requests.some(x => x.action === 'serviceEntries' && x.data.id === 'large-list') &&

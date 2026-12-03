@@ -1,3 +1,8 @@
+## 0.8.128
+
+- Refresh only the active VPN, proxy, and Tailscale panels after dashboard updates, and reuse the sorted server choices while rendering device rows. This reduces interface work after saves and tunnel changes without skipping router apply checks.
+- Show saved server names, groups, and removed Multi-Path lists as soon as the router confirms the change; refresh the remaining status in the background. Keep large list saves visible while the router works and show preparation feedback for downloads.
+
 ## 0.8.127
 
 - Store large custom Multi-Path lists as compressed, content-addressed files in the router's private state directory. Keep only a reference in OPNsense configuration and return counts rather than full lists in the dashboard. Existing small lists continue to work.
