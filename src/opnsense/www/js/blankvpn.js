@@ -223,7 +223,8 @@
                 method,
                 dataType: 'json',
                 cache: false,
-                timeout: controller === 'core' ? 240000 : ['assign', 'setNetworkDevice'].includes(action)
+                timeout: controller === 'core' ? 240000 : controller === 'backup' ? 180000
+                    : ['assign', 'setNetworkDevice', 'saveService'].includes(action)
                     ? 120000 : controller === 'update' || action === 'addMystExit' ? 90000 : 45000
             };
             if (payload instanceof FormData) {
