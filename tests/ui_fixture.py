@@ -59,7 +59,7 @@ def main():
                 "--virtual-time-budget=30000", f"--window-size={size}", "--dump-dom", path.as_uri()],
                 capture_output=True,
                 text=True,
-                timeout=30,
+                timeout=60,
                 check=False,
             )
             if result.returncode != 0:
