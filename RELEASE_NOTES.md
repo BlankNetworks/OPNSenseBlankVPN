@@ -1,3 +1,8 @@
+## 0.8.134
+
+- Make all-down group recovery checks follow the saved server order. The router retries the least recently checked failed member, starting after the last active member, and holds that choice until a health check actually runs. Keep protected traffic blocked while no group member works, without ISP fallback.
+- Explain sticky group selection, wraparound, recovery checks, and Kill Switch behavior on Group Lists and in the setup guide. The R86S Chicago 1 to Chicago 2 live failover result is recorded in `VALIDATION.md`; a full five-member outage still needs a controlled live test.
+
 ## 0.8.133
 
 - Show one combined, compact China Rules entry count in the Multi-Path row. Move the domain and IP breakdown, source and update information, host matching explanation, and its optional control into Details. Keep update failures visible in the row without exposing the full error until Details is opened.

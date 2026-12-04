@@ -96,7 +96,6 @@ final class RouteGroups
         array $routes,
         array $health,
         bool $requireOwned = false,
-        ?int $minute = null,
         bool $persist = true
     ): array
     {
@@ -121,8 +120,7 @@ final class RouteGroups
                 if ($candidates === []) {
                     continue;
                 }
-                $probeIndex = ($minute ?? (int)gmdate('i')) % count($candidates);
-                $route = $routes[$candidates[$probeIndex]];
+                $route = $routes[self::recoveryCandidate($candidates, $health, $current)];
             }
             $route['groupId'] = $id;
             $route['groupName'] = $group['name'];
@@ -132,6 +130,28 @@ final class RouteGroups
             Policy::writeState(self::ACTIVE_FILE, json_encode($active, JSON_THROW_ON_ERROR));
         }
         return $aliases;
+    }
+
+    /** Retry the least recently checked failed member, cycling from the last active one on ties. */
+    public static function recoveryCandidate(array $members, array $health, ?string $current): string
+    {
+        if ($members === []) {
+            throw new DomainException('A server group needs a member to probe.');
+        }
+        $currentIndex = $current === null ? false : array_search($current, $members, true);
+        $start = $currentIndex === false ? 0 : ($currentIndex + 1) % count($members);
+        $choice = $members[$start];
+        $oldest = PHP_INT_MAX;
+        for ($offset = 0; $offset < count($members); $offset++) {
+            $member = $members[($start + $offset) % count($members)];
+            $checkedAt = $health[$member]['checkedAt'] ?? 0;
+            $checkedAt = is_int($checkedAt) ? $checkedAt : 0;
+            if ($checkedAt < $oldest) {
+                $choice = $member;
+                $oldest = $checkedAt;
+            }
+        }
+        return $choice;
     }
 
     /** Keep a live member selected until it fails; then advance in saved order. */

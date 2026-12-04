@@ -779,7 +779,7 @@ namespace {
     }
     checkRouting($torGroupRejected, 'Tor cannot be saved as a Group Lists member.');
     $groupHealth = ['jp' => ['reachable' => false]];
-    $groupRoute = RouteGroups::aliases($groupModel, $backupProfiles, $groupHealth, false, null, false)[$groupId] ?? [];
+    $groupRoute = RouteGroups::aliases($groupModel, $backupProfiles, $groupHealth, false, false)[$groupId] ?? [];
     $groupPolicies = $backupProfiles + [$groupId => $groupRoute];
     $groupNetwork = new Plugin();
     $network->invoke(null, $groupNetwork,
@@ -788,9 +788,46 @@ namespace {
         ($groupNetwork->rules[Policy::marker('device', 'network:lan')]['gateway'] ?? '') === 'NORD',
         'An ordered server group advances from its failed first member and routes Whole-Network traffic through the next member.');
     $recoveryProbe = RouteGroups::aliases($groupModel, $backupProfiles,
-        ['jp' => ['reachable' => false], 'us' => ['reachable' => false]], false, 1, false)[$groupId] ?? [];
-    checkRouting(($recoveryProbe['id'] ?? '') === 'us',
-        'When every group member is down, once-per-minute recovery probes rotate through the saved members.');
+        ['jp' => ['reachable' => false], 'us' => ['reachable' => false]], false, false)[$groupId] ?? [];
+    checkRouting(($recoveryProbe['id'] ?? '') === 'jp',
+        'When every group member is down, recovery starts with the first saved member.');
+    $fiveMembers = ['one', 'two', 'three', 'four', 'five'];
+    $fiveRoutes = array_fill_keys($fiveMembers, ['owned' => true]);
+    $fiveHealth = [];
+    foreach ($fiveMembers as $index => $member) {
+        $fiveHealth[$member] = ['reachable' => false, 'checkedAt' => 100 + $index];
+    }
+    $fiveHealth['one']['reachable'] = true;
+    checkRouting(RouteGroups::nextUsable($fiveMembers, $fiveRoutes, $fiveHealth, 'one') === 'one',
+        'A healthy group member stays selected.');
+    for ($index = 0; $index < count($fiveMembers) - 1; $index++) {
+        $fiveHealth[$fiveMembers[$index]]['reachable'] = false;
+        $fiveHealth[$fiveMembers[$index + 1]]['reachable'] = true;
+        checkRouting(RouteGroups::nextUsable($fiveMembers, $fiveRoutes, $fiveHealth,
+            $fiveMembers[$index]) === $fiveMembers[$index + 1],
+            'A failed group member advances to the next saved member.');
+    }
+    $fiveHealth['five']['reachable'] = false;
+    checkRouting(RouteGroups::nextUsable($fiveMembers, $fiveRoutes, $fiveHealth, 'five') === null,
+        'The group has no usable member after all five fail.');
+    for ($index = 0; $index < count($fiveMembers); $index++) {
+        $candidate = RouteGroups::recoveryCandidate($fiveMembers, $fiveHealth, 'five');
+        checkRouting($candidate === $fiveMembers[$index] &&
+            RouteGroups::recoveryCandidate($fiveMembers, $fiveHealth, 'five') === $candidate,
+            'Recovery checks follow saved order and retain a candidate until it is probed.');
+        $fiveHealth[$candidate]['checkedAt'] = 105 + $index;
+    }
+    checkRouting(RouteGroups::recoveryCandidate($fiveMembers, $fiveHealth, 'five') === 'one',
+        'Recovery checks wrap to the first member after a full failed pass.');
+    $allGroupDown = ['jp' => ['reachable' => false], 'us' => ['reachable' => false]];
+    $downAlias = RouteGroups::aliases($groupModel, $backupProfiles, $allGroupDown, false, false)[$groupId] ?? [];
+    $blockedGroup = new Plugin();
+    $network->invoke(null, $blockedGroup,
+        array_replace($networkSettings, ['networkProfile' => $groupId]), $interfaces,
+        $backupProfiles + [$groupId => $downAlias], $allGroupDown);
+    checkRouting(!isset($blockedGroup->rules[Policy::marker('device', 'network:lan')]) &&
+        isset($blockedGroup->rules[Policy::marker('kill_outage', 'network:lan:inet')]),
+        'A protected group blocks public traffic while every member is unavailable.');
     checkRouting(RouteGroups::nextUsable(['jp', 'us'], $backupProfiles, [], 'us') === 'us',
         'A recovered earlier server must not displace the currently selected healthy group member.');
     checkRouting(RouteGroups::nextUsable(['jp', 'us'], $backupProfiles,
