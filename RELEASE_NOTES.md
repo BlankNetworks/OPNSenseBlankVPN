@@ -1,3 +1,7 @@
+## 0.8.130
+
+- Refine the existing dashboard without changing its navigation or color palette. Give panels and tables clearer spacing, improve active tab and input focus states, and make device rows easier to scan on narrow screens. Respect reduced-motion settings.
+
 ## 0.8.129
 
 - Send Multi-Path service DNS through each selected exit's dedicated listener on both Local and Tailscale networks. Native WireGuard exits now use their reserved DNS source ports, so the firewall permits the queries instead of leaving the client waiting for answers. Proxy exits use their own DNS listeners in each network scope.
