@@ -577,11 +577,10 @@ final class Operations
         $ipv4Interfaces = [];
         $ipv6Interfaces = [];
         $scopes = [];
-        $serviceOutage = false;
+        $failedServices = [];
         foreach ($services as $service) {
             if (RouteGroups::failedChoice($settings['routeGroups'] ?? [], $service['profile'] ?? '', $failedExits)) {
-                $serviceOutage = true;
-                break;
+                $failedServices[] = $service['id'];
             }
         }
         $byInterface = [];
@@ -592,6 +591,7 @@ final class Operations
         }
         foreach ($settings['interfaces'] as $interface) {
             $serviceChanged = false;
+            $serviceOutage = false;
             $directRemoved = false;
             foreach (['inet', 'inet6'] as $family) {
                 foreach (['static', 'learned'] as $type) {
@@ -603,6 +603,15 @@ final class Operations
                 }
             }
             if (in_array($interface, $settings['smartInterfaces'], true)) {
+                foreach ($failedServices as $serviceId) {
+                    foreach (['service', 'service_dns'] as $type) {
+                        $marker = Policy::marker($type, $serviceId . ':' . $interface);
+                        if (isset($before[$marker]) || isset($after[$marker])) {
+                            $serviceOutage = true;
+                            break 2;
+                        }
+                    }
+                }
                 foreach ($services as $service) {
                     foreach (['service', 'service_dns'] as $type) {
                         $marker = Policy::marker($type, $service['id'] . ':' . $interface);
