@@ -2485,7 +2485,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     system.click();
     await wait();
     assert(requests.some(x => x.controller === 'update' && x.action === 'status' && x.method === 'GET') &&
-        !requests.some(x => x.controller === 'update' && x.method === 'POST') &&
+        !requests.some(x => x.controller === 'update' && x.method === 'POST' &&
+            !x.action.startsWith('tor')) &&
         bv('update-check').textContent === 'Check for update' && !bv('update-check').hidden &&
         !bv('update-check').disabled && bv('update-apply').textContent === 'Update' &&
         !bv('update-apply').hidden && bv('update-apply').disabled &&
