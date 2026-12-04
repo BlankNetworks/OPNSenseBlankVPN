@@ -1,3 +1,7 @@
+## 0.8.137
+
+- Name every connection test action Test across Multi-Path, saved VPNs, proxies, and the Mullvad server picker. Test results retain the same latency and failure behavior.
+
 ## 0.8.136
 
 - Probe the active member of each routed server group every maintenance minute, including proxy groups without a device-wide Kill Switch. A failed probe moves to the next saved member and resets affected Multi-Path connections while destination guards block any gap.

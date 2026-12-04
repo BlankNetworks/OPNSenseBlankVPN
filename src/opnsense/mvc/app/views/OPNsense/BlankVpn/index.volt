@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.136" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.136" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.137" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.137" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -84,7 +84,7 @@
                     </div>
                     <div class="bv-actions">
                         <p id="bv-relay-choice" class="text-muted" aria-live="polite"></p>
-                        <button id="bv-test-relay" type="button" class="btn btn-default" disabled>Ping server</button>
+                        <button id="bv-test-relay" type="button" class="btn btn-default" disabled>Test</button>
                         <small id="bv-relay-test" class="bv-test-result" role="status"></small>
                     </div>
                     <div class="bv-fields">
@@ -336,10 +336,10 @@
         <section class="bv-panel" aria-labelledby="bv-saved-vpn-title">
             <h2 id="bv-saved-vpn-title">Saved VPN servers</h2>
             <p class="text-muted">Use Local Network or Tailscale Network to assign a saved server to devices or a whole network.</p>
-            <p class="text-muted">Saved VPN Ping measures HTTPS through the tunnel. Mullvad’s pre-add Ping server measures ICMP to its public relay, so the values are not directly comparable.</p>
+            <p class="text-muted">Saved VPN tests measure HTTPS through the tunnel. Mullvad’s pre-add server test measures ICMP to its public relay, so the values are not directly comparable.</p>
             <div class="bv-actions bv-bulk-actions" data-manage-only>
-                <button id="bv-vpn-ping-all" type="button" class="btn btn-default">Ping All</button>
-                <button id="bv-vpn-ping-sort" type="button" class="btn btn-default">Ping &amp; Sort</button>
+                <button id="bv-vpn-ping-all" type="button" class="btn btn-default">Test All</button>
+                <button id="bv-vpn-ping-sort" type="button" class="btn btn-default">Test &amp; Sort</button>
                 <span id="bv-vpn-ping-status" class="text-muted" role="status"></span>
                 <button id="bv-vpn-remove-selected" type="button" class="btn btn-default" disabled>Remove selected</button>
                 <span id="bv-vpn-selected-count" class="text-muted" role="status">0 selected</span>
@@ -362,7 +362,7 @@
                             <th scope="col" role="columnheader">VPN service and server</th>
                             <th scope="col" role="columnheader">Status</th>
                             <th scope="col" role="columnheader">Port</th>
-                            <th scope="col" role="columnheader">Ping</th>
+                            <th scope="col" role="columnheader">Test result</th>
                             <th scope="col" role="columnheader" class="bv-server-actions-cell">Actions</th>
                         </tr>
                     </thead>
@@ -462,10 +462,10 @@
             </table>
         </div>
         <p id="bv-proxy-count" class="text-muted" role="status"></p>
-        <p class="text-muted">Proxy Ping measures HTTPS through the router’s local SOCKS listener. It does not verify client TUN forwarding; cold starts and network conditions can change the timing.</p>
+        <p class="text-muted">Proxy tests measure HTTPS through the router’s local SOCKS listener. They do not verify client TUN forwarding; cold starts and network conditions can change the timing.</p>
         <div class="bv-actions bv-bulk-actions">
-            <button id="bv-proxy-ping-all" type="button" class="btn btn-default">Ping All</button>
-            <button id="bv-proxy-ping-sort" type="button" class="btn btn-default">Ping &amp; Sort</button>
+            <button id="bv-proxy-ping-all" type="button" class="btn btn-default">Test All</button>
+            <button id="bv-proxy-ping-sort" type="button" class="btn btn-default">Test &amp; Sort</button>
             <span id="bv-proxy-ping-status" class="text-muted" role="status"></span>
             <button id="bv-proxy-remove-selected" type="button" class="btn btn-default" disabled>Remove selected</button>
             <span id="bv-proxy-selected-count" class="text-muted" role="status">0 selected</span>
@@ -488,7 +488,7 @@
                         <th scope="col" role="columnheader">Server</th>
                         <th scope="col" role="columnheader">Protocol</th>
                         <th scope="col" role="columnheader">Core</th>
-                        <th scope="col" role="columnheader">Ping</th>
+                        <th scope="col" role="columnheader">Test result</th>
                         <th scope="col" role="columnheader" class="bv-server-actions-cell">Action</th>
                     </tr>
                 </thead>
@@ -928,7 +928,7 @@
                         <th scope="col">Service</th>
                         <th scope="col">Server</th>
                         <th scope="col">Routing</th>
-                        <th scope="col">Ping</th>
+                        <th scope="col">Test result</th>
                         <th scope="col"><span class="sr-only">Actions</span></th>
                     </tr>
                 </thead>

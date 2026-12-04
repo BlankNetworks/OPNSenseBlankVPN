@@ -52,10 +52,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.136** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.137** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.136.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.136/scripts/install.sh && sha256 -c 70defdaa5e3743e43f93bdfa1bda9a9373759149f73f9f250e057d9aae8ceeb3 /tmp/blankvpn-install-0.8.136.sh && sh /tmp/blankvpn-install-0.8.136.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.137.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.137/scripts/install.sh && sha256 -c 1a3e0ebcebf1407f59d6624e519c4bee6d6bca3bede693ec5288893e0e7cd0f4 /tmp/blankvpn-install-0.8.137.sh && sh /tmp/blankvpn-install-0.8.137.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -64,7 +64,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.136 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.136), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.137 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.137), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -185,7 +185,7 @@ The pages appear in this order: **VPN Login**, **Proxy Login**, **TOR Login**, *
 
 **Group Lists** shows saved servers from **VPN Login** in **VPN Servers** and servers from **Proxy Login** in **Proxy Servers**. VPN choices include the provider in parentheses, such as **Chicago (Mullvad)**. Mysterium and Nord locations stay under VPN Servers even when their extra tunnels use a proxy core internally. Tor is a separate route and cannot be added to a group.
 
-Groups hold the current working server until it fails, then advance through the saved order and wrap to the first server. If every member fails, health checks retry the failed servers in order. With Kill Switch enabled, public traffic is blocked during a failed path and any switch, and remains blocked until a group member works. The router never substitutes ISP traffic for a protected group.
+Groups hold the current working server until it fails, then advance through the saved order and wrap to the first server. A group can contain up to 128 saved VPN or proxy servers; a provider may allow fewer simultaneous sessions. If every member fails, health checks retry the failed servers in order. With Kill Switch enabled, public traffic is blocked during a failed path and any switch, and remains blocked until a group member works. The router never substitutes ISP traffic for a protected group. A Multi-Path destination also has its own block guard, including when the device has no base VPN. Proxy recovery can take more than one maintenance cycle while the next member starts or retries.
 
 ### TOR Login
 

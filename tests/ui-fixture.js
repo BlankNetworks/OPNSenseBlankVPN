@@ -895,7 +895,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(vpnTest.textContent === 'Test' && vpnStatus('vpn1') === 'Standby' &&
         bv('profile-list').closest('table').tHead.rows[0].cells[3].textContent === 'Status' &&
         bv('profile-list').closest('table').tHead.rows[0].cells[4].textContent === 'Port' &&
-        bv('profile-list').closest('table').tHead.rows[0].cells[5].textContent === 'Ping' &&
+        bv('profile-list').closest('table').tHead.rows[0].cells[5].textContent === 'Test result' &&
         vpnRow.cells[4].textContent.includes('51820') &&
         vpnPing.closest('td') !== vpnTest.closest('td') && vpnPing.firstElementChild.textContent === '—',
         'The VPN Ping column must be separate from the Test action and available before testing.');
@@ -1185,7 +1185,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(groupDestination.value === savedGroup.id,
         'The saved Multi-Path destination must remain the selected group after refresh.');
     const groupPingRow = bv('service-list').rows[0];
-    const groupPing = groupPingRow.querySelector('[aria-label="Ping group for Netflix"]');
+    const groupPing = groupPingRow.querySelector('[aria-label="Test group for Netflix"]');
     const groupPingStart = requests.length;
     exitTestError = 'First server failed';
     proxyTestSuccess = true;
@@ -1322,7 +1322,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('proxy-list').textContent.includes('Example proxy'), 'proxy catalog not displayed');
     const proxyRow = bv('proxy-list').rows[0];
     assert([...proxyRow.closest('table').tHead.rows[0].cells].slice(1).map(cell => cell.textContent.trim()).join(',') ===
-        'Name / Group,Server,Protocol,Core,Ping,Action' &&
+        'Name / Group,Server,Protocol,Core,Test result,Action' &&
         proxyRow.cells[1].textContent.includes('Test feed') &&
         proxyRow.cells[1].querySelector('small').textContent === 'Example proxy' &&
         proxyRow.cells[2].textContent.includes('192.0.2.9:1080') && proxyRow.cells[2].textContent.includes('Legacy'),
@@ -1428,7 +1428,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     buttonByText('subscription-list', 'Refresh').click();
     await wait();
     bv('proxy-ping-sort').click();
-    assert(bv('proxy-ping-sort').textContent === 'Stop Ping & Sort', 'A running sort needs a stop control.');
+    assert(bv('proxy-ping-sort').textContent === 'Stop Test & Sort', 'A running sort needs a stop control.');
     bv('proxy-ping-sort').click();
     await wait();
     assert(bv('proxy-ping-status').textContent.includes('Stopped after 2 of 3') &&
@@ -2066,7 +2066,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         request.data.profile === 'vpn1') && reply.dashboard.services.find(service => service.id === 'china').profile === 'vpn1',
         'A China list can be assigned after Get Rules completes.');
     const youtubeRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('YouTube'));
-    youtubeRow.querySelector('[aria-label="Ping server for YouTube"]').click();
+    youtubeRow.querySelector('[aria-label="Test server for YouTube"]').click();
     await wait();
     assert(requests.some(x => x.action === 'testExit' && x.data.id === 'vpn1') &&
         youtubeRow.querySelector('.bv-service-ping').textContent.includes('45.2 ms') &&
@@ -2091,14 +2091,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         !youtubeRow.cells[4].textContent.includes('Download'),
         'A saved Multi-Path list must download from the service name cell.');
     const multiPathActions = [...youtubeRow.cells[4].querySelectorAll('button')].map(button => button.textContent).join(',');
-    assert(multiPathActions === 'Ping,Edit,Remove',
-        'Multi-Path row actions must be Ping, Edit, Remove; found ' + multiPathActions + '.');
+    assert(multiPathActions === 'Test,Edit,Remove',
+        'Multi-Path row actions must be Test, Edit, Remove; found ' + multiPathActions + '.');
     const downRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('Unavailable route'));
     assert(downRow.cells[2].textContent.includes('Selected server unavailable · Matching traffic blocked') &&
         !youtubeRow.cells[2].textContent.includes('Matching traffic blocked'),
         'A failed override should only change the status for its matching service.');
     exitTestError = 'Selected server unavailable. Matching traffic is blocked';
-    downRow.querySelector('[aria-label="Ping server for Unavailable route"]').click();
+    downRow.querySelector('[aria-label="Test server for Unavailable route"]').click();
     await wait();
     assert(downRow.querySelector('.bv-service-ping').textContent === 'Fail' &&
         downRow.querySelector('.bv-service-ping').dataset.result === 'fail',

@@ -1784,7 +1784,7 @@
             for (const mode of ['all', 'sort']) {
                 const control = byId(kind === 'vpns' ? 'vpn-ping-' + mode : 'proxy-ping-' + mode);
                 const active = state.bulkPing.kind === kind && state.bulkPing.sort === (mode === 'sort');
-                control.textContent = (active ? 'Stop ' : '') + (mode === 'sort' ? 'Ping & Sort' : 'Ping All');
+                control.textContent = (active ? 'Stop ' : '') + (mode === 'sort' ? 'Test & Sort' : 'Test All');
                 control.disabled = !count || (Boolean(state.bulkPing.kind) && !active);
             }
         }
@@ -1813,7 +1813,7 @@
                     status.setAttribute('aria-live', 'polite');
                     const port = profile.port || state.proxyNodes.find((node) => node.id === profile.node)?.port;
                     cell(row, port || '—', 'Port');
-                    const ping = cell(row, '—', 'Ping');
+                    const ping = cell(row, '—', 'Test result');
                     ping.className = 'bv-ping-cell';
                     const actions = serverControls(row);
                     const remove = button('Remove', (event) => removeProfile(profile, event.currentTarget),
@@ -2257,7 +2257,7 @@
                         cell(row, pending.name, 'Service', 'Saving to router…');
                         cell(row, pending.profile ? profileName(pending.profile) : 'Unassigned', 'Server');
                         cell(row, 'Saving…', 'Routing');
-                        cell(row, '', 'Ping');
+                        cell(row, '', 'Test result');
                         cell(row, '', 'Actions');
                         continue;
                     }
@@ -2444,13 +2444,13 @@
                         : saved ? (status.join(' / ') || inactive) : 'Unassigned'),
                         'Routing', Number.isInteger(service.learned) ? service.learned + ' learned addresses' : '');
                     const pingCell = row.insertCell();
-                    pingCell.dataset.label = 'Ping';
+                    pingCell.dataset.label = 'Test result';
                     pingCell.append(pingResult);
                     const actions = row.insertCell();
                     actions.dataset.label = 'Actions';
                     actions.className = 'bv-service-actions';
                     if (state.canManage) {
-                        const test = button('Ping', async () => {
+                        const test = button('Test', async () => {
                             test.disabled = true;
                             pingResult.textContent = 'Testing…';
                             pingResult.dataset.result = 'pending';
@@ -2463,7 +2463,7 @@
                                 pingResult.dataset.result = result.kind;
                                 test.disabled = false;
                             }
-                        }, 'Ping ' + (group ? 'group for ' : 'server for ') + serviceName);
+                        }, 'Test ' + (group ? 'group for ' : 'server for ') + serviceName);
                         test.disabled = !saved || isBypass || !pingTargets.length;
                         actions.append(test);
                         if (!service.managed) {
@@ -2808,7 +2808,7 @@
                 const status = node.disabled ? 'Disabled' : exit?.status || 'Ready to assign';
                 const core = cell(row, node.core, 'Core', status);
                 core.querySelector('small').title = status;
-                const ping = cell(row, '—', 'Ping');
+                const ping = cell(row, '—', 'Test result');
                 ping.className = 'bv-ping-cell';
                 const actions = serverControls(row);
                 appendConnectionTest(actions, exit ? 'testExit' : 'testProxyNode', exit?.id || node.id, node.name,
