@@ -423,12 +423,36 @@ namespace {
         !Operations::secureServiceSwitch([$oldService, array_replace($newService, ['profile' => SmartRouting::BYPASS])]) &&
         !Operations::secureServiceSwitch([$oldService, array_replace($newService, ['profile' => ''])]),
         'Only an assigned secure-to-secure service switch may preserve existing sessions.');
+    $samePathRoutes = [
+        'video-one' => ['id' => 'video-one', 'interface' => 'tun213'],
+        'group-video' => ['id' => 'video-one', 'interface' => 'tun213'],
+        'video-two' => ['id' => 'video-two', 'interface' => 'tun212']
+    ];
+    $groupSelection = array_replace($oldService, ['profile' => 'group-video']);
+    $individualSelection = array_replace($oldService, ['profile' => 'video-one']);
+    checkRouting(Operations::sameServicePath([$individualSelection, $groupSelection], $samePathRoutes) &&
+        !Operations::sameServicePath([$newService, $groupSelection], $samePathRoutes) &&
+        !Operations::sameServicePath([$individualSelection,
+            array_replace($groupSelection, ['domains' => ['other.example']])], $samePathRoutes) &&
+        !Operations::sameServicePath([$individualSelection,
+            array_replace($groupSelection, ['profile' => SmartRouting::BYPASS])], $samePathRoutes),
+        'Selecting a group already using the installed exit saves without rebuilding routes.');
     checkRouting(Operations::killSwitchStateScopes($pathSettings, [], $videoService,
         [$serviceMarker => $vpn], [$serviceMarker => ['action' => 'pass', 'gateway' => 'tun212']]) === [],
         'A secure Multi-Path destination switch must preserve active sessions for Local clients.');
     checkRouting(Operations::killSwitchStateScopes($pathSettings, [], $videoService,
         [$serviceMarker => $vpn], [$serviceMarker => $guard]) === ['192.168.2.0/24', '2001:db8:12::/64'],
         'A fail-closed Multi-Path destination switch must reset prior sessions.');
+    $groupVideo = [['id' => 'video', 'profile' => 'group-video']];
+    $groupSettings = array_replace($pathSettings, ['routeGroups' => [
+        'group-video' => ['members' => ['video-one', 'video-two']]
+    ]]);
+    checkRouting(Operations::killSwitchStateScopes($groupSettings, [], $groupVideo,
+        [$serviceMarker => $vpn], [$serviceMarker => ['action' => 'pass', 'gateway' => 'tun212']],
+        ['video-one']) === ['192.168.2.0/24', '2001:db8:12::/64'] &&
+        Operations::killSwitchStateScopes($groupSettings, [], $groupVideo,
+            [$serviceMarker => $vpn], [$serviceMarker => $vpn], ['unrelated']) === [],
+        'An observed group member failure resets Whole-Network Multi-Path sessions without touching unrelated exits.');
     $withoutBypass = array_diff_key($afterPaths, [$legacyBypass => true]);
     checkRouting(Operations::killSwitchStateScopes($pathSettings, [], [], $afterPaths, $withoutBypass)
         === ['192.168.2.0/24', '2001:db8:12::/64'],
@@ -465,6 +489,19 @@ namespace {
     checkRouting(Operations::killSwitchStateScopes($tailSettings, ['peer' => $multiPeer], $tailService,
         [$tailMarker => $vpn], [$tailMarker => $guard]) === ['100.100.10.4', 'fd7a:115c:a1e0::4'],
         'A fail-closed Tailscale service change must reset prior peer sessions.');
+    $groupLocalSettings = array_replace($deviceSettings, ['routeGroups' => $groupSettings['routeGroups']]);
+    $groupLocalDevice = array_replace($deviceRows['lan-device'],
+        ['mode' => 'full_multi', 'profile' => 'base', 'killSwitch' => '1']);
+    checkRouting(Operations::killSwitchStateScopes($groupLocalSettings,
+        ['lan-device' => $groupLocalDevice], $groupVideo,
+        [$serviceMarker => $vpn], [$serviceMarker => ['action' => 'pass', 'gateway' => 'tun212']],
+        ['video-one']) === ['192.168.2.9', '2001:db8:12::9'],
+        'A failed Multi-Path group member resets the assigned local device.');
+    $groupTailSettings = array_replace($tailSettings, ['routeGroups' => $groupSettings['routeGroups']]);
+    checkRouting(Operations::killSwitchStateScopes($groupTailSettings, ['peer' => $multiPeer], $groupVideo,
+        [$tailMarker => $vpn], [$tailMarker => ['action' => 'pass', 'gateway' => 'tun212']],
+        ['video-one']) === ['100.100.10.4', 'fd7a:115c:a1e0::4'],
+        'A failed Multi-Path group member resets the assigned Tailscale peer.');
     $devicePath = Policy::marker('device', 'lan-device');
     checkRouting(Operations::killSwitchStateScopes($deviceSettings, $deviceRows, [], [$devicePath => $vpn], [])
         === ['192.168.2.9', '2001:db8:12::9'], 'An individual failover resets only that device’s known addresses.');

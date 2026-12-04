@@ -577,7 +577,13 @@ final class Operations
         $ipv4Interfaces = [];
         $ipv6Interfaces = [];
         $scopes = [];
-        $serviceOutage = array_intersect($failedExits, array_column($services, 'profile')) !== [];
+        $serviceOutage = false;
+        foreach ($services as $service) {
+            if (RouteGroups::failedChoice($settings['routeGroups'] ?? [], $service['profile'] ?? '', $failedExits)) {
+                $serviceOutage = true;
+                break;
+            }
+        }
         $byInterface = [];
         foreach ($assignments as $id => $row) {
             if (!Policy::assignmentPaused($row)) {
@@ -630,7 +636,7 @@ final class Operations
                     RouteGroups::failedChoice($settings['routeGroups'] ?? [], $settings['networkBackupProfile'] ?? '', $failedExits))) ||
                     (Policy::usesMultiPath($mode) && $serviceOutage);
                 if (self::routingPathChanged($id, $before, $after, $outage) ||
-                    (Policy::usesMultiPath($mode) && $serviceChanged) ||
+                    (Policy::usesMultiPath($mode) && ($serviceChanged || $serviceOutage)) ||
                     ($directRemoved && !empty($settings['networkKillSwitch']) &&
                         (Policy::usesBase($mode) || Policy::usesMultiPath($mode))) ||
                     ($before[Policy::marker('bypass', $id)]['action'] ?? '') === 'match') {
@@ -654,7 +660,7 @@ final class Operations
                     (Policy::usesMultiPath($mode) && $serviceOutage);
                 if (self::routingPathChanged($id, $before, $after, $outage) ||
                     ($directRemoved && Policy::killSwitch($row)) ||
-                    ($serviceChanged && Policy::usesMultiPath($mode))) {
+                    (Policy::usesMultiPath($mode) && ($serviceChanged || $serviceOutage))) {
                     array_push($scopes, $row['ip'], $row['ipv6'] ?? '');
                 }
             }
@@ -732,6 +738,29 @@ final class Operations
             }
         }
         return true;
+    }
+
+    /** A logical group selection needs no route rebuild when its live exit is already installed. */
+    public static function sameServicePath(array $changed, array $routes): bool
+    {
+        if (count($changed) !== 2) {
+            return false;
+        }
+        [$before, $after] = array_values($changed);
+        if (($before['domains'] ?? null) !== ($after['domains'] ?? null) ||
+            ($before['scope'] ?? null) !== ($after['scope'] ?? null)) {
+            return false;
+        }
+        $old = $before['profile'] ?? '';
+        $new = $after['profile'] ?? '';
+        if (!is_string($old) || !is_string($new) || $old === '' || $new === '' ||
+            $old === SmartRouting::BYPASS || $new === SmartRouting::BYPASS ||
+            !isset($routes[$old], $routes[$new])) {
+            return false;
+        }
+        $oldRoute = $routes[$old];
+        $newRoute = $routes[$new];
+        return isset($oldRoute['id'], $newRoute['id']) && $oldRoute['id'] === $newRoute['id'];
     }
 
     public static function bypassStateScopes(array $settings, array $assignments): array

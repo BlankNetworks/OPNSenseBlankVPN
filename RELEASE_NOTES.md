@@ -1,3 +1,8 @@
+## 0.8.135
+
+- Save a Multi-Path group selection without a firewall or DNS rebuild when that group already uses the installed exit. Route changes still apply and verify before the Save action completes.
+- Reset affected Local, Tailscale, and whole-network Multi-Path connection states when a selected group member fails, so new connections follow the next healthy member.
+
 ## 0.8.134
 
 - Make all-down group recovery checks follow the saved server order. The router starts after the last active member, holds a failed candidate until its health check actually runs, and then advances to the next. Keep protected traffic blocked while no group member works, without ISP fallback.
