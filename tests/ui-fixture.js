@@ -2008,6 +2008,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('smart-status').textContent === 'Routing: Local / Tailscale' &&
         !bv('service-scope') && !bv('use-lan'),
         'Multi-Path must always show its fixed Local / Tailscale routing scope.');
+    assert(bv('service-list').rows[0].cells[0].textContent.includes('China Rules'),
+        'The built-in China Rules list must stay above saved custom Multi-Path lists.');
     let chinaRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('China Rules'));
     const getChinaRules = chinaRow.querySelector('[aria-label="Update China Rules"]');
     assert(chinaRow.cells[0].textContent.includes('Update required') && getChinaRules.textContent === 'Get Rules',

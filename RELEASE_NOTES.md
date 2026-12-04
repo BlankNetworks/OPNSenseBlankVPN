@@ -1,3 +1,7 @@
+## 0.8.132
+
+- Keep the built-in China Rules list at the top of Multi-Path, with saved custom lists beneath it, including while a new list is being saved.
+
 ## 0.8.131
 
 - Retry one transient Mysterium connection-limit response using the new server's own key. When the account is truly at its simultaneous session limit, explain that a provider session must be disconnected or allowed to expire. Existing saved nodes and their credentials remain in place.

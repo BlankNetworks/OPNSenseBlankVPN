@@ -2214,17 +2214,21 @@
                 empty(body, 'No saved lists.', 4);
             } else {
                 body.replaceChildren();
-                if (pending) {
-                    const row = body.insertRow();
-                    row.className = 'bv-service-pending';
-                    row.setAttribute('aria-live', 'polite');
-                    cell(row, pending.name, 'Service', 'Saving to router…');
-                    cell(row, pending.profile ? profileName(pending.profile) : 'Unassigned', 'Server');
-                    cell(row, 'Saving…', 'Routing');
-                    cell(row, '', 'Ping');
-                    cell(row, '', 'Actions');
-                }
-                for (const service of state.services) {
+                const orderedServices = [...state.services].sort((left, right) =>
+                    Number(Boolean(right.managed)) - Number(Boolean(left.managed)));
+                if (pending) orderedServices.splice(orderedServices[0]?.managed ? 1 : 0, 0, pending);
+                for (const service of orderedServices) {
+                    if (service === pending) {
+                        const row = body.insertRow();
+                        row.className = 'bv-service-pending';
+                        row.setAttribute('aria-live', 'polite');
+                        cell(row, pending.name, 'Service', 'Saving to router…');
+                        cell(row, pending.profile ? profileName(pending.profile) : 'Unassigned', 'Server');
+                        cell(row, 'Saving…', 'Routing');
+                        cell(row, '', 'Ping');
+                        cell(row, '', 'Actions');
+                        continue;
+                    }
                     if (service.id === pending?.id) continue;
                     const row = body.insertRow();
                     const entries = list(service.domains);
