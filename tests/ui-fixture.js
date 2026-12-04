@@ -2017,13 +2017,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     getChinaRules.click();
     await wait();
     chinaRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('China Rules'));
+    const chinaSummary = chinaRow.cells[0].querySelector('small.text-muted')?.textContent || '';
     assert(requests.some(request => request.action === 'updateChinaRules' && request.method === 'POST' &&
         JSON.stringify(request.data) === '{}') && chinaRow.querySelector('[aria-label="Update China Rules"]').textContent === 'Update' &&
-        chinaRow.cells[0].textContent.includes('China Rules applied') && chinaRow.cells[0].textContent.includes('12,000 domains') &&
+        /17[.,]7\s*[kK] entries/.test(chinaSummary) && !chinaSummary.includes('domains') &&
+        chinaRow.querySelector('.bv-china-details').hidden &&
         bv('message-detail').textContent === 'China Rules applied.',
-        'Get Rules must POST, show the applied confirmation, and make the list assignable.');
+        'Get Rules must show one combined count and keep the breakdown behind Details.');
     chinaRow.querySelector('[aria-label="Show details about China Rules"]').click();
     assert(!chinaRow.querySelector('.bv-china-details').hidden &&
+        chinaRow.querySelector('.bv-china-details').textContent.includes('12,000 domains · 5,000 IPv4 · 700 IPv6') &&
         chinaRow.querySelector('.bv-china-details').textContent.includes('Shadow mode: it evaluates matches but does not change routing') &&
         chinaRow.querySelector('.bv-china-details').textContent.includes('IPv4 and IPv6 network ranges') &&
         chinaRow.querySelector('.bv-china-details').textContent.includes('Last repository update:') &&

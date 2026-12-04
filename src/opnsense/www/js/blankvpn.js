@@ -2239,15 +2239,14 @@
                     const pingTargets = group ? group.members : saved ? [saved] : [];
                     const pingSignature = pingTargets.join('\0');
                     const serviceName = service.managed ? 'China Rules' : service.name;
+                    const china = state.chinaRules || {available: false};
+                    const chinaTotal = Number(china.domains || 0) + Number(china.ipv4 || 0) + Number(china.ipv6 || 0);
                     const managedDetail = service.managed
-                        ? (state.chinaRules.error
-                            ? 'China Rules update failed · previous set kept · ' + state.chinaRules.error
-                            : state.chinaRules.available
-                                ? 'China Rules applied · ' + Number(state.chinaRules.domains || 0).toLocaleString() + ' domains · '
-                                    + Number(state.chinaRules.ipv4 || 0).toLocaleString() + ' IPv4 · '
-                                    + Number(state.chinaRules.ipv6 || 0).toLocaleString() + ' IPv6 · updated '
-                                    + new Date(Number(state.chinaRules.updated) * 1000).toLocaleString()
-                                : 'China Rules · Update required · unassigned by default')
+                        ? (china.available
+                            ? new Intl.NumberFormat(state.language.locale.replace('_', '-'),
+                                {notation: 'compact', maximumFractionDigits: 1}).format(chinaTotal)
+                                + ' entries' + (china.error ? ' · Update failed' : '')
+                            : china.error ? 'Update failed' : 'Update required')
                         : entryCount + (entryCount === 1 ? ' entry' : ' entries');
                     cell(row, serviceName, 'Service', managedDetail);
                     const serviceCell = row.cells[0];
@@ -2281,23 +2280,43 @@
                         details.id = detailsId;
                         details.className = 'bv-china-details';
                         details.hidden = true;
-                        const stats = state.chinaRules;
-                        const sources = (Array.isArray(stats.sources) ? stats.sources : []).map((source) => {
+                        const sources = (Array.isArray(china.sources) ? china.sources : []).map((source) => {
                             try { return new URL(source.url).hostname + ' · ' + Number(source.entries || 0).toLocaleString() + ' entries'; }
                             catch (_) { return Number(source.entries || 0).toLocaleString() + ' entries'; }
                         });
-                        details.textContent = stats.available
-                            ? 'Includes domain and subdomain rules, IPv4 and IPv6 network ranges, GeoSite CN hostname data, and GeoIP CN ranges. '
-                                + Number(stats.regexSuffixDomains || 0).toLocaleString() + ' regex rules were safely converted to suffix rules. '
-                                + Number(stats.unsupportedGeoRules || 0).toLocaleString() + ' additional exact-name, keyword, or regex hostname patterns need host matching. '
-                                + 'Host matching is ' + (stats.matcherMode === 'route'
+                        details.textContent = china.available
+                            ? (china.error ? 'Last update failed; previous rules kept: ' + china.error + '. ' : '')
+                                + 'Entries: ' + Number(china.domains || 0).toLocaleString() + ' domains · '
+                                + Number(china.ipv4 || 0).toLocaleString() + ' IPv4 · '
+                                + Number(china.ipv6 || 0).toLocaleString() + ' IPv6. '
+                                + 'Includes domain and subdomain rules, IPv4 and IPv6 network ranges, GeoSite CN hostname data, and GeoIP CN ranges. '
+                                + Number(china.regexSuffixDomains || 0).toLocaleString() + ' regex rules were safely converted to suffix rules. '
+                                + Number(china.unsupportedGeoRules || 0).toLocaleString() + ' additional exact-name, keyword, or regex hostname patterns need host matching. '
+                                + 'Host matching is ' + (china.matcherMode === 'route'
                                     ? 'routing matching hosts through the selected destination.'
                                     : 'in Shadow mode: it evaluates matches but does not change routing.')
                                 + ' Existing domain and IP rules work in either mode. '
                                 + (sources.length ? 'Sources: ' + sources.join('; ') + '.' : '')
-                                + (stats.updated ? ' Last repository update: ' + new Date(Number(stats.updated) * 1000).toLocaleString() + '.' : '')
-                                + (stats.nextUpdateAt ? ' Next scheduled pull: ' + new Date(Number(stats.nextUpdateAt) * 1000).toLocaleString() + ' UTC (GitHub Actions may start a scheduled run later).' : '')
-                            : 'Download the validated China Rules snapshot from the Blank repository before assigning this list. The list starts unassigned.';
+                                + (china.updated ? ' Last repository update: ' + new Date(Number(china.updated) * 1000).toLocaleString() + '.' : '')
+                                + (china.nextUpdateAt ? ' Next scheduled pull: ' + new Date(Number(china.nextUpdateAt) * 1000).toLocaleString() + ' UTC (GitHub Actions may start a scheduled run later).' : '')
+                            : (china.error ? 'Last update failed: ' + china.error + '. ' : '')
+                                + 'Download the validated China Rules snapshot from the Blank repository before assigning this list. The list starts unassigned.';
+                        if (state.canManage && saved && china.available && Number(china.unsupportedGeoRules || 0) > 0) {
+                            const enableMatcher = china.matcherMode !== 'route';
+                            const matcher = document.createElement('a');
+                            matcher.href = '#';
+                            matcher.className = 'bv-service-link';
+                            matcher.textContent = enableMatcher ? 'Route host patterns' : 'Stop routing host patterns';
+                            matcher.addEventListener('click', (event) => {
+                                event.preventDefault();
+                                void mutate(event.currentTarget, () => api('setChinaMatcher', {enabled: enableMatcher ? '1' : '0'}),
+                                    enableMatcher ? 'China Rules host-pattern routing enabled.' : 'China Rules host-pattern routing stopped; matches are observed only.');
+                            });
+                            matcher.setAttribute('aria-label', enableMatcher
+                                ? 'Route exact-name, keyword, and regex host patterns through the selected destination'
+                                : 'Stop routing exact-name, keyword, and regex host patterns');
+                            details.append(matcher);
+                        }
                         const detailsButton = button('Details', () => {
                             details.hidden = !details.hidden;
                             detailsButton.textContent = details.hidden ? 'Details' : 'Hide details';
@@ -2424,22 +2443,6 @@
                             void mutate(event.currentTarget, () => api('updateChinaRules', {}),
                                 'China Rules applied.');
                         }, 'Update China Rules'));
-                        if (saved && state.chinaRules.available && Number(state.chinaRules.unsupportedGeoRules || 0) > 0) {
-                            const enableMatcher = state.chinaRules.matcherMode !== 'route';
-                            const matcher = document.createElement('a');
-                            matcher.href = '#';
-                            matcher.className = 'bv-service-link';
-                            matcher.textContent = enableMatcher ? 'Route host patterns' : 'Stop routing host patterns';
-                            matcher.addEventListener('click', (event) => {
-                                event.preventDefault();
-                                void mutate(event.currentTarget, () => api('setChinaMatcher', {enabled: enableMatcher ? '1' : '0'}),
-                                    enableMatcher ? 'China Rules host-pattern routing enabled.' : 'China Rules host-pattern routing stopped; matches are observed only.');
-                            });
-                            matcher.setAttribute('aria-label', enableMatcher
-                                ? 'Route exact-name, keyword, and regex host patterns through the selected destination'
-                                : 'Stop routing exact-name, keyword, and regex host patterns');
-                            serviceCell.append(matcher);
-                        }
                     }
                     if (state.canManage && !service.managed) {
                         actions.append(button('Remove', (event) => {

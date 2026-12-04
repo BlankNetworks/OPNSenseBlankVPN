@@ -1,3 +1,7 @@
+## 0.8.133
+
+- Show one combined, compact China Rules entry count in the Multi-Path row. Move the domain and IP breakdown, source and update information, host matching explanation, and its optional control into Details. Keep update failures visible in the row without exposing the full error until Details is opened.
+
 ## 0.8.132
 
 - Keep the built-in China Rules list at the top of Multi-Path, with saved custom lists beneath it, including while a new list is being saved.

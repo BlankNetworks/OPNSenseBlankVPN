@@ -52,10 +52,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.132** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.133** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.132.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.132/scripts/install.sh && sha256 -c 99c15dd6b4c4196435d9e4eeec799b0aff6dec7bb1b97026f7242aa2c0a8b129 /tmp/blankvpn-install-0.8.132.sh && sh /tmp/blankvpn-install-0.8.132.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.133.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.133/scripts/install.sh && sha256 -c 08b5732b69181d8468bd82147178f2ac0e3ef192d1a34697ae0f2ebec6238f37 /tmp/blankvpn-install-0.8.133.sh && sh /tmp/blankvpn-install-0.8.133.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -64,7 +64,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.132 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.132), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.133 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.133), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -356,7 +356,7 @@ Multi-Path without a base server uses normal internet for unmatched traffic, so 
 
 For a reliable normal route on new devices and after routing changes, verify the router's configured system DNS servers individually with `drill @SERVER example.com A`; a valid name should return `NOERROR` and an address. A modem DNS proxy can answer other sites while incorrectly returning `NXDOMAIN` for a valid name. If a WAN-supplied resolver behaves that way, configure two independently reachable system DNS servers under **System → Settings → General**, turn off **Allow DNS server list to be overridden by DHCP/PPP on WAN**, and keep **Use System Nameservers** enabled in Unbound. Confirm DHCP still advertises the router as DNS before applying this on another installation. Then test `drill @127.0.0.1 example.com A`, an affected domain, and both the Local and Tailscale no-base Multi-Path DNS paths. This does not change the DNS configured for a selected VPN or proxy exit.
 
-Every Multi-Path list applies to all devices using Multi-Path, whether they reach the router through local Wi-Fi or Tailscale. The built-in China Rules list stays at the top of the page; custom lists appear below it. When the same phone alternates between them, give both its local device and Tailscale peer a Multi-Path routing mode. Existing lists with an older Local-only or Tailscale-only setting become global on upgrade. Confirm the chosen exit with a fresh connection and the route test; choosing a country does not guarantee a streaming service will omit ads.
+Every Multi-Path list applies to all devices using Multi-Path, whether they reach the router through local Wi-Fi or Tailscale. The built-in China Rules list stays at the top of the page and shows one combined entry count; select **Details** for the rule breakdown, sources, update status, and host-pattern setting. Custom lists appear below it. When the same phone alternates between them, give both its local device and Tailscale peer a Multi-Path routing mode. Existing lists with an older Local-only or Tailscale-only setting become global on upgrade. Confirm the chosen exit with a fresh connection and the route test; choosing a country does not guarantee a streaming service will omit ads.
 
 With the **Kill Switch** checked, the scope has no direct ISP fallback. If the base goes down, the Kill Switch blocks unmatched traffic. Healthy Multi-Path overrides keep working. If a Multi-Path exit goes down, its matched destinations are blocked. Unmatched traffic keeps using the base and other services keep using their selected exits. With the Kill Switch off on a Local or Tailscale device rule or Whole-Network scope, ordinary traffic may use the ISP during a base outage while healthy service overrides stay up. Domain classification requires DNS visible to Blank VPN & Proxy. Start a fresh connection after changing a service or clearing the client DNS cache.
 
