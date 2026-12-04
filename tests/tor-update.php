@@ -22,7 +22,7 @@ $both = "The following 2 package(s) will be affected (of 0 checked):\n\n" .
 checkTorPlan(TorUpdate::safePlan('Your packages are up to date.') === [], 'Current Tor packages need no update.');
 checkTorPlan(TorUpdate::safePlan($single) === ['tor'] &&
     TorUpdate::safePlan($both) === ['os-tor', 'tor'], 'Only the Tor plugin and daemon can update here.');
-foreach [str_replace('1 package(s)', '2 package(s)', $single),
+foreach ([str_replace('1 package(s)', '2 package(s)', $single),
     $both . "New packages to be INSTALLED:\n\tother: 1 [OPNsense]\n",
     str_replace("\ttor:", "\tother:", $single)] as $unsafe) {
     try {
