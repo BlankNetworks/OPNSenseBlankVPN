@@ -120,6 +120,8 @@ window.jQuery.ajax = async (request) => {
     }
     if (action === 'setTorClient') {
         reply.torStatus.clientEnabled = data.enabled;
+        reply.torStatus.lanSocksConfigured = data.enabled;
+        reply.torStatus.lanSocksEnabled = data.enabled;
         reply.torStatus.exitCountry = data.exitCountry;
         reply.torStatus.exitCountryApplied = data.enabled;
         reply.torStatus.running = data.enabled || reply.torStatus.hostEnabled;
@@ -132,11 +134,6 @@ window.jQuery.ajax = async (request) => {
                 protocol:'socks5', host:'127.0.0.1', port:9050});
             reply.dashboard.profiles.push({id:'proxy-tor-node', name:'Tor network', provider:'tor', kind:'proxy', node:'tor-node'});
         }
-        return {ok:true};
-    }
-    if (action === 'setTorLanAccess') {
-        reply.torStatus.lanSocksConfigured = data.enabled;
-        reply.torStatus.lanSocksEnabled = data.enabled && reply.torStatus.running;
         return {ok:true};
     }
     if (action === 'setTorHost') {
@@ -572,7 +569,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('tor-check').click();
     await wait();
     assert(bv('tor-check-status').textContent.includes('198.51.100.25'), 'The Tor connection check must report the verified exit IP.');
-    assert(bv('tor-lan-status').textContent.includes('Disabled') &&
+    assert(bv('tor-lan-status').textContent === 'Enabled' &&
         bv('tor-lan-host').value === '192.0.2.1' && bv('tor-lan-port').value === '9050' &&
         bv('tor-lan-network').textContent.includes('192.0.2.0/24') &&
         bv('tor-tailnet-status').textContent.includes('tailnet only') &&
@@ -589,16 +586,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             hostLabel.right <= portLabel.left + 2,
             'Tor ' + network + ' SOCKS5 host and port labels must align with their values directly below.');
     }
-    bv('tor-lan-enable').click();
-    bv('tor-lan-save').click();
-    await wait();
-    assert(requests.some(x => x.action === 'setTorLanAccess' && x.data.enabled === true) &&
-        bv('tor-lan-status').textContent === 'Enabled', 'LAN SOCKS access must be explicitly enabled.');
-    bv('tor-lan-enable').click();
-    bv('tor-lan-save').click();
-    await wait();
-    assert(requests.some(x => x.action === 'setTorLanAccess' && x.data.enabled === false) &&
-        bv('tor-lan-status').textContent === 'Disabled', 'LAN SOCKS access must be removable.');
+    assert(!bv('tor-lan-enable') && !bv('tor-lan-save') &&
+        !requests.some(x => x.action === 'setTorLanAccess'),
+        'One Tor switch must control LAN and Tailscale SOCKS access.');
     document.querySelector('[data-bv-section="groups"]').click();
     await wait();
     assert(![...document.querySelectorAll('#bv-group-vpn-list [data-group-choice], #bv-group-proxy-list [data-group-choice]')]
@@ -622,6 +612,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('tor-client').click();
     bv('tor-save').click();
     await wait();
+    assert(bv('tor-lan-status').textContent === 'Disabled' &&
+        bv('tor-tailnet-status').textContent === 'Disabled',
+        'Disabling Tor must close both network SOCKS endpoints.');
     assert(!requests.some(x => x.action === 'relays'), 'server list loaded before sign-in');
     assert(getComputedStyle(bv('appearance')).backgroundImage === 'none', 'host select decoration was not suppressed');
     document.querySelector('[data-bv-section="groups"]').click();

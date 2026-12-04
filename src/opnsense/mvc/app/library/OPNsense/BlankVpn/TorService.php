@@ -102,7 +102,8 @@ final class TorService
             'lanSocksHost' => $lan['host'], 'lanSocksNetwork' => $lan['network'],
             'lanSocksPort' => (int)(string)$general->socks_listen_port,
             'lanLinkUp' => $lan['linkUp'],
-            'tailnetSocksEnabled' => $running && $tailnet['enabled'],
+            'tailnetSocksEnabled' => self::clientEnabled() && $running && $tailnet['enabled'],
+            'tailnetSocksConflict' => $tailnet['conflict'],
             'tailnetSocksHost' => $tailnet['host'], 'tailnetSocksPort' => 19050
         ];
     }
@@ -132,7 +133,7 @@ final class TorService
 
     private static function tailnetEndpoint(int $socksPort): array
     {
-        $result = ['enabled' => false, 'host' => ''];
+        $result = ['enabled' => false, 'host' => '', 'conflict' => false];
         if (!is_executable('/usr/local/bin/tailscale')) {
             return $result;
         }
@@ -142,16 +143,19 @@ final class TorService
         }
         $raw = self::shortCommand(['/usr/local/bin/tailscale', 'serve', 'status', '--json']);
         $status = is_string($raw) ? json_decode($raw, true) : null;
-        $target = is_array($status) ? ($status['TCP']['19050']['TCPForward'] ?? '') : '';
+        $entry = is_array($status) ? ($status['TCP']['19050'] ?? null) : null;
+        $target = is_array($entry) ? ($entry['TCPForward'] ?? '') : '';
+        $public = is_array($status) && !empty($status['AllowFunnel']['19050']);
         $result['enabled'] = $result['host'] !== '' && $socksPort > 0 &&
-            $target === '127.0.0.1:' . $socksPort;
+            $target === '127.0.0.1:' . $socksPort && !$public;
+        $result['conflict'] = $public || ($entry !== null && $target !== '127.0.0.1:' . $socksPort);
         return $result;
     }
 
-    private static function shortCommand(array $command): ?string
+    private static function shortCommand(array $command, int $seconds = 4): ?string
     {
         $pipes = [];
-        $process = @proc_open(['/bin/timeout', '4', ...$command],
+        $process = @proc_open(['/bin/timeout', (string)$seconds, ...$command],
             [0 => ['file', '/dev/null', 'r'], 1 => ['pipe', 'w'], 2 => ['file', '/dev/null', 'w']],
             $pipes);
         if (!is_resource($process)) {
@@ -162,23 +166,17 @@ final class TorService
         return proc_close($process) === 0 && is_string($output) ? $output : null;
     }
 
-    public static function setLanAccess(bool $enabled): array
+    private static function configureLanAccess(bool $enabled, General $general, BlankVpn $model,
+        ACLSocksPolicy $policy): void
     {
-        self::requirePlugin();
-        if ($enabled && !self::clientEnabled()) {
-            throw new DomainException('Enable Tor before allowing local Wi-Fi access.');
-        }
-        $general = new General();
         $listeners = array_filter(explode(',', (string)$general->socks_listen_ip));
         if (array_diff($listeners, ['lan']) !== []) {
-            throw new DomainException('Tor already listens on another interface. Review Services → Tor → General before changing LAN access.');
+            throw new DomainException('Tor listens on another interface. Review Services → Tor → General before changing Tor access.');
         }
         $lan = self::lanEndpoint();
         if ($enabled && $lan['network'] === '') {
             throw new DomainException('Configure a static IPv4 address and subnet for the OPNsense LAN interface first.');
         }
-        $model = new BlankVpn();
-        $policy = self::loopbackSocksPolicy();
         $oldId = (string)$model->tor->lanSocksPolicyId;
         if ($oldId !== '') {
             foreach ($policy->policy->iterateItems() as $id => $row) {
@@ -200,14 +198,67 @@ final class TorService
             $model->tor->lanSocksNetwork = $lan['network'];
         }
         $general->socks_listen_ip = $enabled ? 'lan' : '';
-        self::prepareGeneral($general);
-        self::ensureControlKey($general);
-        self::saveModels($general, socksPolicy: $policy, blankVpn: $model);
-        self::apply((string)$general->enabled === '1');
-        if (self::clientEnabled()) {
-            self::reconcileExitCountry(true);
+    }
+
+    private static function reconcileTailnetAccess(bool $enabled, int $socksPort, bool $required = false): void
+    {
+        if (!is_executable('/usr/local/bin/tailscale')) {
+            return;
         }
-        return self::status();
+        $raw = self::shortCommand(['/usr/local/bin/tailscale', 'serve', 'status', '--json']);
+        $status = is_string($raw) ? json_decode($raw, true) : null;
+        if (!is_array($status)) {
+            if ($required) {
+                throw new RuntimeException('Could not read Tailscale Serve before disabling Tor.');
+            }
+            return;
+        }
+        $plan = self::tailnetAccessPlan($status, $enabled, $socksPort);
+        if ($plan === 'public') {
+            if ($required) {
+                throw new DomainException('Tailscale Funnel exposes port 19050 publicly. Disable Funnel for this port before changing Tor access.');
+            }
+            syslog(LOG_WARNING, 'Blank VPN will not configure Tor SOCKS on public Tailscale Funnel port 19050.');
+            return;
+        }
+        if ($plan === 'off') {
+            if (self::shortCommand(['/usr/local/bin/tailscale', 'serve', '--tcp=19050', 'off'], 10) === null && $required) {
+                throw new RuntimeException('Could not close Tailscale Tor SOCKS access. Tor remains enabled.');
+            }
+            return;
+        }
+        if ($plan === 'none') {
+            return;
+        }
+        if ($plan === 'conflict') {
+            syslog(LOG_WARNING, 'Blank VPN Tor tailnet port 19050 is assigned to another service.');
+            return;
+        }
+        $ip = trim(self::shortCommand(['/usr/local/bin/tailscale', 'ip', '-4']) ?? '');
+        if (!filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            return; // Tailscale is not connected. Maintenance retries after it reconnects.
+        }
+        if (self::shortCommand(['/usr/local/bin/tailscale', 'serve', '--bg', '--tcp=19050',
+            'tcp://127.0.0.1:' . $socksPort], 10) === null) {
+            syslog(LOG_WARNING, 'Blank VPN could not enable tailnet-only Tor SOCKS access.');
+        }
+    }
+
+    public static function tailnetAccessPlan(array $status, bool $enabled, int $socksPort): string
+    {
+        $entry = $status['TCP']['19050'] ?? null;
+        $target = is_array($entry) ? ($entry['TCPForward'] ?? '') : '';
+        $owned = $target === '127.0.0.1:' . $socksPort;
+        if (!empty($status['AllowFunnel']['19050']) && ($enabled || $owned)) {
+            return 'public';
+        }
+        if (!$enabled) {
+            return $owned ? 'off' : 'none';
+        }
+        if ($entry !== null) {
+            return $owned ? 'none' : 'conflict';
+        }
+        return 'on';
     }
 
     private static function controlStatus(General $general): array
@@ -259,14 +310,24 @@ final class TorService
             throw new DomainException('Remove Tor from saved routing rules and Group Lists before disabling it.');
         }
         $general = new General();
-        if (!$enabled && self::lanConfigured($general)) {
-            throw new DomainException('Disable local Wi-Fi Tor access before disabling Tor.');
-        }
         $host = self::hostConfig()['enabled'];
         $port = (int)(string)$general->socks_listen_port;
         if ($port < 1 || $port > 65535) {
             $port = 9050;
             $general->socks_listen_port = (string)$port;
+        }
+        if ($enabled && is_executable('/usr/local/bin/tailscale')) {
+            $raw = self::shortCommand(['/usr/local/bin/tailscale', 'serve', 'status', '--json']);
+            $serve = is_string($raw) ? json_decode($raw, true) : null;
+            if (is_array($serve) && self::tailnetAccessPlan($serve, true, $port) === 'public') {
+                throw new DomainException('Tailscale Funnel exposes port 19050 publicly. Disable Funnel for this port before enabling Tor.');
+            }
+        }
+        $model = new BlankVpn();
+        $policy = self::loopbackSocksPolicy();
+        self::configureLanAccess($enabled, $general, $model, $policy);
+        if (!$enabled) {
+            self::reconcileTailnetAccess(false, $port, true);
         }
         $general->enabled = $enabled || $host ? '1' : '0';
         // Tor's DNSPort maps .onion names to temporary addresses that its SOCKS
@@ -280,12 +341,13 @@ final class TorService
         }
         self::prepareGeneral($general);
         self::ensureControlKey($general);
-        self::saveModels($general, socksPolicy: self::loopbackSocksPolicy());
+        self::saveModels($general, socksPolicy: $policy, blankVpn: $model);
         self::saveExitCountry($exitCountry);
         self::apply($enabled || $host);
         ProxyCatalog::setManagedTor($enabled, $port);
         if ($enabled) {
             self::reconcileExitCountry(true);
+            self::reconcileTailnetAccess(true, $port);
         }
         Operations::sync(new BlankVpn());
         return self::status();
@@ -506,6 +568,27 @@ final class TorService
             return;
         }
         self::controlReply($general, 'SIGNAL NEWNYM');
+    }
+
+    public static function reconcileAccess(): void
+    {
+        if (!self::installed()) {
+            return;
+        }
+        $general = new General();
+        $enabled = self::clientEnabled();
+        $model = new BlankVpn();
+        $lan = self::lanEndpoint();
+        $configured = self::lanConfigured($general);
+        if ($enabled && $lan['network'] !== '' &&
+            (!$configured || (string)$model->tor->lanSocksNetwork !== $lan['network'])) {
+            $policy = self::loopbackSocksPolicy();
+            self::configureLanAccess(true, $general, $model, $policy);
+            self::saveModels($general, socksPolicy: $policy, blankVpn: $model);
+            self::apply(true);
+            self::reconcileExitCountry();
+        }
+        self::reconcileTailnetAccess($enabled, (int)(string)$general->socks_listen_port);
     }
 
     private static function requirePlugin(): void

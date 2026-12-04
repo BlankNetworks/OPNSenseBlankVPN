@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.139" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.139" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.140" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.140" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -507,6 +507,7 @@
             <h2 id="bv-tor-title">TOR Login</h2>
             <p id="bv-tor-status" role="status" aria-live="polite"></p>
             <label class="bv-check" data-manage-only><input id="bv-tor-client" type="checkbox"> Enable TOR</label>
+            <p class="text-muted">One switch controls Tor routes and SOCKS5 access on this router's LAN and Tailscale network. Disabling it closes both SOCKS5 paths.</p>
             <label data-manage-only>Exit country preference
                 <select id="bv-tor-exit-country" class="form-control">
                     <option value="">Automatic (recommended)</option>
@@ -543,9 +544,6 @@
                     </div>
                     <p>Credentials: None. Use on this router's LAN Wi-Fi. Turn Tailscale off when testing this path.</p>
                     <p id="bv-tor-lan-network" class="text-muted"></p>
-                    <label class="bv-check" data-manage-only><input id="bv-tor-lan-enable" type="checkbox"> Enable LAN access to Tor SOCKS5</label>
-                    <div class="bv-actions" data-manage-only><button id="bv-tor-lan-save" type="button" class="btn btn-default">Save LAN access</button></div>
-                    <p id="bv-tor-lan-save-status" role="status" aria-live="polite"></p>
                 </section>
                 <section class="bv-panel" aria-labelledby="bv-tor-tailnet-title">
                     <h3 id="bv-tor-tailnet-title">Tailscale</h3>

@@ -94,6 +94,7 @@ try {
             break;
         case 'post_install':
             Operations::exclusive(function () {
+                TorService::reconcileAccess();
                 TorService::reconcileExitCountry();
                 Operations::change(static function (BlankVpn $model): array {
                     ChinaRules::ensureList($model);
@@ -127,6 +128,7 @@ try {
             break;
         case 'maintain':
             Operations::exclusive(function () {
+                TorService::reconcileAccess();
                 TorService::reconcileExitCountry();
                 $model = new BlankVpn();
                 if (MullvadRecovery::due($model)) {

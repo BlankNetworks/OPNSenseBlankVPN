@@ -1,3 +1,9 @@
+## 0.8.140
+
+- Make Enable TOR the one control for Tor routing plus LAN and Tailscale SOCKS5 access. The LAN listener accepts only the configured LAN IPv4 subnet; the tailnet forward targets Tor's router-only listener and is restored after reconnects. Turning Tor off removes both network paths without changing exit hosting.
+- Remove the separate LAN access control and manual Tailscale Serve command from TOR Login. The page continues to show each network's actual SOCKS5 endpoint and access status.
+- Include the 0.8.139 proxy test improvement in the router's next single-package upgrade.
+
 ## 0.8.139
 
 - Test an assigned proxy through its verified live SOCKS listener instead of opening a second provider session. For an unused proxy, retry one failed cold temporary-listener check after a short warmup.
