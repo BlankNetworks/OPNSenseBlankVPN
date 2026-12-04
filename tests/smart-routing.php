@@ -90,12 +90,16 @@ namespace OPNsense\BlankVpn {
     function is_file(string $path): bool
     {
         return str_starts_with($path, Policy::STATE_DIR . '/custom-list-') || $path === Policy::STATE_DIR . '/health-reload'
+            || $path === Policy::STATE_DIR . '/route-groups.json'
+            || $path === Policy::STATE_DIR . '/route-group-recovery.json'
             ? isset($GLOBALS['policyFiles'][basename($path)]) : \is_file($path);
     }
 
     function file_get_contents(string $path, mixed ...$args): string|false
     {
         return str_starts_with($path, Policy::STATE_DIR . '/custom-list-') || $path === Policy::STATE_DIR . '/health-reload'
+            || $path === Policy::STATE_DIR . '/route-groups.json'
+            || $path === Policy::STATE_DIR . '/route-group-recovery.json'
             ? ($GLOBALS['policyFiles'][basename($path)] ?? false)
             : \file_get_contents($path, ...$args);
     }
@@ -810,15 +814,32 @@ namespace {
     $fiveHealth['five']['reachable'] = false;
     checkRouting(RouteGroups::nextUsable($fiveMembers, $fiveRoutes, $fiveHealth, 'five') === null,
         'The group has no usable member after all five fail.');
+    $previousProbe = [];
     for ($index = 0; $index < count($fiveMembers); $index++) {
-        $candidate = RouteGroups::recoveryCandidate($fiveMembers, $fiveHealth, 'five');
-        checkRouting($candidate === $fiveMembers[$index] &&
-            RouteGroups::recoveryCandidate($fiveMembers, $fiveHealth, 'five') === $candidate,
-            'Recovery checks follow saved order and retain a candidate until it is probed.');
+        $candidate = RouteGroups::recoveryCandidate($fiveMembers, $fiveHealth, 'five', $previousProbe);
+        checkRouting($candidate === $fiveMembers[$index],
+            'Recovery checks follow saved order even when earlier health timestamps differ.');
+        $previousProbe = ['member' => $candidate, 'checkedAt' => $fiveHealth[$candidate]['checkedAt']];
+        checkRouting(RouteGroups::recoveryCandidate($fiveMembers, $fiveHealth, 'five', $previousProbe) === $candidate,
+            'A failed candidate stays selected until its health check runs.');
         $fiveHealth[$candidate]['checkedAt'] = 105 + $index;
     }
-    checkRouting(RouteGroups::recoveryCandidate($fiveMembers, $fiveHealth, 'five') === 'one',
+    checkRouting(RouteGroups::recoveryCandidate($fiveMembers, $fiveHealth, 'five', $previousProbe) === 'one',
         'Recovery checks wrap to the first member after a full failed pass.');
+    $GLOBALS['policyFiles']['route-groups.json'] = json_encode([$groupId => 'us'], JSON_THROW_ON_ERROR);
+    $allFailed = ['jp' => ['reachable' => false, 'checkedAt' => 100],
+        'us' => ['reachable' => false, 'checkedAt' => 200]];
+    $firstProbe = RouteGroups::aliases($groupModel, $backupProfiles, $allFailed)[$groupId] ?? [];
+    $stillFirst = RouteGroups::aliases($groupModel, $backupProfiles, $allFailed)[$groupId] ?? [];
+    $allFailed['jp']['checkedAt'] = 300;
+    $secondProbe = RouteGroups::aliases($groupModel, $backupProfiles, $allFailed)[$groupId] ?? [];
+    checkRouting(($firstProbe['id'] ?? '') === 'jp' && ($stillFirst['id'] ?? '') === 'jp' &&
+        ($secondProbe['id'] ?? '') === 'us',
+        'Persisted recovery waits for an actual probe before advancing to the next member.');
+    RouteGroups::resetActive($groupId);
+    checkRouting(!isset(json_decode($GLOBALS['policyFiles']['route-group-recovery.json'] ?? '{}', true)[$groupId]),
+        'Editing a group clears its recovery cursor as well as its active member.');
+    unset($GLOBALS['policyFiles']['route-groups.json'], $GLOBALS['policyFiles']['route-group-recovery.json']);
     $allGroupDown = ['jp' => ['reachable' => false], 'us' => ['reachable' => false]];
     $downAlias = RouteGroups::aliases($groupModel, $backupProfiles, $allGroupDown, false, false)[$groupId] ?? [];
     $blockedGroup = new Plugin();

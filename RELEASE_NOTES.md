@@ -1,6 +1,6 @@
 ## 0.8.134
 
-- Make all-down group recovery checks follow the saved server order. The router retries the least recently checked failed member, starting after the last active member, and holds that choice until a health check actually runs. Keep protected traffic blocked while no group member works, without ISP fallback.
+- Make all-down group recovery checks follow the saved server order. The router starts after the last active member, holds a failed candidate until its health check actually runs, and then advances to the next. Keep protected traffic blocked while no group member works, without ISP fallback.
 - Explain sticky group selection, wraparound, recovery checks, and Kill Switch behavior on Group Lists and in the setup guide. The R86S Chicago 1 to Chicago 2 live failover result is recorded in `VALIDATION.md`; a full five-member outage still needs a controlled live test.
 
 ## 0.8.133

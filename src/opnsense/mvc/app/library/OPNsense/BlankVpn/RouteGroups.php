@@ -13,6 +13,7 @@ final class RouteGroups
     private const MAX_GROUPS = 128;
     private const MAX_MEMBERS = 128;
     private const ACTIVE_FILE = 'route-groups.json';
+    private const RECOVERY_FILE = 'route-group-recovery.json';
 
     public static function all(BlankVpn $model): array
     {
@@ -101,7 +102,9 @@ final class RouteGroups
     {
         $aliases = [];
         $active = $persist ? self::activeState() : [];
+        $recovery = $persist ? self::state(self::RECOVERY_FILE) : [];
         $changed = false;
+        $recoveryChanged = false;
         foreach (self::all($model) as $id => $group) {
             $current = is_string($active[$id] ?? null) ? $active[$id] : null;
             $member = self::nextUsable($group['members'], $routes, $health, $current, $requireOwned);
@@ -109,6 +112,10 @@ final class RouteGroups
                 if ($persist && $current !== $member) {
                     $active[$id] = $member;
                     $changed = true;
+                }
+                if ($persist && isset($recovery[$id])) {
+                    unset($recovery[$id]);
+                    $recoveryChanged = true;
                 }
                 $route = $routes[$member];
             } else {
@@ -120,7 +127,16 @@ final class RouteGroups
                 if ($candidates === []) {
                     continue;
                 }
-                $route = $routes[self::recoveryCandidate($candidates, $health, $current)];
+                $previous = is_array($recovery[$id] ?? null) ? $recovery[$id] : [];
+                $probe = self::recoveryCandidate($candidates, $health, $current, $previous);
+                $route = $routes[$probe];
+                $checkedAt = $health[$probe]['checkedAt'] ?? 0;
+                $checkedAt = is_int($checkedAt) ? $checkedAt : 0;
+                if ($persist && (($previous['member'] ?? null) !== $probe ||
+                    ($previous['checkedAt'] ?? null) !== $checkedAt)) {
+                    $recovery[$id] = ['member' => $probe, 'checkedAt' => $checkedAt];
+                    $recoveryChanged = true;
+                }
             }
             $route['groupId'] = $id;
             $route['groupName'] = $group['name'];
@@ -129,29 +145,30 @@ final class RouteGroups
         if ($persist && $changed) {
             Policy::writeState(self::ACTIVE_FILE, json_encode($active, JSON_THROW_ON_ERROR));
         }
+        if ($persist && $recoveryChanged) {
+            Policy::writeState(self::RECOVERY_FILE, json_encode($recovery, JSON_THROW_ON_ERROR));
+        }
         return $aliases;
     }
 
-    /** Retry the least recently checked failed member, cycling from the last active one on ties. */
-    public static function recoveryCandidate(array $members, array $health, ?string $current): string
+    /** Keep a failed candidate until probed, then advance in saved order. */
+    public static function recoveryCandidate(array $members, array $health, ?string $current, array $previous = []): string
     {
         if ($members === []) {
             throw new DomainException('A server group needs a member to probe.');
         }
-        $currentIndex = $current === null ? false : array_search($current, $members, true);
-        $start = $currentIndex === false ? 0 : ($currentIndex + 1) % count($members);
-        $choice = $members[$start];
-        $oldest = PHP_INT_MAX;
-        for ($offset = 0; $offset < count($members); $offset++) {
-            $member = $members[($start + $offset) % count($members)];
-            $checkedAt = $health[$member]['checkedAt'] ?? 0;
-            $checkedAt = is_int($checkedAt) ? $checkedAt : 0;
-            if ($checkedAt < $oldest) {
-                $choice = $member;
-                $oldest = $checkedAt;
+        $prior = $previous['member'] ?? null;
+        $priorIndex = is_string($prior) ? array_search($prior, $members, true) : false;
+        if ($priorIndex !== false) {
+            $lastCheck = $previous['checkedAt'] ?? 0;
+            $checkedAt = $health[$prior]['checkedAt'] ?? 0;
+            if (!is_int($checkedAt) || !is_int($lastCheck) || $checkedAt <= $lastCheck) {
+                return $prior;
             }
+            return $members[($priorIndex + 1) % count($members)];
         }
-        return $choice;
+        $currentIndex = $current === null ? false : array_search($current, $members, true);
+        return $members[(($currentIndex === false ? -1 : $currentIndex) + 1) % count($members)];
     }
 
     /** Keep a live member selected until it fails; then advance in saved order. */
@@ -190,10 +207,15 @@ final class RouteGroups
 
     private static function activeState(): array
     {
+        return self::state(self::ACTIVE_FILE);
+    }
+
+    private static function state(string $file): array
+    {
         if (is_link(Policy::STATE_DIR) || !is_dir(Policy::STATE_DIR)) {
             return [];
         }
-        $path = Policy::STATE_DIR . '/' . self::ACTIVE_FILE;
+        $path = Policy::STATE_DIR . '/' . $file;
         if (!is_file($path) || is_link($path)) {
             return [];
         }
@@ -240,10 +262,14 @@ final class RouteGroups
     public static function resetActive(string $id): void
     {
         $active = self::activeState();
-        if (!array_key_exists($id, $active)) {
-            return;
+        if (array_key_exists($id, $active)) {
+            unset($active[$id]);
+            Policy::writeState(self::ACTIVE_FILE, json_encode($active, JSON_THROW_ON_ERROR));
         }
-        unset($active[$id]);
-        Policy::writeState(self::ACTIVE_FILE, json_encode($active, JSON_THROW_ON_ERROR));
+        $recovery = self::state(self::RECOVERY_FILE);
+        if (array_key_exists($id, $recovery)) {
+            unset($recovery[$id]);
+            Policy::writeState(self::RECOVERY_FILE, json_encode($recovery, JSON_THROW_ON_ERROR));
+        }
     }
 }
