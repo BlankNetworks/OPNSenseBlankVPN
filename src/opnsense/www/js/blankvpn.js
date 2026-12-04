@@ -96,6 +96,8 @@
             proxyCatalogRequest: null,
             tor: null,
             torRequest: null,
+            torUpdate: null,
+            torUpdateTimer: null,
             services: [],
             pendingService: null,
             chinaRules: {available: false},
@@ -790,6 +792,7 @@
             }
             if (section === 'tor') {
                 void refreshTor();
+                void refreshTorUpdate();
             }
             if (section === 'groups' && state.canManage && !state.proxyCatalogLoaded) {
                 void refreshProxyCatalog();
@@ -891,6 +894,35 @@
                 }).finally(() => { state.torRequest = null; });
             }
             return state.torRequest;
+        }
+
+        function renderTorUpdate(data) {
+            const wasRunning = state.torUpdate?.running;
+            state.torUpdate = data;
+            const installed = data.installed || {};
+            const available = data.available || {};
+            byId('tor-update-versions').textContent = 'Installed: os-tor ' + (installed['os-tor'] || 'unknown') +
+                ' · Tor ' + (installed.tor || 'unknown') +
+                (Object.keys(available).length ? ' · Available: ' + Object.entries(available)
+                    .map(([name, version]) => name + ' ' + version).join(', ') : '');
+            byId('tor-update-status').textContent = data.message || '';
+            const writable = state.canManage && !insecureWebGui && !data.running;
+            byId('tor-update-check').disabled = !writable;
+            byId('tor-update-apply').disabled = !writable || !Object.keys(available).length;
+            clearTimeout(state.torUpdateTimer);
+            if (data.running) {
+                state.torUpdateTimer = window.setTimeout(() => void refreshTorUpdate(), 4000);
+            } else if (wasRunning && data.phase === 'succeeded') {
+                void refreshTor();
+            }
+        }
+
+        async function refreshTorUpdate() {
+            try {
+                renderTorUpdate(await api('torStatus', undefined, '', 'update'));
+            } catch (error) {
+                byId('tor-update-status').textContent = errorMessage(error, 'Tor update status is unavailable.');
+            }
         }
 
         function profileName(id) {
@@ -4501,6 +4533,29 @@
             }
         });
         byId('tor-refresh').addEventListener('click', () => { void refreshTor(); });
+        byId('tor-update-check').addEventListener('click', async (event) => {
+            const control = event.currentTarget;
+            control.disabled = true;
+            byId('tor-update-status').textContent = 'Checking the OPNsense Tor packages…';
+            try {
+                renderTorUpdate(await api('torCheck', {}, '', 'update', 120000));
+            } catch (error) {
+                byId('tor-update-status').textContent = errorMessage(error, 'Tor update check failed.');
+            } finally {
+                if (!state.torUpdate?.running) control.disabled = !state.canManage || insecureWebGui;
+            }
+        });
+        byId('tor-update-apply').addEventListener('click', async (event) => {
+            const control = event.currentTarget;
+            control.disabled = true;
+            byId('tor-update-status').textContent = 'Starting the Tor component update…';
+            try {
+                renderTorUpdate(await api('torApply', {}, '', 'update'));
+            } catch (error) {
+                byId('tor-update-status').textContent = errorMessage(error, 'Tor update could not start.');
+                await refreshTorUpdate();
+            }
+        });
         byId('group-add').addEventListener('click', () => {
             const additions = [...root.querySelectorAll('[data-group-choice]:checked')].map((input) => input.value);
             state.groupDraft.members = [...new Set([...state.groupDraft.members, ...additions])];

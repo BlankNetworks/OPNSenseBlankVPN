@@ -325,5 +325,15 @@ namespace {
     checkWebGui($checked === ['ok' => true, 'enabled' => true, 'available' => '0.8.16'] &&
         Backend::$calls === [['blankvpnupdate check', [], false, 40]],
         'An explicit check must use one configd action and report the available release.');
+    Backend::$calls = [];
+    foreach ([new UpdateController('http', [], 'admin'),
+        new UpdateController('https', [], 'readonly'),
+        new UpdateController('https', [], 'admin', false)] as $session) {
+        checkWebGui(!$session->torCheckAction()['ok'] && Backend::$calls === [],
+            'Tor updates require a full administrator, HTTPS, and POST.');
+    }
+    $torChecked = (new UpdateController('https', [], 'admin'))->torCheckAction();
+    checkWebGui($torChecked['ok'] && Backend::$calls === [['blankvpntorupdate check', [], false, 110]],
+        'Tor update checks use only the dedicated Tor package action.');
     echo "OPNsense WebGUI request, Mullvad session and package update fixtures passed.\n";
 }

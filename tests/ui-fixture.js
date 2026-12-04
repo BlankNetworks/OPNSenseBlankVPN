@@ -21,6 +21,8 @@ let peakProxyPingRequests = 0;
 const ambiguousSignIns = new Set(['account', 'providerLogin', 'mystBeginAuth', 'mystPollAuth', 'ivpnLogin']);
 const updateStatus = {ok:true, supported:true, enabled:false, running:false, installed:'0.1.39',
     available:'', message:'Blank VPN amp Proxy is up to date.'};
+const torUpdateStatus = {ok:true, installed:{'os-tor':'1.10', tor:'0.4.9.17'},
+    available:{}, running:false, phase:'idle', message:'Tor components are up to date.'};
 const installedCores = [
     {id:'mihomo',version:'1.19.34',installed:true,source:'Bundled',
         available:{version:'1.19.35',sha256:'a'.repeat(64)},update:true,rollback:false},
@@ -160,6 +162,15 @@ window.jQuery.ajax = async (request) => {
             storage:{freeBytes:1073741824,coreBytes:0,catalogBytes:1024,reserveBytes:67108864}};
     }
     if (controller === 'update') {
+        if (action === 'torCheck') {
+            Object.assign(torUpdateStatus, {available:{tor:'0.4.9.18'},
+                message:'A Tor component update is available.'});
+        }
+        if (action === 'torApply') {
+            Object.assign(torUpdateStatus, {installed:{'os-tor':'1.10',tor:'0.4.9.18'},
+                available:{}, phase:'succeeded', message:'Tor components updated.'});
+        }
+        if (action.startsWith('tor')) return structuredClone(torUpdateStatus);
         if (action === 'check') {
             await new Promise(resolve => setTimeout(resolve, 5));
             Object.assign(updateStatus, {enabled:true, available:'0.1.40', message:'An update is ready to install.'});
@@ -529,7 +540,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     document.querySelector('[data-bv-section="tor"]').click();
     await wait();
     assert(!bv('tor-page').hidden && !bv('tor-client').checked && !bv('tor-host').checked &&
-        requests.some(x => x.action === 'torStatus'), 'TOR Login must load independently with both controls off.');
+        requests.some(x => x.action === 'torStatus' && x.controller === 'service') &&
+        requests.some(x => x.action === 'torStatus' && x.controller === 'update') &&
+        bv('tor-update-versions').textContent.includes('os-tor 1.10'),
+        'TOR Login must load its service and component versions independently.');
+    bv('tor-update-check').click();
+    await wait();
+    assert(requests.some(x => x.controller === 'update' && x.action === 'torCheck') &&
+        bv('tor-update-versions').textContent.includes('tor 0.4.9.18') &&
+        !bv('tor-update-apply').disabled, 'Tor update checks must live on TOR Login.');
+    bv('tor-update-apply').click();
+    await wait();
+    assert(requests.some(x => x.controller === 'update' && x.action === 'torApply') &&
+        bv('tor-update-status').textContent.includes('updated'),
+        'TOR Login must offer the isolated Tor update action.');
     bv('tor-client').click();
     bv('tor-exit-country').value = 'ca';
     bv('tor-save').click();
@@ -2436,7 +2460,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     const expected = window.innerWidth < 768 ? 'block' : 'table';
     assert(getComputedStyle(bv('device-list').closest('table')).display === expected, 'incorrect device layout for viewport');
     const system = document.querySelector('[data-bv-section="system"]');
-    assert(system.textContent === 'System Settings' && !requests.some(x => x.controller === 'update'),
+    assert(system.textContent === 'System Settings' && !requests.some(x => x.controller === 'update' &&
+        !x.action.startsWith('tor')),
         'System Settings must be visible and update status must wait until the page is opened.');
     system.click();
     assert(!bv('system-page').hidden && bv('network-page').hidden && bv('appearance').labels[0].textContent.includes('Appearance') &&
@@ -2460,7 +2485,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     system.click();
     await wait();
     assert(requests.some(x => x.controller === 'update' && x.action === 'status' && x.method === 'GET') &&
-        !requests.some(x => x.controller === 'update' && x.method === 'POST') &&
+        !requests.some(x => x.controller === 'update' && x.method === 'POST' &&
+            !x.action.startsWith('tor')) &&
         bv('update-check').textContent === 'Check for update' && !bv('update-check').hidden &&
         !bv('update-check').disabled && bv('update-apply').textContent === 'Update' &&
         !bv('update-apply').hidden && bv('update-apply').disabled &&
