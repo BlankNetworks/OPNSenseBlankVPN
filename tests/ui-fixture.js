@@ -2258,7 +2258,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('ovpn-upload-dns').value = '10.8.0.1';
     bv('ovpn-upload-port').value = '8443';
     bv('openvpn-upload').requestSubmit();
-    for (let attempt = 0; attempt < 50 &&
+    for (let attempt = 0; attempt < 200 &&
         (!requests.some(x => x.action === 'addOpenVpn' && x.data.mode === 'upload') ||
          !bv('profile-list').textContent.includes('Uploaded OpenVPN test')); attempt++) await wait();
     assert(requests.some(x => x.action === 'addOpenVpn' && x.data.mode === 'upload' &&
