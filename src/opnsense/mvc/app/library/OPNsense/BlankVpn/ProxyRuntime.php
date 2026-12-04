@@ -411,10 +411,13 @@ final class ProxyRuntime
         if (!is_array($node)) {
             throw new DomainException('The saved proxy server is missing. Import it again before testing.');
         }
+        if ($route === null) {
+            $route = self::activeTestRoute($id, self::routes(new BlankVpn()), self::lastStatus()['active']);
+        }
         if ($route !== null && self::ready($route)) {
             $result = self::testSocks($route['socksPort'], $node);
             if (!$result['reachable']) {
-                syslog(LOG_NOTICE, 'Blank VPN proxy test (' . $node['core'] . '): ' . $result['detail']);
+                syslog(LOG_NOTICE, 'Blank VPN live proxy test (' . $node['core'] . '): ' . $result['detail']);
             }
             return $result;
         }
@@ -426,9 +429,15 @@ final class ProxyRuntime
         try {
             self::stop($slot);
             self::start($test, $node, true);
-            $result = self::testSocks($test['socksPort'], $node);
+            // A loopback listener may bind before its upstream DNS and TLS path is warm.
+            // Retry only a failed cold start; successful checks still return immediately.
+            $result = self::testSocks($test['socksPort'], $node, 3000, false);
             if (!$result['reachable']) {
-                syslog(LOG_NOTICE, 'Blank VPN proxy test (' . $node['core'] . '): ' . $result['detail']);
+                usleep(250000);
+                $result = self::testSocks($test['socksPort'], $node);
+            }
+            if (!$result['reachable']) {
+                syslog(LOG_NOTICE, 'Blank VPN temporary proxy test (' . $node['core'] . '): ' . $result['detail']);
             }
             return $result;
         } catch (DomainException | RuntimeException $error) {
@@ -442,6 +451,18 @@ final class ProxyRuntime
                 fclose($slotLock);
             }
         }
+    }
+
+    /** Prefer an already running, assigned proxy over opening a second provider session. */
+    public static function activeTestRoute(string $id, array $routes, array $activeIds): ?array
+    {
+        $active = array_fill_keys($activeIds, true);
+        foreach ($routes as $route) {
+            if (($route['node'] ?? null) === $id && isset($active[$route['id'] ?? ''])) {
+                return $route;
+            }
+        }
+        return null;
     }
 
     /** @return array{0:int,1:resource} */
@@ -515,10 +536,10 @@ final class ProxyRuntime
             unpack('n', substr($response, 6, 2))[1] > 0;
     }
 
-    private static function testSocks(int $port, array $node): array
+    private static function testSocks(int $port, array $node, int $timeoutMs = 6000, bool $diagnose = true): array
     {
-        $result = self::probeSocks($port, true);
-        if (!$result['reachable'] && $node['core'] === 'mihomo' && $node['protocol'] === 'socks5' &&
+        $result = self::probeSocks($port, true, $timeoutMs);
+        if ($diagnose && !$result['reachable'] && $node['core'] === 'mihomo' && $node['protocol'] === 'socks5' &&
             empty($node['config']['fingerprint'])) {
             $result['detail'] = self::upstreamSocksStatus($node['config']) . ' ' . $result['detail'];
         }
@@ -576,7 +597,7 @@ final class ProxyRuntime
         };
     }
 
-    private static function probeSocks(int $port, bool $manual = false): array
+    private static function probeSocks(int $port, bool $manual = false, int $manualTimeoutMs = 6000): array
     {
         if (!function_exists('curl_init')) {
             throw new RuntimeException('The OPNsense PHP cURL extension is unavailable.');
@@ -593,7 +614,7 @@ final class ProxyRuntime
         try {
             foreach (self::PROBE_TARGETS as $url => [$expectedStatus, $backgroundTimeout]) {
                 // Fresh test listeners can accept SOCKS before the upstream TLS path is warm.
-                $timeout = $manual ? 6000 : $backgroundTimeout;
+                $timeout = $manual ? $manualTimeoutMs : $backgroundTimeout;
                 $curl = curl_init($url);
                 if ($curl === false) {
                     throw new RuntimeException('OPNsense could not configure the proxy connection test.');
@@ -603,7 +624,8 @@ final class ProxyRuntime
                     CURLOPT_NOPROXY => '', CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_FOLLOWLOCATION => false,
                     CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
                     CURLOPT_HTTPHEADER => ['Accept: application/dns-json'],
-                    CURLOPT_CONNECTTIMEOUT_MS => $manual ? 5000 : $timeout, CURLOPT_TIMEOUT_MS => $timeout,
+                    CURLOPT_CONNECTTIMEOUT_MS => $manual ? min(5000, $timeout) : $timeout,
+                    CURLOPT_TIMEOUT_MS => $timeout,
                     CURLOPT_WRITEFUNCTION => static fn ($handle, string $body) => strlen($body)
                 ])) {
                     curl_close($curl);

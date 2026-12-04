@@ -52,10 +52,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.138** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.139** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.138.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.138/scripts/install.sh && sha256 -c 822bd982b425c2f0b0a9af0abee0841433e7bf671f38b31baaec3dad786292a2 /tmp/blankvpn-install-0.8.138.sh && sh /tmp/blankvpn-install-0.8.138.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.139.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.139/scripts/install.sh && sha256 -c 04a2cd55ed2af871e5323baed6db0923c5f1f3550f28f16d1c2390c23c292bb1 /tmp/blankvpn-install-0.8.139.sh && sh /tmp/blankvpn-install-0.8.139.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -64,7 +64,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.138 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.138), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.139 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.139), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -117,7 +117,7 @@ Preview the dashboard before installing. These images illustrate an earlier dash
     <td width="50%" valign="top">
       <h3>Saved VPN servers</h3>
       <p>Review status, ports and test results; manage individual or selected servers.</p>
-      <a href="docs/screenshots/saved-vpn-servers.png"><img src="docs/screenshots/saved-vpn-servers.png" alt="Saved VPN servers with selection checkboxes, status, port, ping and actions" width="640"></a>
+      <a href="docs/screenshots/saved-vpn-servers.png"><img src="docs/screenshots/saved-vpn-servers.png" alt="Saved VPN servers with selection checkboxes, status, port, test results and actions" width="640"></a>
     </td>
   </tr>
   <tr>
@@ -129,7 +129,7 @@ Preview the dashboard before installing. These images illustrate an earlier dash
     <td width="50%" valign="top">
       <h3>Saved proxy servers</h3>
       <p>View names, server details, protocols, cores and test results.</p>
-      <a href="docs/screenshots/saved-proxy-servers.png"><img src="docs/screenshots/saved-proxy-servers.png" alt="Saved proxy servers showing names and groups, server endpoints, protocols, cores and ping results" width="640"></a>
+      <a href="docs/screenshots/saved-proxy-servers.png"><img src="docs/screenshots/saved-proxy-servers.png" alt="Saved proxy servers showing names and groups, server endpoints, protocols, cores and test results" width="640"></a>
     </td>
   </tr>
   <tr>
@@ -239,6 +239,8 @@ The dashboard reads the router's selected language and supports all 20 OPNsense 
 The importer accepts an inline CA, optional inline client certificate/key, optional inline TLS key, up to eight same-transport fallback remotes, and IPv4 TUN clients. Keepalive defaults to 10 seconds with a 60-second restart timeout; the manual form lets you change both. OpenVPN retries failed hostname resolution indefinitely by default. The importer rejects unsupported directives rather than silently treating an incomplete profile as connected. Blank VPN keeps OpenVPN from changing the router's default route or registering its DNS globally; its saved DNS is used for protected routing. Server certificate verification is required. Saved credentials and private keys are stored in OPNsense's protected configuration; include the OPNsense configuration in an encrypted backup. If the VPN service needs other OpenVPN features, configure its client and gateway in OPNsense and use **Attach existing OPNsense VPN gateway**.
 
 VPN and proxy servers appear in both **Local Network** and **Tailscale Network**, grouped alphabetically by service or proxy core. LAN and Tailscale devices can use different servers at the same time, subject to provider limits.
+
+**Proxy tests:** **Test** and **Test All** send HTTPS requests through the router’s proxy listener. A saved proxy with an active tunnel uses that listener. An unused server uses a short-lived local listener, which may need a cold-start retry. **Fail** means the HTTPS probe failed; it does not by itself prove an assigned device lost its route. **Error** means the router could not complete the test request, so the result is unverified. Open the result for details and check the assigned device when troubleshooting a live route.
 
 ### Mysterium sign-in walkthrough
 

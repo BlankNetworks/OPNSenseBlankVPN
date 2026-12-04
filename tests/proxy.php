@@ -275,6 +275,12 @@ assertProxy(ProxyCores::uses(['core' => 'xray'], 'mihomo') && !ProxyCores::uses(
     'A core update must only affect the exits that use it.');
 
 $route = ProxyRuntime::route('proxy-exit', 0, proxyNode($ss)['id'], 'test', 'mihomo', 'ss');
+assertProxy(ProxyRuntime::activeTestRoute($route['node'], [
+    'unrelated' => ProxyRuntime::route('unrelated', 1, str_repeat('b', 64), 'other', 'mihomo', 'ss'),
+    $route['id'] => $route
+], [$route['id']]) === $route &&
+    ProxyRuntime::activeTestRoute($route['node'], [$route['id'] => $route], []) === null,
+    'Proxy catalog tests reuse only an active route for the matching saved node.');
 $dedicatedTor = ProxyRuntime::route('tor-exit', ProxyRuntime::TOR_SLOT, ProxyCatalog::torId(),
     'Tor network', 'mihomo', 'socks5');
 assertProxy($dedicatedTor['interface'] === 'tun211' && $dedicatedTor['dnsPort'] === 46671 &&

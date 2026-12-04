@@ -3472,7 +3472,8 @@
                 error = button('Fail', () => {
                     const dialog = byId('ping-dialog');
                     const result = state.tests.get(key);
-                    byId('ping-dialog-title').textContent = name + (result?.kind === 'fail' ? ' · Test failed' : ' · Route test');
+                    byId('ping-dialog-title').textContent = name + (result?.apiError ? ' · Test unavailable'
+                        : result?.kind === 'fail' ? ' · Test failed' : ' · Route test');
                     byId('ping-dialog-detail').textContent = result?.text || '';
                     dialog.showModal();
                 }, 'Show test error for ' + name);
@@ -3495,15 +3496,17 @@
             control.disabled = control.dataset.disabled === 'true' || result?.kind === 'pending' ||
                 Boolean(state.bulkPing.kind) || (control.dataset.proxyTest === 'true' && state.proxyTestRunning);
             const failed = result?.kind === 'fail' && result.dismissed !== true;
+            const unavailable = result?.kind === 'unverified' && result.apiError === true;
             if (error) {
                 const routeTest = result?.routeTest === true && !result.dismissed && Boolean(result.latency);
-                const label = routeTest ? result.latency : failed ? 'Fail' : result?.kind === 'pass' ? result.latency
+                const label = routeTest ? result.latency : failed ? 'Fail' : unavailable ? 'Error'
+                    : result?.kind === 'pass' ? result.latency
                     : result?.kind === 'pending' ? 'Testing…' : '—';
                 detail.textContent = routeTest ? result.text : label;
-                detail.classList.toggle('bv-ping-announcement', failed || routeTest);
-                error.hidden = !failed && !routeTest;
+                detail.classList.toggle('bv-ping-announcement', failed || routeTest || unavailable);
+                error.hidden = !failed && !routeTest && !unavailable;
                 error.textContent = label;
-                error.title = failed || routeTest ? result.text : '';
+                error.title = failed || routeTest || unavailable ? result.text : '';
                 if (routeTest) {
                     error.setAttribute('aria-label', result.text);
                 } else {
@@ -3581,7 +3584,8 @@
                     : {kind: 'fail', text: result.detail || 'The HTTPS test did not complete.',
                         checkedAt: result.checkedAt || Math.floor(Date.now() / 1000)});
             } catch (error) {
-                state.tests.set(key, {kind: 'fail', text: errorMessage(error, 'The connection test could not be completed.'),
+                state.tests.set(key, {kind: proxy ? 'unverified' : 'fail', apiError: proxy,
+                    text: errorMessage(error, 'The connection test could not be completed.'),
                     checkedAt: Math.floor(Date.now() / 1000)});
             } finally {
                 if (proxy) {

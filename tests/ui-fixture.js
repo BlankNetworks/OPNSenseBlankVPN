@@ -4,6 +4,7 @@ let dashboardFailure = {ok:false, error:'Log reference fixture.'};
 const recoveryAccess = {canManageUpdates:true, canWriteUpdates:false};
 let exitTestError = null;
 let proxyTestSuccess = false;
+let proxyRequestError = false;
 let bulkRemoveError = null;
 let registerError = null;
 let coreStatusError = false;
@@ -410,6 +411,7 @@ window.jQuery.ajax = async (request) => {
         peakProxyPingRequests = Math.max(peakProxyPingRequests, activeProxyPingRequests);
         await new Promise(resolve => setTimeout(resolve, 15));
         activeProxyPingRequests--;
+        if (proxyRequestError) return {ok:false, error:'A Blank VPN & Proxy change is running. Try again shortly.'};
         return data.id === 'sort-fast' ? {ok:true, reachable:true, milliseconds:8.4}
             : data.id === 'proxy-1' && proxyTestSuccess ? {ok:true, reachable:true, milliseconds:18.6}
             : {ok:true, reachable:false, detail:'The proxy connection timed out.'};
@@ -1345,6 +1347,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         'proxy row actions must use simple labels');
     assert(getComputedStyle(failedTest).color === 'rgb(142, 39, 60)',
         'Failed test result lost its warning color.');
+    proxyRequestError = true;
+    proxyTest.click();
+    await wait();
+    assert(proxyPing.dataset.result === 'unverified' &&
+        proxyPing.querySelector('.bv-ping-error').textContent === 'Error' &&
+        proxyPing.querySelector('.bv-ping-error').title.includes('change is running'),
+        'A router request error must not claim the proxy itself failed.');
+    proxyRequestError = false;
+    proxyTest.click();
+    await wait();
     const proxySettingsBeforeRename = structuredClone(reply.proxyCatalog.nodes[0]);
     bv('proxy-list').querySelector('[aria-label="Edit name for Example proxy"]').click();
     const proxyName = bv('proxy-list').querySelector('.bv-name-editor');

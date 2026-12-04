@@ -1,3 +1,8 @@
+## 0.8.139
+
+- Test an assigned proxy through its verified live SOCKS listener instead of opening a second provider session. For an unused proxy, retry one failed cold temporary-listener check after a short warmup.
+- Show a router/API test error as Error and count it as unverified, rather than claiming the proxy failed. A completed HTTPS probe that cannot connect still reports Fail.
+
 ## 0.8.138
 
 - Give the dashboard blue accents a little more saturation in light and dark appearances. Navigation, primary buttons, links, focus outlines, and the online/offline divider share the adjusted palette.
