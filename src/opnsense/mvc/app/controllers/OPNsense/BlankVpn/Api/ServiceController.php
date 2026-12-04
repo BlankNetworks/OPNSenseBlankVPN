@@ -2906,6 +2906,7 @@ class ServiceController extends ApiControllerBase
     {
         $reset = [];
         $reload = false;
+        $keepSecureSessions = Operations::secureServiceSwitch($changed);
         $assignments = Policy::routingAssignments(Policy::assignments($model, true), new Diagnostics());
         foreach (Policy::scopes($settings) as $scope) {
             $active = SmartRouting::activeServices($scope, $changed);
@@ -2914,7 +2915,9 @@ class ServiceController extends ApiControllerBase
             }
             $reload = true;
             $rows = Policy::deviceAssignments($scope, $assignments);
-            array_push($reset, ...Operations::serviceStateScopes($scope, $rows));
+            if (!$keepSecureSessions) {
+                array_push($reset, ...Operations::serviceStateScopes($scope, $rows));
+            }
             if (in_array(SmartRouting::BYPASS, array_column($active, 'profile'), true)) {
                 array_push($reset, ...Operations::bypassStateScopes($scope, $rows));
             }

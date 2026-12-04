@@ -1,3 +1,9 @@
+## 0.8.131
+
+- Retry one transient Mysterium connection-limit response using the new server's own key. When the account is truly at its simultaneous session limit, explain that a provider session must be disconnected or allowed to expire. Existing saved nodes and their credentials remain in place.
+- Avoid resetting every Multi-Path client connection when switching a service between two configured secure exits. New connections use the new destination; existing sessions can finish on their prior exit. Domain edits, bypass changes, and fail-closed transitions still reset affected connections.
+- Show a saved Multi-Path destination promptly after router confirmation, and recover the saved result after an interrupted WebGUI response. Allow longer for the router to apply the change without leaving the page stuck waiting for a full dashboard refresh.
+
 ## 0.8.130
 
 - Refine the existing dashboard without changing its navigation or color palette. Give panels and tables clearer spacing, improve active tab and input focus states, and make device rows easier to scan on narrow screens. Respect reduced-motion settings.

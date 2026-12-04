@@ -211,7 +211,7 @@
             return error instanceof Error ? error.message : fallback;
         }
 
-        async function api(action, payload, path = '', controller = 'service') {
+        async function api(action, payload, path = '', controller = 'service', timeoutMs = null) {
             const method = payload === undefined ? 'GET' : 'POST';
             if (method === 'POST' && controller !== 'update' && !state.dashboardReady) {
                 throw new Error('Reload the saved settings before making changes.');
@@ -224,9 +224,10 @@
                 method,
                 dataType: 'json',
                 cache: false,
-                timeout: controller === 'core' ? 240000 : controller === 'backup' ? 180000
-                    : ['assign', 'setNetworkDevice', 'saveService'].includes(action)
+                timeout: timeoutMs ?? (controller === 'core' ? 240000 : controller === 'backup' ? 180000
+                    : ['assign', 'setNetworkDevice', 'saveService', 'setServiceDestination'].includes(action)
                     ? 120000 : controller === 'update' || action === 'addMystExit' ? 90000 : 45000
+                )
             };
             if (payload instanceof FormData) {
                 request.contentType = false;
@@ -247,7 +248,7 @@
                 if ([401, 403].includes(xhr?.status)) {
                     throw new Error('OPNsense denied this request. Check your session and privileges.');
                 }
-                if (method === 'POST' && !xhr?.status) {
+                if (method === 'POST' && (!xhr?.status || [502, 503, 504].includes(xhr.status))) {
                     const error = new Error('The router did not return a result. Refresh the dashboard to check what changed before retrying.');
                     error.ambiguous = true;
                     throw error;
@@ -2337,12 +2338,31 @@
                             event.preventDefault();
                             if (select.value !== saved) {
                                 const profile = select.value;
+                                const showSaved = () => {
+                                    service.profile = profile;
+                                    service.pendingRefresh = true;
+                                    state.serviceDestinations.delete(service.id);
+                                    renderServices();
+                                };
                                 void mutate(save, () => api('setServiceDestination', {id: service.id, profile}),
-                                    'Destination saved. Open a new connection to use the updated route.', () => {
-                                        state.serviceDestinations.delete(service.id);
-                                    }).then(() => {
-                                        save.disabled = select.value === saved;
-                                    });
+                                    'Destination saved. Open a new connection to use the updated route.', showSaved,
+                                    async () => {
+                                        for (let attempt = 0; attempt < 3; attempt++) {
+                                            try {
+                                                const current = await api('dashboard', undefined, '', 'service', 8000);
+                                                if (array(current.services).some((entry) =>
+                                                    entry.id === service.id && entry.profile === profile)) {
+                                                    showSaved();
+                                                    void refreshDashboard();
+                                                    return true;
+                                                }
+                                            } catch (_) {
+                                                // The WebGUI connection may still be re-establishing.
+                                            }
+                                            await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
+                                        }
+                                        return false;
+                                    }, true, 'Saving destination and updating routes…');
                             }
                         });
                         form.append(select, save);
@@ -3214,7 +3234,8 @@
             revealEditor(byId('assignment'), byId('assignment-title'));
         }
 
-        async function mutate(control, operation, success, onSuccess, recover, fastRefresh = false) {
+        async function mutate(control, operation, success, onSuccess, recover, fastRefresh = false,
+            pending = 'Waiting for the router…') {
             if (state.busy) {
                 notice('Another router operation is still running. Wait for it to finish before saving.', 'warning');
                 return false;
@@ -3228,7 +3249,7 @@
             if (control === byId('register')) {
                 renderRelayChoice();
             }
-            notice('Waiting for the router…');
+            notice(pending);
             try {
                 const result = await operation();
                 completed = true;
@@ -3257,6 +3278,7 @@
             } catch (error) {
                 if (error.ambiguous && recover) {
                     try {
+                        notice('Connection interrupted. Checking the saved result…', 'warning');
                         if (await recover()) {
                             notice(success, 'success');
                             completed = true;

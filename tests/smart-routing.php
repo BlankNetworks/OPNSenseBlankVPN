@@ -410,6 +410,21 @@ namespace {
         'A different exit failure must not reset a protected scope already blocking during its own outage.');
     checkRouting(Operations::killSwitchStateScopes($pathSettings, [], [], $afterPaths, $afterPaths) === [],
         'An unchanged active kill switch must leave unrelated states alone.');
+    $serviceMarker = Policy::marker('service', 'video:lan');
+    $videoService = [['id' => 'video', 'profile' => 'new-exit']];
+    $oldService = ['id' => 'video', 'domains' => ['video.example'], 'profile' => 'old-exit'];
+    $newService = array_replace($oldService, ['profile' => 'new-exit']);
+    checkRouting(Operations::secureServiceSwitch([$oldService, $newService]) &&
+        !Operations::secureServiceSwitch([$oldService, array_replace($newService, ['domains' => ['other.example']])]) &&
+        !Operations::secureServiceSwitch([$oldService, array_replace($newService, ['profile' => SmartRouting::BYPASS])]) &&
+        !Operations::secureServiceSwitch([$oldService, array_replace($newService, ['profile' => ''])]),
+        'Only an assigned secure-to-secure service switch may preserve existing sessions.');
+    checkRouting(Operations::killSwitchStateScopes($pathSettings, [], $videoService,
+        [$serviceMarker => $vpn], [$serviceMarker => ['action' => 'pass', 'gateway' => 'tun212']]) === [],
+        'A secure Multi-Path destination switch must preserve active sessions for Local clients.');
+    checkRouting(Operations::killSwitchStateScopes($pathSettings, [], $videoService,
+        [$serviceMarker => $vpn], [$serviceMarker => $guard]) === ['192.168.2.0/24', '2001:db8:12::/64'],
+        'A fail-closed Multi-Path destination switch must reset prior sessions.');
     $withoutBypass = array_diff_key($afterPaths, [$legacyBypass => true]);
     checkRouting(Operations::killSwitchStateScopes($pathSettings, [], [], $afterPaths, $withoutBypass)
         === ['192.168.2.0/24', '2001:db8:12::/64'],
@@ -435,6 +450,17 @@ namespace {
         'vlan-device' => ['interface' => 'opt1', 'ip' => '10.12.0.4', 'mode' => 'full'],
         'peer' => ['kind' => 'tailnet', 'interface' => 'tailscale0', 'ip' => '100.100.10.4', 'ipv6' => 'fd7a:115c:a1e0::4'],
     ];
+    $tailSettings = array_replace($deviceSettings, ['interfaces' => ['tailscale0'],
+        'smartInterfaces' => ['tailscale0']]);
+    $tailService = [['id' => 'video', 'profile' => 'new-exit']];
+    $tailMarker = Policy::marker('service', 'video:tailscale0');
+    $multiPeer = array_replace($deviceRows['peer'], ['mode' => 'full_multi', 'killSwitch' => '1']);
+    checkRouting(Operations::killSwitchStateScopes($tailSettings, ['peer' => $multiPeer], $tailService,
+        [$tailMarker => $vpn], [$tailMarker => ['action' => 'pass', 'gateway' => 'tun212']]) === [],
+        'A secure Multi-Path destination switch must preserve Tailscale client sessions.');
+    checkRouting(Operations::killSwitchStateScopes($tailSettings, ['peer' => $multiPeer], $tailService,
+        [$tailMarker => $vpn], [$tailMarker => $guard]) === ['100.100.10.4', 'fd7a:115c:a1e0::4'],
+        'A fail-closed Tailscale service change must reset prior peer sessions.');
     $devicePath = Policy::marker('device', 'lan-device');
     checkRouting(Operations::killSwitchStateScopes($deviceSettings, $deviceRows, [], [$devicePath => $vpn], [])
         === ['192.168.2.9', '2001:db8:12::9'], 'An individual failover resets only that device’s known addresses.');

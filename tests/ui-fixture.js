@@ -10,6 +10,7 @@ let coreStatusError = false;
 let coreCheckError = false;
 let holdServiceSave = null;
 let holdServiceDashboard = null;
+let dropServiceDestinationResponse = false;
 let packageCoreMode = false;
 let inlineAssignError = false;
 let tailnetTraffic = 'unseen';
@@ -319,6 +320,10 @@ window.jQuery.ajax = async (request) => {
     }
     if (action === 'setServiceDestination') {
         reply.dashboard.services.find(x => x.id === data.id).profile = data.profile;
+        if (dropServiceDestinationResponse) {
+            dropServiceDestinationResponse = false;
+            throw {status:0};
+        }
     }
     if (action === 'renameProfile') {
         reply.dashboard.profiles.find(x => x.id === data.id).name = data.name;
@@ -1216,6 +1221,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     switchBack.dispatchEvent(new Event('change'));
     switchBack.form.querySelector('button').click();
     await wait();
+    const ambiguousSwitch = bv('service-list').querySelector('select');
+    ambiguousSwitch.value = 'bypass';
+    ambiguousSwitch.dispatchEvent(new Event('change'));
+    dropServiceDestinationResponse = true;
+    ambiguousSwitch.form.querySelector('button').click();
+    await new Promise(resolve => setTimeout(resolve, 80));
+    assert(reply.dashboard.services[0].profile === 'bypass' &&
+        bv('service-list').querySelector('select').value === 'bypass' &&
+        bv('message').textContent.includes('Destination saved'),
+        'An interrupted WebGUI response must recover the saved destination without a manual refresh.');
     assert(bv('smart-status').textContent === 'Routing: Local / Tailscale' &&
         !bv('use-lan') && !bv('service-scope'),
         'Multi-Path must have one fixed routing scope without a LAN shortcut or scope selector.');

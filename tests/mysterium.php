@@ -18,6 +18,7 @@ final class MystFixture extends MystVpn
     public bool $catalogOffline = false;
     public bool $responseLost = false;
     public bool $limitExceeded = false;
+    public int $limitResponses = 0;
     public string $endpoint = '1.1.1.1';
     public string $address = '10.10.0.2';
     public string $templateOptions = '';
@@ -106,6 +107,14 @@ final class MystFixture extends MystVpn
         ], 'Unexpected WireGuard provisioning fields or local private key leaked.');
         ++$this->provisions;
         $this->publishedKeys[] = $body['public_key'];
+        if ($this->limitResponses > 0) {
+            --$this->limitResponses;
+            $this->expectReset = true;
+            return ['limit_exceeded' => true];
+        }
+        if ($this->limitExceeded && !$body['reset_connection']) {
+            $this->expectReset = true;
+        }
         if ($this->responseLost) {
             throw new RuntimeException('Connection response lost.');
         }
@@ -245,10 +254,23 @@ try {
     $client->allowedIps = '0.0.0.0/0';
     $client->targetCity = 'Hamburg';
     $client->expectReset = false;
+    $client->limitResponses = 1;
+    $provisionsBeforeLimit = $client->provisions;
     $moved = $client->provision('DE', 'hosting', 'Hamburg');
+    check($client->provisions === $provisionsBeforeLimit + 2 &&
+        $client->publishedKeys[$provisionsBeforeLimit] === $client->publishedKeys[$provisionsBeforeLimit + 1],
+        'A transient provider limit must retry the same new identity once.');
     check($moved['region'] === 'Hamburg' && $client->keys > 1 &&
         $moved['identityPublicKey'] !== $config['identityPublicKey'],
         'Another Mysterium location must receive an independent WireGuard key.');
+    $client->completeProvision($moved['provisionReceipt']);
+    $client->expectReset = false;
+    $client->limitExceeded = true;
+    $beforePersistentLimit = $client->provisions;
+    expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'simultaneous connection limit');
+    check($client->provisions === $beforePersistentLimit + 2,
+        'A persistent limit must stop after one bounded retry with the new identity.');
+    $client->limitExceeded = false;
     $client->clock += 3600;
     $client->refreshDenied = true;
     expectError(fn () => $client->locations('hosting', true), 'sign-in has expired');

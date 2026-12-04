@@ -601,8 +601,13 @@ final class Operations
                     foreach (['service', 'service_dns'] as $type) {
                         $marker = Policy::marker($type, $service['id'] . ':' . $interface);
                         if (($before[$marker] ?? null) !== ($after[$marker] ?? null)) {
-                            $serviceChanged = true;
-                            break 2;
+                            $prior = $before[$marker] ?? [];
+                            $next = $after[$marker] ?? [];
+                            if (($prior['action'] ?? '') !== 'pass' || ($next['action'] ?? '') !== 'pass' ||
+                                ($prior['gateway'] ?? '') === '' || ($next['gateway'] ?? '') === '') {
+                                $serviceChanged = true;
+                                break 2;
+                            }
                         }
                     }
                 }
@@ -707,6 +712,26 @@ final class Operations
             }
         }
         return array_values(array_unique(array_filter($scopes)));
+    }
+
+    public static function secureServiceSwitch(array $changed): bool
+    {
+        if (count($changed) !== 2) {
+            return false;
+        }
+        [$before, $after] = array_values($changed);
+        if ((isset($after['id']) && ($before['id'] ?? null) !== $after['id']) ||
+            ($before['domains'] ?? null) !== ($after['domains'] ?? null) ||
+            ($before['profile'] ?? null) === ($after['profile'] ?? null)) {
+            return false;
+        }
+        foreach ($changed as $service) {
+            $profile = $service['profile'] ?? '';
+            if (!is_string($profile) || $profile === '' || $profile === SmartRouting::BYPASS) {
+                return false;
+            }
+        }
+        return true;
     }
 
     public static function bypassStateScopes(array $settings, array $assignments): array
