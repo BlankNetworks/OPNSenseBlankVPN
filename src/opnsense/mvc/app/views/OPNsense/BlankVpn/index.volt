@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.133" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.133" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.134" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.134" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -581,7 +581,7 @@
 
     <section id="bv-groups-page" class="bv-panel" data-bv-panel="groups" aria-labelledby="bv-groups-title" data-manage-only hidden>
         <h2 id="bv-groups-title">Group Lists</h2>
-        <p class="text-muted">Select servers and save them in failover order. The active server stays selected until its health check fails, then the next reachable server takes over. If every server fails, the Kill Switch follows your routing setting while checks continue; routing resumes when a server recovers.</p>
+        <p class="text-muted">Save servers in failover order. A working server stays selected. If it fails, the group tries the next server, wrapping from the last back to the first. When all fail, checks revisit them in order. With Kill Switch enabled, public traffic stays blocked during the switch and while no server works; it resumes through a recovered server without using the ISP connection.</p>
         <p id="bv-group-catalog-status" class="text-muted" role="status" aria-live="polite"></p>
         <form id="bv-group-form">
             <div class="bv-group-columns">

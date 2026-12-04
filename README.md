@@ -52,10 +52,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.133** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.134** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.133.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.133/scripts/install.sh && sha256 -c 08b5732b69181d8468bd82147178f2ac0e3ef192d1a34697ae0f2ebec6238f37 /tmp/blankvpn-install-0.8.133.sh && sh /tmp/blankvpn-install-0.8.133.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.134.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.134/scripts/install.sh && sha256 -c f767a1fe95fc399246a606be05bf5772ccf5d4d8914cce6fbde2cce5ba32a3c5 /tmp/blankvpn-install-0.8.134.sh && sh /tmp/blankvpn-install-0.8.134.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -64,7 +64,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.133 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.133), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.134 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.134), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -184,6 +184,8 @@ From a client on your LAN, open your existing OPNsense HTTPS address and select 
 The pages appear in this order: **VPN Login**, **Proxy Login**, **TOR Login**, **Group Lists**, **Multi-Path Settings**, **Local Network**, **Tailscale Network**, **System Settings**. Local Network starts with local routing and contains LAN/VLAN settings and local device IPs. Tailscale Network puts connection status, dashboard addresses, and the collapsed setup guide in one panel, followed by routing, peer IPs, and device rules. There is no network-scope dropdown to switch between them.
 
 **Group Lists** shows saved servers from **VPN Login** in **VPN Servers** and servers from **Proxy Login** in **Proxy Servers**. VPN choices include the provider in parentheses, such as **Chicago (Mullvad)**. Mysterium and Nord locations stay under VPN Servers even when their extra tunnels use a proxy core internally. Tor is a separate route and cannot be added to a group.
+
+Groups hold the current working server until it fails, then advance through the saved order and wrap to the first server. If every member fails, health checks retry the failed servers in order. With Kill Switch enabled, public traffic is blocked during a failed path and any switch, and remains blocked until a group member works. The router never substitutes ISP traffic for a protected group.
 
 ### TOR Login
 
