@@ -1,7 +1,7 @@
 ## 0.8.129
 
 - Send Multi-Path service DNS through each selected exit's dedicated listener on both Local and Tailscale networks. Native WireGuard exits now use their reserved DNS source ports, so the firewall permits the queries instead of leaving the client waiting for answers. Proxy exits use their own DNS listeners in each network scope.
-- On the R86S, the Channel 4 iPad app played through the British TV Multi-Path list and the London tunnel after the DNS fix and a Wi-Fi reconnect. Full routing through London also played; the earlier Multi-Path attempt showed repeated unanswered app DNS queries. Local and Tailscale DNS queries were verified through the London and Mysterium proxy listeners. Existing client DNS and connection caches may require a Wi-Fi reconnect after upgrading.
+- On the R86S, the Channel 4 iPad app played through the British TV Multi-Path list and the London tunnel after the DNS fix and a Wi-Fi reconnect. Routing all iPad traffic through London also played; the earlier Multi-Path attempt showed repeated unanswered app DNS queries. Local and Tailscale DNS queries were verified through the London and Mysterium proxy listeners. Existing client DNS and connection caches may require a Wi-Fi reconnect after upgrading.
 
 ## 0.8.128
 
