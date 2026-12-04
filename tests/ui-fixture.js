@@ -821,15 +821,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('routing-scope').dispatchEvent(new Event('change'));
     const ports = bv('managed').querySelectorAll('input');
     const checked = ports[0].closest('label');
-    assert(getComputedStyle(checked).color === 'rgb(23, 56, 102)' &&
-        getComputedStyle(checked).backgroundColor === 'rgb(237, 243, 255)', 'day interface highlight lost contrast');
+    assert(getComputedStyle(checked).color === 'rgb(21, 79, 154)' &&
+        getComputedStyle(checked).backgroundColor === 'rgb(230, 240, 255)', 'day interface highlight lost contrast');
     bv('save-routing').focus();
-    assert(getComputedStyle(bv('save-routing')).backgroundColor === 'rgb(38, 75, 134)', 'host theme overrode the focused day button');
+    assert(getComputedStyle(bv('save-routing')).backgroundColor === 'rgb(28, 95, 189)', 'host theme overrode the focused day button');
     bv('appearance').value = 'night';
     bv('appearance').dispatchEvent(new Event('change'));
     assert(getComputedStyle(checked).color === 'rgb(220, 233, 255)' &&
-        getComputedStyle(checked).backgroundColor === 'rgb(35, 52, 80)' &&
-        getComputedStyle(bv('save-routing')).color === 'rgb(20, 36, 63)', 'night controls lost contrast');
+        getComputedStyle(checked).backgroundColor === 'rgb(25, 58, 96)' &&
+        getComputedStyle(bv('save-routing')).color === 'rgb(12, 32, 64)', 'night controls lost contrast');
     bv('appearance').value = 'day';
     bv('appearance').dispatchEvent(new Event('change'));
     assert(ports.length === 3 && ports[0].value === 'lan' && ports[0].parentElement.textContent.includes('igc0') &&

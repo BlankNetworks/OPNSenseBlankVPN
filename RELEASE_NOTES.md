@@ -1,3 +1,7 @@
+## 0.8.138
+
+- Give the dashboard blue accents a little more saturation in light and dark appearances. Navigation, primary buttons, links, focus outlines, and the online/offline divider share the adjusted palette.
+
 ## 0.8.137
 
 - Name every connection test action Test across Multi-Path, saved VPNs, proxies, and the Mullvad server picker. Test results retain the same latency and failure behavior.
