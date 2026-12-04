@@ -2904,6 +2904,9 @@ class ServiceController extends ApiControllerBase
 
     private function serviceChange(BlankVpn $model, array $settings, array $changed): array
     {
+        if (Operations::sameServicePath($changed, Policy::routes($model))) {
+            return ['reload' => false, 'killSwitchReset' => []];
+        }
         $reset = [];
         $reload = false;
         $keepSecureSessions = Operations::secureServiceSwitch($changed);
