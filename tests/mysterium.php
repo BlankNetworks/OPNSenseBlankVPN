@@ -264,6 +264,7 @@ try {
         $moved['identityPublicKey'] !== $config['identityPublicKey'],
         'Another Mysterium location must receive an independent WireGuard key.');
     $client->completeProvision($moved['provisionReceipt']);
+    $client->targetCity = 'Berlin';
     $client->expectReset = false;
     $client->limitExceeded = true;
     $beforePersistentLimit = $client->provisions;
