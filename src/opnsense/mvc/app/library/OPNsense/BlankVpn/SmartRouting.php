@@ -461,7 +461,8 @@ final class SmartRouting
         array $bypassUpstreams = [],
         ?int $forwardPort = null,
         bool $forwardOnly = false,
-        ?array $availableServices = null
+        ?array $availableServices = null,
+        ?callable $dnsPortFor = null
     ): array {
         $lines = [];
         $bypassLists = array_filter($services, static fn (array $service): bool =>
@@ -518,7 +519,14 @@ final class SmartRouting
                         $lines[] = "server=/{$names}/127.0.0.1#{$forwardPort}";
                     } else {
                         $lines[] = "ipset=/{$names}/{$table}";
-                        if (isset($profile['proxyDns'])) {
+                        if ($forwardOnly) {
+                            $dnsPort = (int)($profile['dnsPort'] ?? 0);
+                            $dnsPort = $dnsPortFor !== null && Resolver::allowedPort($dnsPort)
+                                ? $dnsPortFor($dnsPort) : $dnsPort;
+                            $lines[] = Resolver::allowedPort($dnsPort)
+                                ? "server=/{$names}/127.0.0.1#{$dnsPort}"
+                                : "local=/{$names}/";
+                        } elseif (isset($profile['proxyDns'])) {
                             $lines[] = "server=/{$names}/127.0.0.1#{$profile['proxyDns']}";
                         } elseif (!filter_var($source, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || $servers === []) {
                             $lines[] = "local=/{$names}/";
@@ -562,6 +570,15 @@ final class SmartRouting
                     continue;
                 }
                 $lines[] = "ipset=/{$domain}/{$table}";
+                if ($forwardOnly) {
+                    $dnsPort = (int)($profile['dnsPort'] ?? 0);
+                    $dnsPort = $dnsPortFor !== null && Resolver::allowedPort($dnsPort)
+                        ? $dnsPortFor($dnsPort) : $dnsPort;
+                    $lines[] = Resolver::allowedPort($dnsPort)
+                        ? "server=/{$domain}/127.0.0.1#{$dnsPort}"
+                        : "local=/{$domain}/";
+                    continue;
+                }
                 if (isset($profile['proxyDns'])) {
                     $lines[] = "server=/{$domain}/127.0.0.1#{$profile['proxyDns']}";
                     continue;

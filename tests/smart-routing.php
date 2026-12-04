@@ -1400,8 +1400,9 @@ namespace {
     ], 'The base resolver delegates only matching names to the service resolver.');
     $youtubeDirectives = SmartRouting::dnsDirectives($youtube, $profiles, forwardOnly: true);
     checkRouting(in_array("ipset=/youtube.com/{$youtubeTable}", $youtubeDirectives, true) &&
+        in_array('server=/youtube.com/127.0.0.1#' . $profiles['jp']['dnsPort'], $youtubeDirectives, true) &&
         !in_array('server=/youtube.com/127.0.0.1#' . Resolver::SERVICE_PORT, $youtubeDirectives, true),
-        'The service resolver learns the addresses before they reach the client.');
+        'The service resolver learns addresses through the exit-specific DNS listener.');
     $dnsId = Policy::marker('dns', 'network:lan:inet');
     $dnsPort = Resolver::combinedPort($profiles['jp']);
     $rules = Firewall::parseLoadedRules("pass quick on igc1 inet proto udp from any to 127.0.0.1 port = {$dnsPort} "

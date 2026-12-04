@@ -325,7 +325,8 @@ final class Resolver
         // HTTPS and SVCB address hints do not enter PF's learned-IP tables.
         $available = self::liveDnsServices($settings, $routed, $profiles, $loaded);
         $matcherRules = self::specialRouteRules($publicLists, $profiles, $available, $portFor, $wanUpstreams, $hostname, $host, $wanted);
-        $forward = SmartRouting::dnsDirectives($publicLists, $profiles, forwardOnly: true, availableServices: $available);
+        $forward = SmartRouting::dnsDirectives($publicLists, $profiles, forwardOnly: true,
+            availableServices: $available, dnsPortFor: $portFor);
         if ($forward !== [] && !$protectedNetwork) {
             $wanted[$servicePort] = self::configuration($servicePort, $hostname, $host,
                 ['filter-rr=64,65', ...$forward], true, true);
@@ -342,7 +343,7 @@ final class Resolver
             $protectedDirectives = SmartRouting::dnsDirectives($routed, $profiles,
                 forwardPort: $protectedMultiPort, availableServices: $available);
             $protectedForward = SmartRouting::dnsDirectives($routed, $profiles, forwardOnly: true,
-                availableServices: $available);
+                availableServices: $available, dnsPortFor: $portFor);
             $wanted[$protectedMultiPort] = self::configuration($protectedMultiPort, $hostname, $host,
                 ['filter-rr=64,65', ...$protectedForward], true, true);
         }
@@ -362,6 +363,24 @@ final class Resolver
             $port = $portFor($port);
             $wanted[$port] = self::configuration($port, $hostname, $host,
                 [...$upstreams, ...$extra], $extra !== [], true, $protected);
+        }
+        // Multi-Path DNS must pass through the exit's dedicated listener. Native
+        // tunnels use its reserved source-port range in PF; forwarding directly
+        // from the shared service listener leaves those queries blocked.
+        foreach ($routed as $service) {
+            if (!isset($available[$service['id']])) {
+                continue;
+            }
+            $profile = $profiles[$service['profile']] ?? [];
+            $port = self::profilePort($profile, 0);
+            if ($port === 0) {
+                continue;
+            }
+            $port = $portFor($port);
+            $upstreams = self::profileUpstreams($profile);
+            if ($upstreams !== [] && !isset($wanted[$port])) {
+                $wanted[$port] = self::configuration($port, $hostname, $host, $upstreams, true, true);
+            }
         }
         if (($directives !== [] || $matcherRules !== []) && self::usesSharedDns($settings, $assignments)) {
             $port = $portFor(SmartRouting::PORT);

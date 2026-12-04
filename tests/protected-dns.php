@@ -76,9 +76,10 @@ checkDnsPlan(!isset($wholeCombined[Resolver::FALLBACK_PORT]) && !isset($wholeCom
     'Protected combined coverage only resolves over the base tunnel or service listener.');
 checkDnsPlan(str_contains($wholeCombined[$protectedMulti],
     "\nipset=/video.example.net/" . SmartRouting::table($routed) . "\n") &&
-    str_contains($wholeCombined[$protectedMulti], "\nserver=/video.example.net/127.0.0.1#{$proxy['proxyDns']}\n") &&
+    str_contains($wholeCombined[$protectedMulti], "\nserver=/video.example.net/127.0.0.1#{$proxy['dnsPort']}\n") &&
+    str_contains($wholeCombined[$proxy['dnsPort']], "\nserver=127.0.0.1#{$proxy['proxyDns']}\n") &&
     !preg_match('/^server=[^\/]/m', $wholeCombined[$protectedMulti]),
-    'Protected Multi-Path learns the routed suffix and has no general resolver.');
+    'Protected Multi-Path learns the routed suffix through its dedicated exit DNS listener.');
 checkDnsPlan(str_contains($wholeCombined[Resolver::LOCAL_PORT], "\nlisten-address=127.0.0.1,::1\n") &&
     str_contains($wholeCombined[Resolver::LOCAL_PORT], "\nlog-async=16\n") &&
     !str_contains($wholeCombined[Resolver::LOCAL_PORT], "\nserver="),
@@ -89,7 +90,7 @@ $downLists = $lists + ['down' => $downList];
 $partial = $makePlan($settings, savedLists: $downLists);
 checkDnsPlan(str_contains($partial[$combinedPort], "\nserver=10.64.0.1@10.64.0.9\n") &&
     str_contains($partial[$combinedPort], "\nserver=/video.example.net/127.0.0.1#{$protectedMulti}\n") &&
-    str_contains($partial[$protectedMulti], "\nserver=/video.example.net/127.0.0.1#{$proxy['proxyDns']}\n") &&
+    str_contains($partial[$protectedMulti], "\nserver=/video.example.net/127.0.0.1#{$proxy['dnsPort']}\n") &&
     str_contains($partial[$combinedPort], "\nlocal=/stopped.example.org/\n") &&
     str_contains($partial[$protectedMulti], "\nlocal=/stopped.example.org/\n"),
     'A failed service is kept local while other suffixes and the base still use their assigned DNS.');
@@ -125,6 +126,52 @@ $wholeMulti = $makePlan(array_replace($settings, ['networkMode' => 'multi']));
 checkDnsPlan(isset($wholeMulti[$protectedMulti]) && !isset($wholeMulti[SmartRouting::PORT]) &&
     !str_contains(implode('', $wholeMulti), '9.9.9.9'),
     'Protected Whole-Network Multi-Path cannot use general WAN DNS.');
+
+$nativeService = ['id' => 'native', 'profile' => 'native', 'domains' => ['channel4.example.net']];
+$nativeTable = SmartRouting::table($nativeService);
+$nativeRules = [
+    $scope => ['tag' => $tag],
+    Policy::marker('service', 'native:lan') => ['action' => 'pass', 'table' => $nativeTable,
+        'gateway' => $otherExit['interface'], 'tagged' => $tag],
+    Policy::marker('service_guard', 'native:lan') => ['action' => 'block', 'table' => $nativeTable,
+        'tagged' => $tag],
+];
+$nativeProfiles = $profiles + ['native' => $otherExit];
+$nativePlan = static fn (bool $kill): array => $plan->invoke(null,
+    array_replace($settings, ['networkMode' => 'multi', 'networkKillSwitch' => $kill]),
+    'blankvpn.home.arpa', '192.0.2.1', [], $nativeProfiles,
+    ['native' => $nativeService], $wan, false, false, $nativeRules);
+foreach ([[$nativePlan(true), $protectedMulti], [$nativePlan(false), Resolver::SERVICE_PORT]] as [$result, $servicePort]) {
+    checkDnsPlan(isset($result[$otherExit['dnsPort']]) &&
+        str_contains($result[$servicePort], "\nserver=/channel4.example.net/127.0.0.1#{$otherExit['dnsPort']}\n") &&
+        str_contains($result[$otherExit['dnsPort']], "\nmin-port={$secondStart}\n") &&
+        preg_match('/^max-port=([0-9]+)$/m', $result[$otherExit['dnsPort']], $maxPort) === 1 &&
+        (int)$maxPort[1] >= $secondStart && (int)$maxPort[1] <= $secondEnd &&
+        str_contains($result[$otherExit['dnsPort']], "\nserver=10.64.0.1@10.64.0.9\n") &&
+        !str_contains($result[$servicePort], '10.64.0.1@10.64.0.9'),
+        'A routed service must forward through its own source-bound VPN DNS listener.');
+}
+$tailNativeTag = Policy::marker('smart', 'tailscale0');
+$tailNativeRules = [
+    Policy::marker('combined_scope', 'tailscale0') => ['tag' => $tailNativeTag],
+    Policy::marker('service', 'native:tailscale0') => ['action' => 'pass', 'table' => $nativeTable,
+        'gateway' => $otherExit['interface'], 'tagged' => $tailNativeTag],
+    Policy::marker('service_guard', 'native:tailscale0') => ['action' => 'block', 'table' => $nativeTable,
+        'tagged' => $tailNativeTag],
+];
+$tailNative = $plan->invoke(null, array_replace($settings, [
+    'scope' => 'tailscale', 'networkMode' => 'multi', 'networkKillSwitch' => false,
+    'interfaces' => ['tailscale0'], 'smartInterfaces' => ['tailscale0']
+]), 'blankvpn.home.arpa', '192.0.2.1', [], $nativeProfiles,
+    ['native' => $nativeService], $wan, false, false, $tailNativeRules);
+$tailServicePort = Resolver::scopedPort(Resolver::SERVICE_PORT, true);
+$tailNativePort = Resolver::scopedPort($otherExit['dnsPort'], true);
+checkDnsPlan(isset($tailNative[$tailServicePort], $tailNative[$tailNativePort]) &&
+    str_contains($tailNative[$tailServicePort], "\nserver=/channel4.example.net/127.0.0.1#{$tailNativePort}\n") &&
+    str_contains($tailNative[$tailNativePort], "\nserver=10.64.0.1@10.64.0.9\n") &&
+    preg_match('/^min-port=([0-9]+)$/m', $tailNative[$tailNativePort], $tailMin) === 1 &&
+    (int)$tailMin[1] >= $secondStart && (int)$tailMin[1] <= $secondEnd,
+    'Tailscale Multi-Path uses its own source-bound VPN DNS listener.');
 
 $wholeFull = $makePlan(array_replace($settings, ['networkMode' => 'full']));
 checkDnsPlan(str_contains($wholeFull[$protectedPort], "\nlisten-address=127.0.0.1,::1\n") &&
@@ -237,6 +284,10 @@ checkDnsPlan(Resolver::allowedPort($remotePort) &&
     str_contains($both[$combinedPort], 'server=/remote.example.net/') &&
     str_contains($both[$remotePort], 'server=/remote.example.net/') &&
     str_contains($both[$remotePort], 'server=/video.example.net/') &&
+    str_contains($both[Resolver::scopedPort($protectedMulti, true)],
+        'server=/remote.example.net/127.0.0.1#' . Resolver::scopedPort($proxy['dnsPort'], true)) &&
+    str_contains($both[Resolver::scopedPort($proxy['dnsPort'], true)],
+        'server=127.0.0.1#' . $proxy['proxyDns']) &&
     !str_contains($both[$remotePort] . $both[$combinedPort], '10.64.0.1@'),
     'A shared base can fail while both networks retain every routed DNS override on their own listeners.');
 
