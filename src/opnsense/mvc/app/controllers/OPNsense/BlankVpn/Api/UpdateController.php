@@ -39,6 +39,34 @@ final class UpdateController extends ApiControllerBase
         });
     }
 
+    public function torStatusAction(): array
+    {
+        return $this->respond(false, fn (): array => $this->runTor('status'));
+    }
+
+    public function torCheckAction(): array
+    {
+        return $this->respond(true, fn (): array => $this->runTor('check', 110));
+    }
+
+    public function torApplyAction(): array
+    {
+        return $this->respond(true, function (): array {
+            $this->getLogger('audit')->notice(sprintf('[Blank VPN] %s requested a Tor component update', $this->getUserName()));
+            return $this->runTor('apply');
+        });
+    }
+
+    private function runTor(string $action, int $timeout = 12): array
+    {
+        $response = (new Backend())->configdpRun('blankvpntorupdate ' . $action, [], false, $timeout);
+        $result = json_decode(trim($response), true);
+        if (!is_array($result) || !is_bool($result['ok'] ?? null)) {
+            throw new RuntimeException('The Tor update service did not respond. Refresh status and try again.');
+        }
+        return $result;
+    }
+
     private function run(string $action, array $arguments = [], int $timeout = 12): array
     {
         $response = (new Backend())->configdpRun('blankvpnupdate ' . $action, $arguments, false, $timeout);

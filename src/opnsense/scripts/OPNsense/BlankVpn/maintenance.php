@@ -183,6 +183,8 @@ try {
                 $previousProxySet = array_fill_keys($previousProxies, true);
                 $forward = SmartRouting::forwardServices($settings, $services);
                 $selected = Operations::policyProbeExits($settings, $assignments, $forward);
+                $groupChoices = array_keys(array_intersect_key(RouteGroups::all($model), $selected));
+                $activeGroupMembers = array_fill_keys(RouteGroups::activeIds($model, $groupChoices), true);
                 $selected = array_fill_keys(RouteGroups::activeIds($model, array_keys($selected)), true);
                 $repair = Operations::repairManagedWireGuard(
                     array_intersect_key($wireGuardProfiles, $selected), $wireGuardRuntime
@@ -229,6 +231,7 @@ try {
                         $probe = ['reachable' => false];
                     } elseif (($profile['kind'] ?? '') === 'proxy') {
                         if ($profile['slot'] % 4 !== (int)gmdate('i') % 4 &&
+                            !isset($activeGroupMembers[$id]) &&
                             isset($runningProxySet[$id], $previousProxySet[$id]) &&
                             empty($old[$id]['onDemand']) && ($old[$id]['reachable'] ?? true) !== false) {
                             continue;
@@ -263,7 +266,7 @@ try {
                     }
                     $observation = Operations::probeObservation(
                         $old[$id] ?? [], $profile, $probe['reachable'] ?? null,
-                        $runtimeUnavailable || isset($watchedExits[$id]), time()
+                        $runtimeUnavailable || isset($watchedExits[$id]) || isset($activeGroupMembers[$id]), time()
                     );
                     if ($observation['health'] !== []) {
                         $health[$id] = $observation['health'];

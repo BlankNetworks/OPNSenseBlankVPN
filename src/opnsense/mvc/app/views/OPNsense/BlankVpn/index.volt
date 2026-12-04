@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.135" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.135" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.136" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.136" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -576,6 +576,16 @@
             </div>
             <div class="bv-actions" data-manage-only><button id="bv-tor-host-save" type="button" class="btn btn-primary">Save hosting</button></div>
             <p id="bv-tor-host-status" role="status" aria-live="polite"></p>
+        </section>
+        <section class="bv-panel" aria-labelledby="bv-tor-update-title">
+            <h2 id="bv-tor-update-title">Tor updates</h2>
+            <p id="bv-tor-update-versions" class="text-muted" aria-live="polite">Reading installed Tor components…</p>
+            <p id="bv-tor-update-status" role="status" aria-live="polite"></p>
+            <div class="bv-actions" data-manage-only>
+                <button id="bv-tor-update-check" type="button" class="btn btn-default">Check for updates</button>
+                <button id="bv-tor-update-apply" type="button" class="btn btn-primary" disabled>Install Tor update</button>
+            </div>
+            <p class="text-muted">Checks the configured OPNsense repository for the <code>os-tor</code> plugin and <code>tor</code> daemon. Installation is offered only when those are the only packages in the update plan. Updating briefly interrupts Tor routes and SOCKS access; other VPN and proxy packages are left alone.</p>
         </section>
     </div>
 

@@ -1,3 +1,8 @@
+## 0.8.136
+
+- Probe the active member of each routed server group every maintenance minute, including proxy groups without a device-wide Kill Switch. A failed probe moves to the next saved member and resets affected Multi-Path connections while destination guards block any gap.
+- Add Tor component update controls to TOR Login. Check the configured OPNsense repository for os-tor and tor, display installed and available versions, and install only a plan limited to those two packages. A Tor update briefly interrupts Tor routes and SOCKS access.
+
 ## 0.8.135
 
 - Save a Multi-Path group selection without a firewall or DNS rebuild when that group already uses the installed exit. Route changes still apply and verify before the Save action completes.
