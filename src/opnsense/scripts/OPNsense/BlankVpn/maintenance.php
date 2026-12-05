@@ -147,8 +147,15 @@ try {
                 $bindingsChanged = $bindings['reset'] !== [] || $bindings['changed'];
                 ProxyCores::recover($model);
                 $proxyRoutes = ProxyRuntime::routes($model);
-                ProxyCatalog::refreshDue(array_column($proxyRoutes, 'node'));
-                $previousProxies = ProxyRuntime::lastStatus()['active'];
+                // The status file survives reboot, but its former active IDs do not
+                // prove that their processes and TUN interfaces survived it.
+                $recordedProxySet = array_fill_keys(ProxyRuntime::lastStatus()['active'], true);
+                $readyProxies = [];
+                foreach ($proxyRoutes as $route) {
+                    if (isset($recordedProxySet[$route['id']]) && ProxyRuntime::ready($route)) {
+                        $readyProxies[] = $route['id'];
+                    }
+                }
                 $runningProxies = ProxyRuntime::reconcile($model, background: true)['active'];
                 $onDemand = OnDemand::exits($model);
                 $wireGuardProfiles = Policy::profiles($model);
@@ -170,6 +177,7 @@ try {
                         Resolver::reconcile($model);
                         SmartRouting::pruneLearnedTables($settings, []);
                     }
+                    ProxyCatalog::refreshDue(array_column($proxyRoutes, 'node'));
                     return;
                 }
                 $services = SmartRouting::services($model);
@@ -182,7 +190,7 @@ try {
                     }
                 }
                 $runningProxySet = array_fill_keys($runningProxies, true);
-                $previousProxySet = array_fill_keys($previousProxies, true);
+                $previousProxySet = array_fill_keys($readyProxies, true);
                 $forward = SmartRouting::forwardServices($settings, $services);
                 $selected = Operations::policyProbeExits($settings, $assignments, $forward);
                 $groupChoices = array_keys(array_intersect_key(RouteGroups::all($model), $selected));
@@ -202,7 +210,18 @@ try {
                 $old = Firewall::health();
                 $routes = Policy::routes($model, false);
                 $health = array_intersect_key($old, $routes);
-                $changed = $repair['repaired'] || $runningProxies !== $previousProxies ||
+                // A firewall reload can run before native tunnels and proxy cores
+                // become ready during boot. Rebuild policy once per boot after
+                // reconciliation, even when the saved health has not changed.
+                $bootOutput = Resolver::command(['/sbin/sysctl', '-n', 'kern.boottime'], false);
+                $bootTime = preg_match('/\bsec\s*=\s*(\d+)/', $bootOutput, $bootMatch) === 1
+                    ? (int)$bootMatch[1] : 0;
+                $bootState = @file_get_contents(Policy::STATE_DIR . '/routing-boot.json');
+                $bootRecorded = is_string($bootState) ? json_decode($bootState, true) : null;
+                $bootReload = $bootTime > 0 && ($bootRecorded['boot'] ?? 0) !== $bootTime;
+                $changed = $repair['repaired'] || array_diff_key($runningProxySet, $previousProxySet) !== [] ||
+                    array_diff_key($previousProxySet, $runningProxySet) !== [] ||
+                    $bootReload ||
                     @file_get_contents(Policy::STATE_DIR . '/local-networks') !==
                         implode("\n", Policy::localNetworks($settings)) . "\n";
                 $nat = null;
@@ -281,9 +300,34 @@ try {
                         $failedExits[] = $id;
                     }
                 }
+                if (array_intersect($failedExits, array_keys($activeGroupMembers)) !== []) {
+                    // Publish the failed member before choosing the next one. A proxy
+                    // group can then start its successor in this maintenance pass;
+                    // the firewall still keeps the service guard until it is ready.
+                    Policy::writeState('health.json', json_encode($health, JSON_THROW_ON_ERROR));
+                    $nextMembers = RouteGroups::activeIds($model, $groupChoices);
+                    if (array_intersect_key($proxyRoutes, array_fill_keys($nextMembers, true)) !== []) {
+                        $nextProxies = ProxyRuntime::reconcile($model, background: true)['active'];
+                        foreach (array_diff($nextProxies, $runningProxies) as $id) {
+                            if (!isset($proxyRoutes[$id])) {
+                                continue;
+                            }
+                            $probe = ProxyRuntime::probe($proxyRoutes[$id]);
+                            $observation = Operations::probeObservation(
+                                $old[$id] ?? [], $proxyRoutes[$id], $probe['reachable'] ?? null, true, time()
+                            );
+                            if ($observation['health'] !== []) {
+                                $health[$id] = $observation['health'];
+                            }
+                        }
+                    }
+                }
                 if ($changed || $bindingsChanged || Operations::pathReloadPending()) {
                     Operations::reloadRoutingPaths($model, $settings, $assignments, $loaded,
                         bindings: $bindings, failedExits: $failedExits, health: $health);
+                    if ($bootReload) {
+                        Policy::writeState('routing-boot.json', json_encode(['boot' => $bootTime], JSON_THROW_ON_ERROR));
+                    }
                 } else {
                     if ($health !== $old) {
                         Policy::writeState('health.json', json_encode($health, JSON_THROW_ON_ERROR));
@@ -293,6 +337,8 @@ try {
                 if ($hourly) {
                     SmartRouting::pruneLearnedTables($settings, $services);
                 }
+                // Restore saved exits and firewall policy before a boot-time subscription download.
+                ProxyCatalog::refreshDue(array_column($proxyRoutes, 'node'));
             }, true);
             break;
         default:

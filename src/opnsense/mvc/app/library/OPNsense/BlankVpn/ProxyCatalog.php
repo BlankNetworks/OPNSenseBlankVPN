@@ -422,6 +422,7 @@ final class ProxyCatalog
     public static function refreshDue(array $pinned): void
     {
         $now = time();
+        $boot = self::bootTime();
         $fingerprint = self::catalogFingerprint();
         if ($fingerprint === null) {
             return;
@@ -429,7 +430,7 @@ final class ProxyCatalog
         $path = Policy::STATE_DIR . '/' . self::REFRESH_STATE;
         $raw = @file_get_contents($path, false, null, 0, 512);
         $schedule = is_string($raw) ? json_decode($raw, true, 4) : null;
-        if (($schedule['catalog'] ?? null) === $fingerprint &&
+        if (($schedule['catalog'] ?? null) === $fingerprint && ($schedule['boot'] ?? null) === $boot &&
             is_int($schedule['next'] ?? null) && ($schedule['next'] === 0 || $schedule['next'] > $now)) {
             return;
         }
@@ -441,7 +442,7 @@ final class ProxyCatalog
         }
         foreach ($data['feeds'] as $feed) {
             $next = self::nextRefresh($feed);
-            if ($next !== null && $next <= $now) {
+            if (self::bootRefreshDue($feed, $boot, $now) || ($next !== null && $next <= $now)) {
                 try {
                     self::refreshSavedFeed($data, $feed, $pinned);
                 } catch (DomainException | RuntimeException) {
@@ -461,6 +462,20 @@ final class ProxyCatalog
         );
     }
 
+    /** A reboot refreshes every saved feed once, including feeds without six-hour auto refresh. */
+    private static function bootRefreshDue(array $feed, int $boot, int $now): bool
+    {
+        return $boot > 0 && (int)($feed['updated'] ?? 0) < $boot &&
+            ((int)($feed['attempted'] ?? 0) < $boot ||
+                (int)$feed['attempted'] + self::RETRY_INTERVAL <= $now);
+    }
+
+    private static function bootTime(): int
+    {
+        $raw = Resolver::command(['/sbin/sysctl', '-n', 'kern.boottime'], false);
+        return preg_match('/\bsec\s*=\s*([0-9]+)\b/', $raw, $match) === 1 ? (int)$match[1] : 0;
+    }
+
     private static function catalogFingerprint(): ?array
     {
         $path = Policy::STATE_DIR . '/' . self::FILE;
@@ -475,9 +490,17 @@ final class ProxyCatalog
     {
         $catalog = self::catalogFingerprint();
         $dates = array_filter(array_map(self::nextRefresh(...), $feeds), 'is_int');
+        $boot = self::bootTime();
+        $now = time();
+        foreach ($feeds as $feed) {
+            if ($boot > 0 && (int)($feed['updated'] ?? 0) < $boot) {
+                $attempted = (int)($feed['attempted'] ?? 0);
+                $dates[] = $attempted < $boot ? $now : $attempted + self::RETRY_INTERVAL;
+            }
+        }
         $next = max($notBefore, $dates === [] ? 0 : min($dates));
         try {
-            Policy::writeState(self::REFRESH_STATE, json_encode(compact('catalog', 'next'), JSON_THROW_ON_ERROR));
+            Policy::writeState(self::REFRESH_STATE, json_encode(compact('catalog', 'next', 'boot'), JSON_THROW_ON_ERROR));
         } catch (RuntimeException) {
             // The catalog is authoritative if the optional schedule cannot be saved.
         }

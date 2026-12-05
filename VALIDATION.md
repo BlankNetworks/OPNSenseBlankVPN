@@ -2,6 +2,12 @@
 
 The [2026-11-28 release readiness audit](docs/RELEASE_READINESS.md) records current evidence and the checks still needed before a 1.0 release.
 
+## Reboot and group recovery, 2026-12-05
+
+The R86S rebooted once after a root-only configuration and private-state backup. Its saved OPNsense configuration digest, nine VPN profiles, sixteen proxy routes, thirty-five assignments, five Multi-Path services, and three groups survived unchanged. Tailscale SSH, PF, Tor, and the two assigned proxy tunnels returned. The YouTube Multi-Path rule for Tailscale was initially guarded without a pass: the persistent proxy status said its exit was active, while the new boot's proxy process had not been ready when PF compiled. A one-time routing sync restored the pass through `tun212`; the user confirmed YouTube worked again.
+
+Release 0.8.144 changes maintenance to compare actual proxy readiness, rebuild routing once per boot after reconciliation for every saved route, and start and probe the next selected proxy group member in the same maintenance pass after a failure. Saved subscriptions refresh once after boot. The new code has not yet been validated by a later physical reboot; plan that check for a separate day. Direct WireGuard group failover and Local/Tailscale Multi-Path failover had earlier controlled tests recorded below. An all-members-down client Kill Switch test remains open.
+
 ## Completed
 
 | Check | Result |

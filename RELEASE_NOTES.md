@@ -1,3 +1,9 @@
+## 0.8.144
+
+- Reconcile saved VPN, proxy, and Multi-Path group routes after every boot, even when a persisted health record has not changed. Rebuild the firewall only after tunnel processes have been reconciled.
+- Probe a failed active group member on every maintenance pass. Start and verify the next selected proxy member in the same pass when possible; keep the route guarded if no member is ready. Preserve the selected healthy member and ordered all-down recovery cursor.
+- Refresh each saved proxy subscription once after reboot, including feeds without periodic auto-refresh, after restoring assigned routes. Retain saved exits if a refresh fails.
+
 ## 0.8.143
 
 - Make Night Mode status text, warning panels, failure labels, links, and form control boundaries readable against dark surfaces. Add browser contrast checks while retaining the existing layout and palette.

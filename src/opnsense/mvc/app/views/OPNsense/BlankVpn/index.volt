@@ -420,6 +420,7 @@
                     <input id="bv-subscription-url" class="form-control" type="password" maxlength="8192" autocomplete="off" required>
                 </label>
                 <label class="bv-check"><input type="checkbox" id="bv-subscription-auto" checked> Refresh automatically every six hours</label>
+                <p class="text-muted">Saved subscriptions also refresh once after the router starts. Existing assigned servers remain available while a refresh is pending.</p>
                 <button type="submit" class="btn btn-primary">Add subscription</button>
             </form>
         </div>

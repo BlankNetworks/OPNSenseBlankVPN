@@ -145,6 +145,15 @@ assertProxy($nextRefresh->invoke(null, ['auto' => false, 'updated' => $feedClock
     $nextRefresh->invoke(null, ['auto' => true, 'updated' => $feedClock, 'attempted' => $feedClock]) === $feedClock + 21600 &&
     $nextRefresh->invoke(null, ['auto' => true, 'updated' => 0, 'attempted' => $feedClock]) === $feedClock + 900,
     'Automatic refresh preserves the six-hour cadence and backs off after a failed attempt.');
+$bootRefresh = new ReflectionMethod(ProxyCatalog::class, 'bootRefreshDue');
+$bootAt = $feedClock + 100;
+assertProxy($bootRefresh->invoke(null, ['auto' => false, 'updated' => $feedClock], $bootAt, $bootAt + 60) &&
+    !$bootRefresh->invoke(null, ['auto' => true, 'updated' => $bootAt + 20], $bootAt, $bootAt + 60) &&
+    !$bootRefresh->invoke(null, ['auto' => true, 'updated' => $feedClock, 'attempted' => $bootAt + 30],
+        $bootAt, $bootAt + 60) &&
+    $bootRefresh->invoke(null, ['auto' => true, 'updated' => $feedClock, 'attempted' => $bootAt + 30],
+        $bootAt, $bootAt + 930),
+    'Each saved subscription refreshes after boot, with no duplicate successful pull or rapid failure loop.');
 
 $savedNode = proxyNode($ss);
 $id = $savedNode['id'];
