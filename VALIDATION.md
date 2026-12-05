@@ -8,6 +8,8 @@ The R86S rebooted once after a root-only configuration and private-state backup.
 
 Release 0.8.144 changes maintenance to compare actual proxy readiness, rebuild routing once per boot after reconciliation for every saved route, and start and probe the next selected proxy group member in the same maintenance pass after a failure. Saved subscriptions refresh once after boot. The new code has not yet been validated by a later physical reboot; plan that check for a separate day. Direct WireGuard group failover and Local/Tailscale Multi-Path failover had earlier controlled tests recorded below. An all-members-down client Kill Switch test remains open.
 
+The 0.8.144 PHP 8.3/8.5, browser, two FreeBSD forwarding, six package installation, publication, and signed repository jobs passed. The R86S installed the checksum-verified amd64 release without rebooting. `pkg check -s os-blank-vpn` and installed PHP syntax passed; Tailscale and PF remained running. After the first maintenance pass, the persistent boot marker matched the current boot and YouTube's Local and Tailscale pass rules both used `tun212`, with the destination guard present. The saved counts remained nine VPN profiles, sixteen proxy routes, thirty-five assignments, five services, and three groups. This verifies the installed reconciliation path on the current boot; the next cold boot and a controlled direct-group and Multi-Path outage test remain to be observed.
+
 ## Completed
 
 | Check | Result |
