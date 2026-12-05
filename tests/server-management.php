@@ -80,6 +80,10 @@ namespace OPNsense\BlankVpn {
         public static array $services = [];
         public static function services(BlankVpn $model): array { return self::$services; }
     }
+    final class Resolver
+    {
+        public static function command(array $command, bool $required = true): string { return ''; }
+    }
     final class ProxyRuntime
     {
         public static function routes(BlankVpn $model): array
