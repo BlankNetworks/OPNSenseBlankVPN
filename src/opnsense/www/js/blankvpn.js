@@ -49,8 +49,9 @@
         const bypassDestination = 'bypass';
         let serviceOrder = new Intl.Collator(undefined, {sensitivity: 'base', numeric: true});
         const maxDomainBytes = 8388608;
-        const bulkVpnPingConcurrency = 4;
-        const bulkProxyPingConcurrency = 2;
+        const bulkVpnPingConcurrency = 6;
+        const bulkProxyPingConcurrency = 4;
+        const bulkManagedVpnProxyConcurrency = 2;
         const testDisplays = new WeakMap();
         let mystPollTimer = null;
         let mystPollRequest = null;
@@ -3529,20 +3530,19 @@
         }
 
         async function testConnection(action, id, key, proxy) {
-            if (state.tests.get(key)?.kind === 'pending' ||
-                (proxy && state.proxyTestsInFlight >= bulkProxyPingConcurrency)) {
+            if (state.tests.get(key)?.kind === 'pending') {
                 return;
+            }
+            const relay = action === 'testRelay';
+            state.tests.set(key, {kind: 'pending', text: 'Testing…'});
+            if (relay) renderRelayChoice();
+            else refreshConnectionTests(key, proxy);
+            while (proxy && state.proxyTestsInFlight >= bulkProxyPingConcurrency) {
+                await new Promise((resolve) => setTimeout(resolve, 50));
             }
             if (proxy) {
                 state.proxyTestsInFlight++;
                 state.proxyTestRunning = true;
-            }
-            const relay = action === 'testRelay';
-            state.tests.set(key, {kind: 'pending', text: 'Testing…'});
-            if (relay) {
-                renderRelayChoice();
-            } else {
-                refreshConnectionTests(key, proxy);
             }
             try {
                 const result = await api(action, relay ? {relay: id} : {id});
@@ -4724,33 +4724,35 @@
                     return kind === 'vpns' && !item.node && Boolean(exit) &&
                         (exit.kind === 'native' || /^wg[0-9]+$/.test(exit.interface || ''));
                 };
-                const parallel = kind === 'proxies' ? bulkProxyPingConcurrency
-                    : items.every(isFastVpnRoute) ? bulkVpnPingConcurrency : 1;
-                let nextIndex = 0;
-                const runWorker = async () => {
-                    while (!state.bulkPing.stop) {
-                        const index = nextIndex++;
-                        if (index >= items.length) {
-                            return;
+                const entries = items.map((item, index) => ({item, index}));
+                const runPool = async (pool, parallel, action) => {
+                    let nextIndex = 0;
+                    const runWorker = async () => {
+                        while (!state.bulkPing.stop) {
+                            const entry = pool[nextIndex++];
+                            if (!entry) return;
+                            const {item} = entry;
+                            status.textContent = 'Testing ' + (checked + 1) + ' of ' + items.length + ' servers…';
+                            const id = action === 'testProxyNode' ? item.node || item.id : item.id;
+                            const key = action === 'testProxyNode' ? 'proxy:' + (item.node || item.id) : 'exit:' + item.id;
+                            await testConnection(action, id, key, action === 'testProxyNode');
+                            checked++;
+                            const outcome = state.tests.get(key)?.kind;
+                            if (outcome === 'pass') passed++;
+                            else if (outcome === 'fail') failed++;
+                            else unverified++;
                         }
-                        const item = items[index];
-                        status.textContent = 'Testing ' + (index + 1) + ' of ' + items.length + ' servers…';
-                        const exit = kind === 'vpns' ? item : state.profiles.find((profile) => profile.node === item.id);
-                        const dormant = kind === 'vpns' && item.node && item.id.startsWith('proxy-');
-                        const fast = kind === 'vpns' && parallel > 1;
-                        const action = kind === 'proxies' ? 'testProxyNode'
-                            : fast ? 'pingExit' : (!exit || dormant ? 'testProxyNode' : 'testExit');
-                        const id = action === 'testProxyNode' ? item.node || item.id : exit.id;
-                        const key = kind === 'proxies' || item.node ? 'proxy:' + (item.node || item.id) : 'exit:' + item.id;
-                        await testConnection(action, id, key, kind === 'proxies' || Boolean(item.node));
-                        checked++;
-                        const outcome = state.tests.get(key)?.kind;
-                        if (outcome === 'pass') passed++;
-                        else if (outcome === 'fail') failed++;
-                        else unverified++;
-                    }
+                    };
+                    await Promise.all(Array.from({length: Math.min(parallel, pool.length)}, runWorker));
                 };
-                await Promise.all(Array.from({length: Math.min(parallel, items.length)}, runWorker));
+                if (kind === 'proxies') {
+                    await runPool(entries, bulkProxyPingConcurrency, 'testProxyNode');
+                } else {
+                    await runPool(entries.filter(({item}) => isFastVpnRoute(item)), bulkVpnPingConcurrency, 'pingExit');
+                    await runPool(entries.filter(({item}) => Boolean(item.node)),
+                        bulkManagedVpnProxyConcurrency, 'testProxyNode');
+                    await runPool(entries.filter(({item}) => !isFastVpnRoute(item) && !item.node), 1, 'testExit');
+                }
             } finally {
                 const stopped = state.bulkPing.stop;
                 state.bulkPing = {kind: '', sort: false, stop: false};

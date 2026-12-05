@@ -248,7 +248,9 @@ assertProxy((new ReflectionMethod(ProxyCores::class, 'reportedSingBoxVersion'))-
 assertProxy(ProxyCores::releaseUrl('mihomo', $catalog['mihomo'], 'amd64') ===
     'https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/cores-mihomo-v1.19.34/mihomo-1.19.34-freebsd-amd64.gz' &&
     str_contains(ProxyCores::releaseUrl('tun2socks', $catalog['tun2socks'], 'amd64'), '/tun2socks-2.7.0-freebsd-amd64.zip') &&
-    str_contains(ProxyCores::releaseUrl('xray', $catalog['xray'], 'amd64'), '/xray-26.11.9-freebsd-amd64.zip'),
+    str_contains(ProxyCores::releaseUrl('xray', $catalog['xray'], 'amd64'), '/xray-26.11.9-freebsd-amd64.zip') &&
+    ProxyCores::releaseUrl('sing-box', $catalog['sing-box'], 'amd64') ===
+    'https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/cores-sing-box-v1.14.7/sing-box-1.14.7-freebsd-amd64.gz',
     'Approved core downloads must come from Blank hosted release assets.');
 try {
     ProxyCores::releaseUrl('mihomo', array_replace($catalog['mihomo'], ['source' => 'upstream']), 'amd64');
@@ -264,7 +266,9 @@ $armCatalog = ProxyCores::parseCatalog((string)file_get_contents(
     __DIR__ . '/../src/share/blankvpn/core-catalog-aarch64.json'
 ), 'aarch64');
 assertProxy(str_ends_with(ProxyCores::releaseUrl('xray', $armCatalog['xray'], 'aarch64'), 'xray-26.11.9-freebsd-aarch64.zip') &&
-    str_contains(ProxyCores::releaseUrl('mihomo', $armCatalog['mihomo'], 'aarch64'), 'cores-mihomo-v1.19.34-aarch64'),
+    str_contains(ProxyCores::releaseUrl('mihomo', $armCatalog['mihomo'], 'aarch64'), 'cores-mihomo-v1.19.34-aarch64') &&
+    ProxyCores::releaseUrl('sing-box', $armCatalog['sing-box'], 'aarch64') ===
+    'https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/cores-sing-box-v1.14.7-aarch64/sing-box-1.14.7-freebsd-aarch64.gz',
     'ARM downloads must use their architecture-specific Blank hosted assets.');
 try {
     ProxyCores::releaseUrl('mihomo', $catalog['mihomo'], 'aarch64');
@@ -292,17 +296,25 @@ assertProxy(is_string($routeSchema) &&
         $routeSchema, $slotLimit) === 1 && (int)$slotLimit[1] >= ProxyRuntime::TOR_SLOT,
     'The OPNsense route model must allow the dedicated Tor slot before saving an assignment.');
 $testSlots = (new ReflectionClassConstant(ProxyRuntime::class, 'TEST_SLOTS'))->getValue();
-$testRoutes = array_map(static fn (int $slot): array => ProxyRuntime::route(
-    'proxy-test', $slot, str_repeat('a', 64), 'test', 'mihomo', 'ss'
+$testRoute = new ReflectionMethod(ProxyRuntime::class, 'testRoute');
+$testRoutes = array_map(static fn (int $slot): array => $testRoute->invoke(null,
+    $slot, str_repeat('a', 64), ['name' => 'test', 'core' => 'mihomo', 'protocol' => 'ss']
 ), $testSlots);
-assertProxy($testSlots === [8, 9] && ProxyRuntime::SLOTS === 16 &&
+$savedRoutes = array_map(static fn (int $slot): array => ProxyRuntime::route(
+    'saved', $slot, str_repeat('b', 64), 'saved', 'xray', 'vless'
+), ProxyRuntime::savedSlots());
+$testPorts = array_merge(...array_map(static fn (array $route): array =>
+    [$route['proxyDns'], $route['socksPort'], $route['adapterPort']], $testRoutes));
+$savedPorts = array_merge(...array_map(static fn (array $route): array =>
+    [$route['proxyDns'], $route['socksPort'], $route['adapterPort']], $savedRoutes));
+assertProxy($testSlots === [8, 9, 20, 21] && ProxyRuntime::SLOTS === 16 &&
     count(ProxyRuntime::savedSlots()) === ProxyRuntime::SLOTS &&
-    !array_intersect([8, 9, 10, ProxyRuntime::TOR_SLOT], ProxyRuntime::savedSlots()) &&
+    !array_intersect([8, 9, 10, 20, 21, ProxyRuntime::TOR_SLOT], ProxyRuntime::savedSlots()) &&
     max(ProxyRuntime::savedSlots()) === 19 &&
-    count(array_unique(array_column($testRoutes, 'socksPort'))) === 2 &&
-    count(array_unique(array_column($testRoutes, 'adapterPort'))) === 2 &&
+    count(array_unique($testPorts)) === 12 &&
+    !array_intersect($testPorts, $savedPorts) &&
     !in_array($dedicatedTor['socksPort'], array_column($testRoutes, 'socksPort'), true),
-    'Sixteen saved routes preserve the bounded test slots, reserved DNS services and Tor slot.');
+    'Sixteen saved routes preserve four isolated test slots, reserved DNS services and Tor slot.');
 assertProxy(ProxyRuntime::isManagedInterface('tun200') &&
     ProxyRuntime::isManagedInterface('tun207') &&
     ProxyRuntime::isManagedInterface('tun211') &&

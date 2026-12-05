@@ -12,7 +12,7 @@ final class ProxyRuntime
     public const SLOTS = 16;
     public const TOR_SLOT = 11;
     public const FIRST_DNS_PORT = 46660;
-    private const TEST_SLOTS = [8, 9];
+    private const TEST_SLOTS = [8, 9, 20, 21];
 
     /** Keep the original eight slots, DNS service ports 8-10 and Tor slot 11 stable. */
     public static function savedSlots(): array
@@ -425,7 +425,7 @@ final class ProxyRuntime
         // Use loopback listeners only, on a locked port set reserved for tests.
         // No tunnel interface, gateway, or client firewall rule is created.
         [$slot, $slotLock] = self::acquireTestSlot();
-        $test = self::route('proxy-test', $slot, $id, $node['name'], $node['core'], $node['protocol']);
+        $test = self::testRoute($slot, $id, $node);
         try {
             self::stop($slot);
             self::start($test, $node, true);
@@ -453,6 +453,20 @@ final class ProxyRuntime
         }
     }
 
+    private static function testRoute(int $slot, string $id, array $node): array
+    {
+        $route = self::route('proxy-test', $slot, $id, $node['name'], $node['core'], $node['protocol']);
+        if ($slot >= 20) {
+            // Extra test slots must not reuse the adapter ports of saved slots 0 and 1.
+            $offset = $slot - 20;
+            $route['dnsPort'] = 47860 + $offset;
+            $route['proxyDns'] = 47800 + $offset;
+            $route['socksPort'] = 47820 + $offset;
+            $route['adapterPort'] = 47840 + $offset;
+        }
+        return $route;
+    }
+
     /** Prefer an already running, assigned proxy over opening a second provider session. */
     public static function activeTestRoute(string $id, array $routes, array $activeIds): ?array
     {
@@ -468,19 +482,23 @@ final class ProxyRuntime
     /** @return array{0:int,1:resource} */
     private static function acquireTestSlot(): array
     {
-        foreach (self::TEST_SLOTS as $slot) {
-            $path = Policy::stateDirectory() . '/proxy-test-' . $slot . '.lock';
-            $lock = @fopen($path, 'c');
-            if ($lock === false) {
-                continue;
+        $deadline = microtime(true) + 2;
+        do {
+            foreach (self::TEST_SLOTS as $slot) {
+                $path = Policy::stateDirectory() . '/proxy-test-' . $slot . '.lock';
+                $lock = @fopen($path, 'c');
+                if ($lock === false) {
+                    continue;
+                }
+                @chmod($path, 0600);
+                if (flock($lock, LOCK_EX | LOCK_NB)) {
+                    return [$slot, $lock];
+                }
+                fclose($lock);
             }
-            @chmod($path, 0600);
-            if (flock($lock, LOCK_EX | LOCK_NB)) {
-                return [$slot, $lock];
-            }
-            fclose($lock);
-        }
-        throw new RuntimeException('Both proxy test slots are busy. Wait for a test to finish and retry.');
+            usleep(50000);
+        } while (microtime(true) < $deadline);
+        throw new RuntimeException('Proxy test slots are busy. Wait for a test to finish and retry.');
     }
 
     private static function stopUnusedTestSlot(int $slot): void

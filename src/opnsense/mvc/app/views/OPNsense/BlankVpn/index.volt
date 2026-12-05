@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.140" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.140" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.141" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.141" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -377,13 +377,13 @@
         <p id="bv-proxy-http" class="bv-callout" hidden>Open the WebGUI over HTTPS before submitting proxy credentials or subscription links.</p>
         <p id="bv-proxy-cores" class="text-muted"></p>
         <details id="bv-core-manager" class="bv-panel" hidden>
-            <summary>Core updates and storage</summary>
+            <summary class="bv-disclosure-link">Core updates and storage</summary>
             <div class="bv-heading">
                 <p id="bv-core-storage" class="text-muted" aria-live="polite">Core status loads when this section opens.</p>
                 <p id="bv-core-update-status" role="status" aria-live="polite">Check installed cores for updates.</p>
                 <div class="bv-actions">
                     <button id="bv-core-reload" type="button" class="btn btn-default">Reload status</button>
-                    <button id="bv-core-check" type="button" class="btn btn-default">Check for updates</button>
+                    <button id="bv-core-check" type="button" class="btn btn-default">Check for update</button>
                 </div>
             </div>
             <div class="bv-scroll">
@@ -424,7 +424,7 @@
             </form>
         </div>
         <details class="bv-panel">
-            <summary>Add a proxy manually</summary>
+            <summary class="bv-disclosure-link">Add a proxy manually</summary>
             <form id="bv-proxy-manual">
                 <div class="bv-fields">
                     <label>Server name <input id="bv-manual-name" class="form-control" maxlength="64" required></label>

@@ -1,3 +1,10 @@
+## 0.8.141
+
+- Test up to six native VPN routes and four proxy servers concurrently, with separate limits for managed VPN proxy sessions and isolated temporary proxy listeners. Wait briefly for a busy test slot or a short configuration operation before marking a test unverified.
+- Make **Add a proxy manually** and **Core updates and storage** clearly blue and underlined. **Check for update** compares installed core versions with Blank's approved catalog and exposes **Install** for a newer core.
+- Publish a pinned sing-box 1.14.7 update for FreeBSD amd64 and aarch64. Keep the bundled 1.14.4 version available for rollback. Increase the core staging reserve to 128 MiB and fix the root CLI updater on OPNsense installations without the PHP POSIX extension.
+- Keep Tor's built-in route and SOCKS endpoints as the documented paths for `.onion` browsing; a generic saved SOCKS proxy would not preserve the dedicated onion DNS behavior.
+
 ## 0.8.140
 
 - Make Enable TOR the one control for Tor routing plus LAN and Tailscale SOCKS5 access. The LAN listener accepts only the configured LAN IPv4 subnet; the tailnet forward targets Tor's router-only listener and is restored after reconnects. Turning Tor off removes both network paths without changing exit hosting.

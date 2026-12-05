@@ -46,8 +46,12 @@ final class Operations
         }
         chmod($path, 0600);
         try {
-            if (!flock($lock, LOCK_SH | LOCK_NB)) {
-                throw new \DomainException('A Blank VPN & Proxy change is running. Try the ping again shortly.');
+            $deadline = microtime(true) + 2;
+            while (!flock($lock, LOCK_SH | LOCK_NB)) {
+                if (microtime(true) >= $deadline) {
+                    throw new \DomainException('A Blank VPN & Proxy change is running. Try the test again shortly.');
+                }
+                usleep(50000);
             }
             return $work();
         } finally {

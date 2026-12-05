@@ -69,9 +69,9 @@ const reply = {
         {id:'jp-test-wg-001',country:'Japan',countryCode:'jp',cityCode:'nrt',city:'Test',hostname:'jp-test-wg-001',active:true}], stale:false, fetchedAt:1794490200},
     connections: {connections:[{protocol:'tcp', source:'10.0.0.20', sourcePort:1234, destination:'2001:db8::25', destinationPort:443, age:'00:00:10', bytes:[1024,1024]}]},
     status: {ok:true, cores:installedCores,
-        storage:{freeBytes:1073741824,coreBytes:0,catalogBytes:1024,reserveBytes:67108864}},
+        storage:{freeBytes:1073741824,coreBytes:0,catalogBytes:1024,reserveBytes:134217728}},
     check: {ok:true, cores:installedCores,
-        storage:{freeBytes:1073741824,coreBytes:0,catalogBytes:1024,reserveBytes:67108864}},
+        storage:{freeBytes:1073741824,coreBytes:0,catalogBytes:1024,reserveBytes:134217728}},
     account: {ok:true, devices:[{name:'Test router'}], maxDevices:5, expiresAt:'2027-01-01'},
     proxyCatalog: {nodes:[{id:'proxy-1', name:'Example proxy', serverName:'Example proxy', host:'192.0.2.9', port:1080, core:'mihomo',
         protocol:'socks5', legacy:true, sources:['feed-1'], options:{udp:true, tls:{serverName:'proxy.example.test'}}}], feeds:[{id:'feed-1', name:'Test feed', count:1, auto:true, usage:{upload:1024,download:1024,total:1048576,expire:1798761600}}]},
@@ -152,12 +152,21 @@ window.jQuery.ajax = async (request) => {
         coreCheckError = false;
         return {ok:false, error:'Core catalog temporarily unavailable.'};
     }
+    if (controller === 'core' && action === 'install') {
+        const core = installedCores.find(item => item.id === data.core);
+        if (core && core.available?.sha256 === data.digest) {
+            core.version = core.available.version;
+            core.update = false;
+        }
+        return {ok:true, cores:installedCores,
+            storage:{freeBytes:1073741824,coreBytes:0,catalogBytes:1024,reserveBytes:134217728}};
+    }
     if (controller === 'core' && action === 'status' && packageCoreMode) {
         return {ok:true, mode:'opnsense-packages', cores:installedCores.map(core => ({...core,
             package:{mihomo:'mihomo',tun2socks:'tun2socks',xray:'xray-core','sing-box':'sing-box'}[core.id],
             packageVersion:core.version, packageLatestVersion:core.id === 'mihomo' ? '1.19.35' : core.version,
             catalogAvailable:true, packageUpdate:core.id === 'mihomo', update:false, rollback:false})),
-            storage:{freeBytes:1073741824,coreBytes:0,catalogBytes:1024,reserveBytes:67108864}};
+            storage:{freeBytes:1073741824,coreBytes:0,catalogBytes:1024,reserveBytes:134217728}};
     }
     if (controller === 'update') {
         if (action === 'torCheck') {
@@ -1070,6 +1079,26 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('profile-list').rows[0].cells[1].textContent.includes('Canada home') &&
         requests.some(x => x.action === 'pingExit' && x.data.id === 'vpn2') && peakBulkPingRequests === 2,
         'VPN Ping All must test saved servers concurrently without sorting them.');
+    for (let id = 3; id <= 6; id++) {
+        reply.dashboard.profiles.push({...reply.dashboard.profiles[0], id:'vpn' + id,
+            name:'Extra VPN ' + id, interface:'wg' + id});
+    }
+    reply.dashboard.profiles.push({id:'proxy-managed-test', node:'managed-node', kind:'proxy',
+        name:'Managed VPN proxy', provider:'mysterium', status:'Ready'});
+    bv('refresh').click();
+    await wait();
+    peakBulkPingRequests = 0;
+    bv('vpn-ping-all').click();
+    await new Promise(resolve => setTimeout(resolve, 80));
+    assert(bv('vpn-ping-status').textContent.includes('Tested 7 of 7') &&
+        peakBulkPingRequests === 6 &&
+        requests.some(x => x.action === 'testProxyNode' && x.data.id === 'managed-node'),
+        'A mixed VPN list must test six native tunnels concurrently before its managed proxy lane: ' +
+            bv('vpn-ping-status').textContent + ' peak=' + peakBulkPingRequests);
+    reply.dashboard.profiles = reply.dashboard.profiles.filter(profile =>
+        !['vpn3', 'vpn4', 'vpn5', 'vpn6', 'proxy-managed-test'].includes(profile.id));
+    bv('refresh').click();
+    await wait();
     bv('vpn-ping-sort').click();
     await wait();
     assert(bv('vpn-ping-status').textContent.includes('Sorted 2 of 2') &&
@@ -1262,10 +1291,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const proxyWidthBeforeCore = document.documentElement.scrollWidth;
     bv('core-manager').open = true;
     await wait();
+    assert(bv('core-manager').querySelector('summary').classList.contains('bv-disclosure-link') &&
+        bv('proxy-manual').closest('details').querySelector('summary').classList.contains('bv-disclosure-link') &&
+        bv('core-check').textContent === 'Check for update',
+        'Core updates and manual proxy disclosures must be blue and underlined, with one update check action.');
     assert(['1.19.34', '2.7.0', '26.11.9', '1.14.4'].every(version =>
         bv('core-list').textContent.includes(version)) &&
         bv('core-list').querySelectorAll('.bv-core-version').length === 4 &&
-        bv('core-storage').textContent.includes('1.0 GiB free'),
+        bv('core-storage').textContent.includes('1.0 GiB free') &&
+        bv('core-storage').textContent.includes('128.0 MiB reserved as free space'),
     'each installed core version and storage must be visible');
     assert(Number(getComputedStyle(bv('core-list').querySelector('.bv-core-version')).fontWeight) >= 700,
         'installed core versions must have prominent type');
@@ -1312,6 +1346,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('core-update-status').textContent.includes('Update available in Firmware'),
     'OPNsense package mode must show installed/latest versions and core use while routing updates through Firmware');
     packageCoreMode = false;
+    bv('core-reload').click();
+    await wait();
+    bv('core-list').querySelector('[data-core="mihomo"] button').click();
+    await wait();
+    assert(requests.some(x => x.controller === 'core' && x.action === 'install' && x.data.core === 'mihomo' &&
+        x.data.digest === 'a'.repeat(64)) &&
+        bv('core-list').querySelector('[data-core="mihomo"] .bv-core-version').textContent.startsWith('1.19.35') &&
+        bv('core-update-status').textContent === 'No update available.',
+        'An approved core update must enable Install and refresh the installed version after installation.');
+    installedCores[0].version = '1.19.34';
+    installedCores[0].update = true;
     bv('core-reload').click();
     await wait();
     assert(bv('proxy-list').textContent.includes('Example proxy'), 'proxy catalog not displayed');
@@ -1404,6 +1449,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('proxy-body').value === '' && bv('proxy-import-name').value === '', 'proxy import was not submitted and cleared');
     reply.proxyCatalog.nodes.push({id:'sort-fast', name:'Fast proxy', host:'192.0.2.7', port:1080,
         protocol:'socks5', core:'mihomo'});
+    for (const id of ['extra-one', 'extra-two']) {
+        reply.proxyCatalog.nodes.push({id, name:id, host:'192.0.2.8', port:1080,
+            protocol:'socks5', core:'mihomo'});
+    }
     reply.dashboard.profiles.push({id:'proxy-route', node:'proxy-1', kind:'proxy', name:'Example proxy',
         provider:'', status:'Ready', interface:'', dns:[]});
     bv('refresh').click();
@@ -1413,10 +1462,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const proxyOrder = [...bv('proxy-list').rows].map(row => row.cells[1].textContent);
     bv('proxy-ping-all').click();
     await wait();
-    assert(bv('proxy-ping-status').textContent.includes('Tested 2 of 2 servers. 1 passed · 1 failed.') &&
-        peakProxyPingRequests === 2 &&
+    assert(bv('proxy-ping-status').textContent.includes('Tested 4 of 4 servers. 1 passed · 3 failed.') &&
+        peakProxyPingRequests === 4 &&
         JSON.stringify([...bv('proxy-list').rows].map(row => row.cells[1].textContent)) === JSON.stringify(proxyOrder),
-        'Proxy Ping All must test two at once even when a proxy has a saved route.');
+        'Proxy Test All must test four at once even when a proxy has a saved route.');
+    reply.proxyCatalog.nodes = reply.proxyCatalog.nodes.filter(node =>
+        !['extra-one', 'extra-two'].includes(node.id));
+    buttonByText('subscription-list', 'Refresh').click();
+    await wait();
     bv('proxy-ping-sort').click();
     await wait();
     assert(requests.some(x => x.action === 'testProxyNode' && x.data.id === 'sort-fast') &&
@@ -1428,19 +1481,21 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(bv('proxy-list').rows[0].cells[1].textContent.includes('Fast proxy'),
         'Proxy Ping All must retain the current order even after a prior sort.');
-    reply.proxyCatalog.nodes.push({id:'sort-third', name:'Third proxy', host:'192.0.2.8', port:1080,
-        protocol:'socks5', core:'mihomo'});
+    for (const id of ['sort-third', 'sort-fourth', 'sort-fifth']) {
+        reply.proxyCatalog.nodes.push({id, name:id, host:'192.0.2.8', port:1080,
+            protocol:'socks5', core:'mihomo'});
+    }
     buttonByText('subscription-list', 'Refresh').click();
     await wait();
     bv('proxy-ping-sort').click();
     assert(bv('proxy-ping-sort').textContent === 'Stop Test & Sort', 'A running sort needs a stop control.');
     bv('proxy-ping-sort').click();
     await wait();
-    assert(bv('proxy-ping-status').textContent.includes('Stopped after 2 of 3') &&
-        !requests.some(x => x.action === 'testProxyNode' && x.data.id === 'sort-third'),
-        'Stopping proxy Ping & Sort must finish at most two active tests and start no additional tests.');
-    reply.proxyCatalog.nodes.pop();
-    reply.proxyCatalog.nodes.pop();
+    assert(bv('proxy-ping-status').textContent.includes('Stopped after 4 of 5') &&
+        !requests.some(x => x.action === 'testProxyNode' && x.data.id === 'sort-fifth'),
+        'Stopping proxy Test & Sort must finish four active tests and start no additional tests.');
+    reply.proxyCatalog.nodes = reply.proxyCatalog.nodes.filter(node =>
+        !['sort-fast', 'sort-third', 'sort-fourth', 'sort-fifth'].includes(node.id));
     reply.dashboard.profiles = reply.dashboard.profiles.filter(profile => profile.id !== 'proxy-route');
     bv('refresh').click();
     await wait();

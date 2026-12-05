@@ -13,7 +13,7 @@ final class ProxyCores
         'mihomo' => '1.19.34', 'tun2socks' => '2.7.0', 'xray' => '26.11.9', 'sing-box' => '1.14.4'
     ];
     private const REPO = 'BlankNetworks/OPNSenseBlankVPN';
-    private const RESERVE = 64 * 1024 * 1024;
+    private const RESERVE = 128 * 1024 * 1024;
     private const MAX_CATALOG = 32768;
     private const MODE_FILE = '/usr/local/share/blankvpn/core-mode';
     private const SYSTEM_PACKAGES = [

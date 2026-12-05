@@ -1,11 +1,12 @@
 <?php
 
 use OPNsense\BlankVpn\Operations;
+use OPNsense\BlankVpn\PackageUpdate;
 use OPNsense\BlankVpn\ProxyCores;
 
 require_once('/usr/local/etc/inc/config.inc');
 
-if (PHP_SAPI !== 'cli' || !function_exists('posix_geteuid') || posix_geteuid() !== 0) {
+if (PHP_SAPI !== 'cli' || !PackageUpdate::runningAsRoot()) {
     exit(77);
 }
 
