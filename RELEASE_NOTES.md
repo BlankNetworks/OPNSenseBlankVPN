@@ -1,3 +1,7 @@
+## 0.8.142
+
+- Fix the TOR Login **Check for updates** and status controls. Configd now invokes the Tor update worker with PHP explicitly, including its background installer, so the package file's execute bit cannot prevent a response. The package check itself still changes no Tor packages.
+
 ## 0.8.141
 
 - Test up to six native VPN routes and four proxy servers concurrently, with separate limits for managed VPN proxy sessions and isolated temporary proxy listeners. Wait briefly for a busy test slot or a short configuration operation before marking a test unverified.

@@ -13,6 +13,11 @@ function checkTorPlan(bool $condition, string $message): void
     }
 }
 
+$actions = (string)file_get_contents(__DIR__ . '/../src/opnsense/service/conf/actions.d/actions_blankvpntorupdate.conf');
+checkTorPlan(substr_count($actions,
+    'command:/usr/local/bin/php /usr/local/opnsense/scripts/OPNsense/BlankVpn/tor_update.php ') === 3,
+    'Every Tor configd action must invoke the PHP interpreter explicitly.');
+
 $single = "The following 1 package(s) will be affected (of 0 checked):\n\n" .
     "Installed packages to be UPGRADED:\n\ttor: 0.4.9.17 -> 0.4.9.18 [OPNsense]\n\n" .
     "Number of packages to be upgraded: 1\n";

@@ -73,7 +73,7 @@ final class TorUpdate
             $job = bin2hex(random_bytes(16));
             self::writeState($state = array_replace($state, ['phase' => 'queued', 'job' => $job,
                 'started' => time(), 'message' => 'Starting the Tor component update.']));
-            $process = @proc_open(['/usr/sbin/daemon', '-f', self::WORKER, 'install', $job],
+            $process = @proc_open(['/usr/sbin/daemon', '-f', '/usr/local/bin/php', self::WORKER, 'install', $job],
                 [0 => ['file', '/dev/null', 'r'], 1 => ['file', '/dev/null', 'w'],
                     2 => ['file', '/dev/null', 'w']], $pipes, '/', self::environment());
             if (!is_resource($process) || proc_close($process) !== 0) {
