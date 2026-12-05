@@ -1,3 +1,8 @@
+## 0.8.143
+
+- Make Night Mode status text, warning panels, failure labels, links, and form control boundaries readable against dark surfaces. Add browser contrast checks while retaining the existing layout and palette.
+- Put the SSH installer and direct amd64/ARM64 package links at the top of the repository README. Add a Chinese installation and setup guide linked beside the English documentation.
+
 ## 0.8.142
 
 - Fix the TOR Login **Check for updates** and status controls. Configd now invokes the Tor update worker with PHP explicitly, including its background installer, so the package file's execute bit cannot prevent a response. The package check itself still changes no Tor packages.

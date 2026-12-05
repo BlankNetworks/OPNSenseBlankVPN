@@ -2,7 +2,27 @@
 
 Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, Tor, or proxy servers. Choose an exit, assign it in Local Network or Tailscale Network, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
 
-[Install or upgrade](#install-or-upgrade) · [Screenshots](#screenshots) · [Routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md) · [Release readiness audit](docs/RELEASE_READINESS.md)
+[English](README.md) · [简体中文](README.zh-CN.md) · [Detailed setup](#install-or-upgrade) · [Screenshots](#screenshots) · [Routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md)
+
+## Install by SSH
+
+Save an OPNsense configuration backup, replace `root@ROUTER` with your router's SSH address, and run this command **on your computer**. The installer selects the matching OPNsense series and CPU architecture, verifies the package checksum, checks required packages, and saves another protected configuration backup before installing.
+
+```sh
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'
+```
+
+Open **VPN → Blank VPN & Proxy → Dashboard** in the OPNsense HTTPS WebGUI after installation. Existing settings stay in place during an upgrade. New installations start with routing and Tor disabled. [Manual installation and required setup](#install-or-upgrade)
+
+### Download packages directly
+
+Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.143) has the verified manual install commands. The SSH installer above makes this choice automatically.
+
+| OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
+| --- | --- | --- |
+| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-25.7-aarch64.pkg.sha256) |
 
 ## Compatibility
 
@@ -20,17 +40,7 @@ OPNsense officially distributes x86-64 images. ARM64 requires a compatible commu
 
 ## Install or upgrade
 
-Already installed? Open **VPN → Blank VPN & Proxy → Dashboard → System Settings → Package updates** and follow [Update from the WebGUI](#update-from-the-webgui).
-
-For a first install or an SSH upgrade:
-
-1. Save an OPNsense backup under **System → Configuration → Backups**.
-2. Replace `root@ROUTER` below with your router's SSH address and run the command **on your computer**.
-3. Sign in to the OPNsense WebGUI and open **VPN → Blank VPN & Proxy → Dashboard**.
-
-```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'
-```
+Already installed? Open **VPN → Blank VPN & Proxy → Dashboard → System Settings → Package updates** and follow [Update from the WebGUI](#update-from-the-webgui). For a first install or an SSH upgrade, use the [SSH command at the top of this page](#install-by-ssh).
 
 The [installer](scripts/install-latest.sh) selects the router's OPNsense series and architecture, verifies its package checksum, and saves a protected configuration backup. On a fresh router, it installs any missing Dnsmasq, PHP cURL, Python, or os-tor packages from the configured OPNsense repository. It checks the package plan first and stops if that plan would change an existing package. A supported series and ABI plus access to that repository are required. Keep console access available when testing routing. For manual installation from the local console, use **8) Shell** and check `opnsense-version -n`, `opnsense-version -a`, and `pkg config ABI` against [Compatibility](#compatibility). [OPNsense console and SSH](https://docs.opnsense.org/manual/install.html)
 
@@ -52,10 +62,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.142** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.143** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.142.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.142/scripts/install.sh && sha256 -c 2e52a6977f26cda54bb73f90ca9981ee320452d4de68d1d0356ee67565777f35 /tmp/blankvpn-install-0.8.142.sh && sh /tmp/blankvpn-install-0.8.142.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.143.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.143/scripts/install.sh && sha256 -c 203d36b26c7dfbe4e66eaeb54bccead55df007a6420d1571baa57fa030921a75 /tmp/blankvpn-install-0.8.143.sh && sh /tmp/blankvpn-install-0.8.143.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -64,7 +74,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.142 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.142), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.143 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.143), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 

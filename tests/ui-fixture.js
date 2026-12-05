@@ -834,6 +834,44 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(getComputedStyle(checked).color === 'rgb(220, 233, 255)' &&
         getComputedStyle(checked).backgroundColor === 'rgb(25, 58, 96)' &&
         getComputedStyle(bv('save-routing')).color === 'rgb(12, 32, 64)', 'night controls lost contrast');
+    const luminance = (value) => {
+        const rgb = value.startsWith('#')
+            ? [1, 3, 5].map((index) => parseInt(value.slice(index, index + 2), 16))
+            : value.match(/\d+/g).slice(0, 3).map(Number);
+        const channels = rgb.map((channel) => {
+            const unit = channel / 255;
+            return unit <= 0.04045 ? unit / 12.92 : ((unit + 0.055) / 1.055) ** 2.4;
+        });
+        return channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
+    };
+    const contrast = (foreground, background) => {
+        const [lighter, darker] = [luminance(foreground), luminance(background)].sort((a, b) => b - a);
+        return (lighter + 0.05) / (darker + 0.05);
+    };
+    const sample = (className, result = '') => {
+        const element = document.createElement('span');
+        element.className = className;
+        if (result) element.dataset.result = result;
+        document.getElementById('blankvpn').append(element);
+        return element;
+    };
+    const warning = sample('alert alert-warning');
+    const failure = sample('bv-service-ping', 'fail');
+    const danger = sample('text-danger');
+    const nightRoot = getComputedStyle(document.getElementById('blankvpn'));
+    const nightWarning = getComputedStyle(warning);
+    const nightFailure = getComputedStyle(failure);
+    const nightDanger = getComputedStyle(danger);
+    assert(contrast(nightRoot.color, nightRoot.backgroundColor) >= 7 &&
+        contrast(nightWarning.color, nightWarning.backgroundColor) >= 4.5 &&
+        contrast(nightFailure.color, nightRoot.getPropertyValue('--bv-surface').trim()) >= 4.5 &&
+        contrast(nightDanger.color, nightRoot.getPropertyValue('--bv-surface').trim()) >= 4.5 &&
+        contrast(nightRoot.getPropertyValue('--bv-control-line').trim(),
+            nightRoot.getPropertyValue('--bv-surface').trim()) >= 3,
+        'Night text, warning, or failure colors are not readable.');
+    warning.remove();
+    failure.remove();
+    danger.remove();
     bv('appearance').value = 'day';
     bv('appearance').dispatchEvent(new Event('change'));
     assert(ports.length === 3 && ports[0].value === 'lan' && ports[0].parentElement.textContent.includes('igc0') &&

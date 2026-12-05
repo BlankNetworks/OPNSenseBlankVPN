@@ -1,0 +1,52 @@
+# Blank VPN & Proxy
+
+Blank VPN & Proxy 是 OPNsense 插件，可将指定设备或网站流量通过 WireGuard、OpenVPN、Tor 或代理服务器转发。管理页面使用现有的 OPNsense 账号登录；“Multi-Path Settings” 可以为不同目标选择不同出口。
+
+[简体中文](README.zh-CN.md) · [English](README.md) · [源代码与版本](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases)
+
+## 通过 SSH 安装或升级
+
+先在 OPNsense 的 **System → Configuration → Backups** 保存配置。将下方 `root@ROUTER` 换成路由器的 SSH 地址，然后在**自己的电脑**上运行：
+
+```sh
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'
+```
+
+安装程序会检查 OPNsense 版本和 CPU 架构，选择对应的安装包，验证 SHA-256 校验值，检查依赖，并在安装前另存一份受保护的路由器配置。升级会保留现有的 Blank VPN 设置。安装后，在 OPNsense HTTPS 管理界面打开 **VPN → Blank VPN & Proxy → Dashboard**。新安装默认关闭流量路由和 Tor。
+
+### 直接下载安装包
+
+在路由器上运行 `opnsense-version -a` 和 `pkg config ABI`，再选择**同一版本和架构**的文件。手动安装时还需下载对应的 SHA-256 文件，并按照[该版本的安装说明](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.143)验证文件。上面的 SSH 安装程序会自动完成选择和校验。
+
+| OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
+| --- | --- | --- |
+| 26.7 / FreeBSD 15 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-26.1-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-25.7-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.143/os-blank-vpn-0.8.143-25.7-aarch64.pkg.sha256) |
+
+OPNsense 官方主要提供 x86-64 镜像。ARM64 需要兼容的社区 OPNsense 镜像，以及可提供相应依赖的 OPNsense 软件源。25.7 和 26.1 的安装包已通过自动化兼容性检查，但这些旧版本的 VPN、DNS 和 Kill Switch 功能仍需在实体路由器上进一步验证。不要把 ARM64 安装包用于 Linux、OpenWrt 或 32 位 ARM。
+
+## 首次设置
+
+| 用途 | 操作 |
+| --- | --- |
+| 局域网设备 | 在 **VPN Login** 或 **Proxy Login** 添加服务器。在 **Local Network** 选择 LAN/VLAN 接口、覆盖范围和设备出口，再启用路由。|
+| OpenVPN | 在 **VPN Login → OpenVPN** 上传提供商的 `.ovpn` 客户端配置，或展开手动配置。保存后，可在设备、群组或 Multi-Path 中选择该服务器。|
+| Tailscale 设备 | 单独安装并连接 Tailscale。在 OPNsense 中启用 **Advertise Exit Node** 和 **Disable SNAT**，关闭 **Accept DNS**；在 Tailscale 管理后台批准出口节点，并在客户端选择该节点。按[英文详细指南](README.md#assign-a-tailscale-peer)设置 DNS，然后在 **Tailscale Network** 为设备指定出口。|
+| Tor | 在 **TOR Login** 启用 Tor。界面会显示本地 Wi-Fi 和 Tailscale 的实际 SOCKS5 地址与端口；Tor 关闭时这两个入口也会关闭。访问 `.onion` 网站的浏览器必须使用相应的 SOCKS5 配置，并关闭代理失败后的直连回退。|
+
+Tailscale 的全局 DNS 覆盖会影响整个 tailnet，包括未设置 Blank VPN 规则的设备。启用后，请在客户端检查公网 IP 和 DNS 解析结果。浏览器自带的加密 DNS 需要单独配置，路由器对 53 端口的重定向不能控制它。
+
+## 路由和连接测试
+
+**VPN Login** 保存的服务器出现在 **Group Lists → VPN Servers**；**Proxy Login** 保存的服务器出现在 **Proxy Servers**。Tor 是独立出口，不属于服务器群组。在 **Local Network** 和 **Tailscale Network** 中，可将设备设为本地 ISP、阻断互联网、单一服务器，或带基础出口的 Multi-Path。**Multi-Path Settings** 中的目标列表可为两种网络上的指定设备选择其他出口。
+
+**Test** 和 **Test All** 检查路由器能否通过所选服务器完成 HTTPS 请求。测试成功不等于客户端已经使用该出口；设置后还应在该设备上检查公网 IP、DNS 和所需的网站。对必须在隧道断开时停止联网的设备启用 **Kill Switch**。如果基础隧道失效，它会阻止普通流量直接改走 ISP；Multi-Path 目标也会按各自出口的状态保护。先用一台测试设备验证规则，再扩大覆盖范围。[英文路由与 Kill Switch 说明](README.md#choose-routing-coverage)
+
+## 更新与备份
+
+在 **System Settings → Package updates** 中检查并安装 Blank VPN 插件更新。**Proxy Login → Core updates and storage** 单独检查代理核心的已安装版本和可用更新。**TOR Login** 单独检查 OPNsense 软件源中的 `os-tor` 和 `tor`；仅当更新计划只涉及这两个包时才可在该页面安装。更新可能使受影响的连接短暂重连。
+
+备份时同时保存 OPNsense 的配置文件和 **System Settings** 中受密码保护的 Blank VPN 私有数据备份。前者包含原生 VPN 和设备规则；后者包含登录、订阅、服务器名称及大型自定义列表。请妥善保管配置、备份密码和私钥。[英文备份与恢复说明](README.md#back-up-and-restore-routing-settings)
+
+有关协议限制、源码构建、隐私验证和完整变更历史，请参阅[英文详细文档](README.md)、[代理协议说明](PROXY_SUPPORT.md)、[核心更新说明](CORE_UPDATES.md)和[版本记录](RELEASE_NOTES.md)。
