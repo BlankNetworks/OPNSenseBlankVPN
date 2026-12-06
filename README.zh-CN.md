@@ -34,6 +34,7 @@ OPNsense 官方主要提供 x86-64 镜像。ARM64 需要兼容的社区 OPNsense
 | --- | --- |
 | 局域网设备 | 在 **VPN Login** 或 **Proxy Login** 添加服务器。在 **Local Network** 选择 LAN/VLAN 接口、覆盖范围和设备出口，再启用路由。|
 | OpenVPN | 在 **VPN Login → OpenVPN** 上传提供商的 `.ovpn` 客户端配置，或展开手动配置。保存后，可在设备、群组或 Multi-Path 中选择该服务器。|
+| IVPN | 使用账户 ID 和动态验证码登录后，可添加一个 WireGuard 隧道；此功能目前不会自动轮换 IVPN 密钥。长期运行的路由器连接建议从 [IVPN OpenVPN 配置生成器](https://www.ivpn.net/en/openvpn-config/)下载当前 `.ovpn` 文件，在 **VPN Login → OpenVPN** 选择 IVPN 并上传。VPN 用户名填写区分大小写的 IVPN 账户 ID，密码填写任意非空字符串。如果配置文件和表单都没有指定 DNS，插件使用 IVPN 的 OpenVPN DNS `10.0.254.1`。|
 | Tailscale 设备 | 单独安装并连接 Tailscale。在 OPNsense 中启用 **Advertise Exit Node** 和 **Disable SNAT**，关闭 **Accept DNS**；在 Tailscale 管理后台批准出口节点，并在客户端选择该节点。按[英文详细指南](README.md#assign-a-tailscale-peer)设置 DNS，然后在 **Tailscale Network** 为设备指定出口。|
 | Tor | 在 **TOR Login** 启用 Tor。界面会显示本地 Wi-Fi 和 Tailscale 的实际 SOCKS5 地址与端口；Tor 关闭时这两个入口也会关闭。访问 `.onion` 网站的浏览器必须使用相应的 SOCKS5 配置，并关闭代理失败后的直连回退。|
 

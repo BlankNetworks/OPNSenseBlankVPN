@@ -192,6 +192,7 @@
                         </label>
                     </div>
                     <button id="bv-ivpn-sign-in" type="button" class="btn btn-primary" data-bv-i18n="Sign in and save">Sign in and save</button>
+                    <p class="text-muted">IVPN account sign-in adds one WireGuard tunnel. IVPN rotates app WireGuard keys; Blank VPN does not yet renew this account key automatically. For a long-running router connection, use IVPN's OpenVPN profile in the OpenVPN client section below. Download the profile from IVPN, select IVPN as the VPN service, enter your case-sensitive IVPN Account ID as the VPN username, and enter any nonempty VPN password.</p>
                 </form>
                 <form id="bv-provider-login" hidden>
                     <div class="bv-fields">
@@ -234,6 +235,7 @@
                 <div id="bv-openvpn-setup" hidden>
                     <h4>OpenVPN client</h4>
                     <p class="text-muted">Upload a provider profile to add a selectable VPN server. Use the manual form below if you do not have a .ovpn file.</p>
+                    <p class="text-muted">IVPN: download a current .ovpn profile from IVPN's OpenVPN configuration generator. Select IVPN below. Use your case-sensitive IVPN Account ID as the VPN username and any nonempty password. IVPN's regular OpenVPN DNS (10.0.254.1) is used if the profile has no DNS and you leave the DNS field empty.</p>
                     <form id="bv-openvpn-upload">
                         <h5>Upload a profile</h5>
                         <div class="bv-fields bv-openvpn-fields">

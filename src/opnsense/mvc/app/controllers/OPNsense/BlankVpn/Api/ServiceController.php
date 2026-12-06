@@ -1471,8 +1471,8 @@ class ServiceController extends ApiControllerBase
                 'keepaliveTimeout' => $this->input('keepaliveTimeout', 4)
             ];
             $settings = match ($mode) {
-                'upload' => OpenVpnConfig::parse($this->input('config', 131072), $fields),
-                'manual' => OpenVpnConfig::manual($fields),
+                'upload' => OpenVpnConfig::parse($this->input('config', 131072), $fields, $provider),
+                'manual' => OpenVpnConfig::manual(OpenVpnConfig::providerDefaults($provider, $fields)),
                 default => throw new \DomainException('Choose OpenVPN upload or manual setup.')
             };
             return Operations::change(function (BlankVpn $model) use ($name, $provider, $settings) {
