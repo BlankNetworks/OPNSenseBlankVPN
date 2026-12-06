@@ -103,6 +103,11 @@ try {
                 });
                 $model = new BlankVpn();
                 $settings = Policy::settings($model);
+                try {
+                    SmartRouting::snapshotLearned(Policy::effectiveRouting($model), SmartRouting::services($model));
+                } catch (Throwable) {
+                    syslog(LOG_WARNING, 'Blank VPN could not preserve learned destinations before upgrade.');
+                }
                 $hostname = Resolver::magicDnsName();
                 if ($hostname !== '') {
                     $config = \OPNsense\Core\Config::getInstance();
@@ -123,6 +128,15 @@ try {
                 }
                 if (Policy::anyEnabled($settings) || $tunnels !== []) {
                     Operations::sync($model);
+                }
+                $bootOutput = Resolver::command(['/sbin/sysctl', '-n', 'kern.boottime'], false);
+                if (preg_match('/\bsec\s*=\s*(\d+)/', $bootOutput, $bootMatch)) {
+                    try {
+                        SmartRouting::restoreLearned(Policy::effectiveRouting($model), SmartRouting::services($model),
+                            (int)$bootMatch[1], true);
+                    } catch (Throwable) {
+                        syslog(LOG_WARNING, 'Blank VPN could not restore learned destinations after upgrade.');
+                    }
                 }
             });
             break;
@@ -336,6 +350,12 @@ try {
                 }
                 if ($hourly) {
                     SmartRouting::pruneLearnedTables($settings, $services);
+                }
+                try {
+                    SmartRouting::restoreLearned($settings, $services, $bootTime);
+                    SmartRouting::snapshotLearned($settings, $services);
+                } catch (Throwable) {
+                    syslog(LOG_WARNING, 'Blank VPN could not maintain its learned destination cache.');
                 }
                 // Restore saved exits and firewall policy before a boot-time subscription download.
                 ProxyCatalog::refreshDue(array_column($proxyRoutes, 'node'));

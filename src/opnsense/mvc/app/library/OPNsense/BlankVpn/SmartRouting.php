@@ -25,6 +25,11 @@ final class SmartRouting
     private const MAX_ADDRESS_TEST_BATCH = 128;
     private const ORPHAN_CANDIDATES = 'learned-table-orphans.json';
     private const MAX_ORPHAN_PRUNE_BATCH = 128;
+    private const LEARNED_CACHE = 'learned-addresses.json';
+    private const LEARNED_BOOT = 'learned-addresses-boot.json';
+    private const MAX_CACHED_ADDRESSES = 8192;
+    private const MAX_CACHED_PER_TABLE = 4096;
+    private const MAX_CACHE_BYTES = 262144;
     public const PRESETS = [
         'Netflix' => ['netflix.com', 'netflix.net', 'nflxext.com', 'nflximg.com', 'nflximg.net',
             'nflxsearch.net', 'nflxso.net', 'nflxvideo.net'],
@@ -679,6 +684,118 @@ final class SmartRouting
             $known = array_intersect_key($stats, $names);
             return $known === [] ? null : array_sum(array_column($known, 'count'));
         }, $tables);
+    }
+
+    /** Keep bounded DNS-learned destinations available to clients that cache DNS across a router reboot. */
+    public static function snapshotLearned(array $settings, array $services): void
+    {
+        $tables = self::cacheableTables($settings, $services);
+        if ($tables === []) {
+            return;
+        }
+        $stats = self::learnedTableStats();
+        $addresses = [];
+        $remaining = self::MAX_CACHED_ADDRESSES;
+        foreach ($tables as $table) {
+            if (!isset($stats[$table]) || $stats[$table]['count'] > self::MAX_CACHED_PER_TABLE) {
+                continue;
+            }
+            $raw = Resolver::command(['/sbin/pfctl', '-t', $table, '-T', 'show']);
+            $rows = self::cacheAddresses(explode("\n", $raw));
+            if (count($rows) > self::MAX_CACHED_PER_TABLE || count($rows) > $remaining) {
+                continue;
+            }
+            $addresses[$table] = $rows;
+            $remaining -= count($rows);
+        }
+        $path = Policy::STATE_DIR . '/' . self::LEARNED_CACHE;
+        $previous = self::readLearnedCache($path);
+        $now = time();
+        if (($previous['tables'] ?? null) === $addresses && ($previous['savedAt'] ?? 0) >= $now - 600) {
+            return;
+        }
+        $json = json_encode(['version' => 1, 'savedAt' => $now, 'tables' => $addresses], JSON_THROW_ON_ERROR);
+        if (strlen($json) <= self::MAX_CACHE_BYTES) {
+            Policy::writeState(self::LEARNED_CACHE, $json);
+        }
+    }
+
+    /** Restore only matching current service tables, after PF has installed the boot's guarded routes. */
+    public static function restoreLearned(array $settings, array $services, int $bootTime, bool $force = false): void
+    {
+        if ($bootTime <= 0) {
+            return;
+        }
+        $marker = self::readLearnedCache(Policy::STATE_DIR . '/' . self::LEARNED_BOOT);
+        if (!$force && ($marker['boot'] ?? null) === $bootTime) {
+            return;
+        }
+        $cache = self::readLearnedCache(Policy::STATE_DIR . '/' . self::LEARNED_CACHE);
+        foreach (self::restorableLearned($cache, self::cacheableTables($settings, $services), time()) as $table => $rows) {
+            foreach (array_chunk($rows, self::MAX_ADDRESS_TEST_BATCH) as $batch) {
+                Resolver::command(['/sbin/pfctl', '-t', $table, '-T', 'add', ...$batch]);
+            }
+        }
+        Policy::writeState(self::LEARNED_BOOT, json_encode(['boot' => $bootTime], JSON_THROW_ON_ERROR));
+    }
+
+    public static function restorableLearned(array $cache, array $activeTables, int $now): array
+    {
+        $savedAt = $cache['savedAt'] ?? 0;
+        if (($cache['version'] ?? null) !== 1 || !is_int($savedAt) || $savedAt < $now - self::TABLE_MAX_AGE ||
+            $savedAt > $now || !is_array($cache['tables'] ?? null)) {
+            return [];
+        }
+        $allowed = array_fill_keys($activeTables, true);
+        $remaining = self::MAX_CACHED_ADDRESSES;
+        $restored = [];
+        foreach (array_intersect_key($cache['tables'], $allowed) as $table => $rows) {
+            if (!is_array($rows) || count($rows) > self::MAX_CACHED_PER_TABLE || count($rows) > $remaining) {
+                continue;
+            }
+            $valid = self::cacheAddresses($rows);
+            if (count($valid) !== count($rows)) {
+                continue;
+            }
+            $restored[$table] = $valid;
+            $remaining -= count($valid);
+        }
+        return $restored;
+    }
+
+    private static function cacheableTables(array $settings, array $services): array
+    {
+        $tables = [];
+        foreach (self::forwardServices($settings, $services) as $service) {
+            if (empty($service['managed']) && self::hasDomains($service['domains'])) {
+                $tables[self::table($service)] = true;
+            }
+        }
+        return array_keys($tables);
+    }
+
+    private static function cacheAddresses(array $rows): array
+    {
+        $addresses = [];
+        foreach ($rows as $row) {
+            if (!is_string($row)) {
+                continue;
+            }
+            $ip = trim($row);
+            if (filter_var($ip, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE)) {
+                $addresses[$ip] = $ip;
+            }
+        }
+        return array_values($addresses);
+    }
+
+    private static function readLearnedCache(string $path): array
+    {
+        if (is_link($path) || !is_file($path) || (fileperms($path) & 0077) !== 0 || filesize($path) > self::MAX_CACHE_BYTES) {
+            return [];
+        }
+        $data = json_decode((string)file_get_contents($path), true, 8);
+        return is_array($data) ? $data : [];
     }
 
     private static function learnedTableStats(): array

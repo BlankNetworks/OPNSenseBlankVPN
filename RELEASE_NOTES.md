@@ -1,3 +1,8 @@
+## 0.8.145
+
+- Preserve bounded Multi-Path DNS-learned destinations on disk and restore only current, public IPv4 destinations after the router's guarded firewall routes are installed on boot. Local and Tailscale Multi-Path share the restored table. Expire the snapshot after one day and reject stale, changed, private, or oversized entries.
+- Preserve the live learned table before a package upgrade and restore it afterward if the firewall reload removes entries. This addresses clients that retain Googlevideo IPs in their own DNS cache while the router restarts.
+
 ## 0.8.144
 
 - Reconcile saved VPN, proxy, and Multi-Path group routes after every boot, even when a persisted health record has not changed. Rebuild the firewall only after tunnel processes have been reconciled.

@@ -1514,6 +1514,21 @@ namespace {
         !isset($moved->rules[Policy::marker('device', 'device-a')]), 'A missing reservation must not fall through to WAN.');
     $youtube = ['video' => ['id' => 'video', 'domains' => ['youtube.com'], 'profile' => 'jp']];
     $youtubeTable = SmartRouting::table($youtube['video']);
+    $cacheTables = new ReflectionMethod(SmartRouting::class, 'cacheableTables');
+    $bothScopes = ['scopes' => [
+        ['enabled' => true, 'smartInterfaces' => ['lan'], 'coverage' => 'device'],
+        ['enabled' => true, 'smartInterfaces' => ['tailscale0'], 'coverage' => 'device']
+    ]];
+    checkRouting($cacheTables->invoke(null, $bothScopes, $youtube) === [$youtubeTable],
+        'Local and Tailscale share one persisted Multi-Path destination table.');
+    $saved = ['version' => 1, 'savedAt' => 1600000000,
+        'tables' => [$youtubeTable => ['142.185.8.140'], 'bvs_' . str_repeat('f', 24) => ['8.8.8.8']]];
+    checkRouting(SmartRouting::restorableLearned($saved, [$youtubeTable], 1600000001) ===
+        [$youtubeTable => ['142.185.8.140']] &&
+        SmartRouting::restorableLearned($saved, [$youtubeTable], 1600000000 + SmartRouting::TABLE_MAX_AGE + 1) === [] &&
+        SmartRouting::restorableLearned(array_replace($saved, ['tables' => [$youtubeTable => ['192.168.2.1']]]),
+            [$youtubeTable], 1600000001) === [],
+        'Boot recovery accepts only fresh public destinations in the current service table.');
     checkRouting(SmartRouting::testHostname(['.cn', 'youtube.com']) === 'www.youtube.com',
         'The test uses the actual YouTube hostname within the saved list.');
     checkRouting(SmartRouting::dnsDirectives($youtube, $profiles, [], Resolver::SERVICE_PORT) === [
