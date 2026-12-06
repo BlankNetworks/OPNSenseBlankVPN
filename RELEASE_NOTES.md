@@ -1,3 +1,8 @@
+## 0.8.147
+
+- Put public Tor exit hosting back on TOR Login and remove the separate Exit Node Settings tab. Tor client routing, SOCKS5 access, updates and independent hosting controls now share one page without changing saved relay settings.
+- Clarify that a volunteer Snowflake proxy is distinct from a public Tor exit relay. No Snowflake host switch is offered without verified router packages and network operation.
+
 ## 0.8.146
 
 - Add Exit Node Settings after TOR Login and move public Tor exit relay hosting controls into Hosting Settings. Keep Tor client routing, SOCKS5 access and component updates on TOR Login. This changes dashboard placement only; existing Tor settings and relay behavior remain saved.
