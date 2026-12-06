@@ -2,6 +2,10 @@
 
 The [2026-11-28 release readiness audit](docs/RELEASE_READINESS.md) records current evidence and the checks still needed before a 1.0 release.
 
+## Exit Node Settings, 2026-12-06
+
+Release 0.8.146 moves the existing Tor public exit hosting controls from TOR Login to Exit Node Settings without changing the Tor service API or saved configuration. The four-width browser fixture verified tab order, exclusive panel placement, existing host save/disable behavior, and independence from Tor client routing. SSH installer and pinned release checks passed locally; PHP and FreeBSD checks run in CI. No public exit relay was enabled on the R86S, so live port reachability and hosting remain unverified. Mysterium, Nym and URnetwork public exit hosting have no router controls because their node runtimes and provisioning are not implemented or tested on OPNsense.
+
 ## Reboot and group recovery, 2026-12-05
 
 On 2026-12-06, Justin iPhone used a Local Multi-Path YouTube list whose Trinidad group selected a live Mysterium tunnel. After the router rebooted, `pfctl` showed Googlevideo connections to Bell cache IPs `142.185.8.140`, `.141`, and `.144` translated through WAN; those IPs were absent from the YouTube destination table. The `142.185.8.140` and `.144` endpoints presented `*.googlevideo.com` certificates. No port-53 DNS query came from the phone during a 45-second capture while playback resumed. Adding the three observed addresses to the existing YouTube PF table caused new phone states to use the Trinidad route; the owner reported playback without ads. This is evidence that the router had lost addresses still cached by the client. Release 0.8.145 adds bounded on-disk snapshots and guarded boot restore for Local and Tailscale Multi-Path. A later natural reboot still needs to verify that restore happens before the phone resumes YouTube; the package cannot restore addresses it never observed.

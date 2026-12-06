@@ -18,13 +18,13 @@ ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubuser
 
 ### 直接下载安装包
 
-在路由器上运行 `opnsense-version -a` 和 `pkg config ABI`，再选择**同一版本和架构**的文件。手动安装时还需下载对应的 SHA-256 文件，并按照[该版本的安装说明](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.145)验证文件。上面的 SSH 安装程序会自动完成选择和校验。
+在路由器上运行 `opnsense-version -a` 和 `pkg config ABI`，再选择**同一版本和架构**的文件。手动安装时还需下载对应的 SHA-256 文件，并按照[该版本的安装说明](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.146)验证文件。上面的 SSH 安装程序会自动完成选择和校验。
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
-| 26.7 / FreeBSD 15 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-aarch64.pkg.sha256) |
-| 26.1 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-26.1-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-26.1-aarch64.pkg.sha256) |
-| 25.7 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-25.7-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.145/os-blank-vpn-0.8.145-25.7-aarch64.pkg.sha256) |
+| 26.7 / FreeBSD 15 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-26.1-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-25.7-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.146/os-blank-vpn-0.8.146-25.7-aarch64.pkg.sha256) |
 
 OPNsense 官方主要提供 x86-64 镜像。ARM64 需要兼容的社区 OPNsense 镜像，以及可提供相应依赖的 OPNsense 软件源。25.7 和 26.1 的安装包已通过自动化兼容性检查，但这些旧版本的 VPN、DNS 和 Kill Switch 功能仍需在实体路由器上进一步验证。不要把 ARM64 安装包用于 Linux、OpenWrt 或 32 位 ARM。
 
@@ -37,6 +37,9 @@ OPNsense 官方主要提供 x86-64 镜像。ARM64 需要兼容的社区 OPNsense
 | IVPN | 使用账户 ID 和动态验证码登录后，可添加一个 WireGuard 隧道；此功能目前不会自动轮换 IVPN 密钥。长期运行的路由器连接建议从 [IVPN OpenVPN 配置生成器](https://www.ivpn.net/en/openvpn-config/)下载当前 `.ovpn` 文件，在 **VPN Login → OpenVPN** 选择 IVPN 并上传。VPN 用户名填写区分大小写的 IVPN 账户 ID，密码填写任意非空字符串。如果配置文件和表单都没有指定 DNS，插件使用 IVPN 的 OpenVPN DNS `10.0.254.1`。|
 | Tailscale 设备 | 单独安装并连接 Tailscale。在 OPNsense 中启用 **Advertise Exit Node** 和 **Disable SNAT**，关闭 **Accept DNS**；在 Tailscale 管理后台批准出口节点，并在客户端选择该节点。按[英文详细指南](README.md#assign-a-tailscale-peer)设置 DNS，然后在 **Tailscale Network** 为设备指定出口。|
 | Tor | 在 **TOR Login** 启用 Tor。界面会显示本地 Wi-Fi 和 Tailscale 的实际 SOCKS5 地址与端口；Tor 关闭时这两个入口也会关闭。访问 `.onion` 网站的浏览器必须使用相应的 SOCKS5 配置，并关闭代理失败后的直连回退。|
+| Tor 公共出口托管 | 在 **Exit Node Settings → Hosting Settings** 中单独配置。默认关闭；启用前需确认公网地址、入站端口转发和网络服务商政策。|
+
+Mysterium、Nym 和 URnetwork 的公共出口托管分别需要独立节点程序、节点注册或后台凭据与钱包授权；目前尚未在 OPNsense 路由器上完成安装及运行验证，因此 **Exit Node Settings** 仅提供已实现的 Tor 出口托管。详见[英文说明](README.md#tor-login)。
 
 Tailscale 的全局 DNS 覆盖会影响整个 tailnet，包括未设置 Blank VPN 规则的设备。启用后，请在客户端检查公网 IP 和 DNS 解析结果。浏览器自带的加密 DNS 需要单独配置，路由器对 53 端口的重定向不能控制它。
 

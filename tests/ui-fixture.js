@@ -542,7 +542,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('saved-vpn-title').nextElementSibling.textContent.includes('Local Network or Tailscale Network'),
         'Adding and managing saved servers must appear in separate VPN Login sections.');
     assert([...document.querySelectorAll('.bv-navigation [data-bv-section]')].map(button => button.textContent.trim()).join(',') ===
-        'VPN Login,Proxy Login,TOR Login,Group Lists,Multi-Path Settings,Local Network,Tailscale Network,System Settings' &&
+        'VPN Login,Proxy Login,TOR Login,Exit Node Settings,Group Lists,Multi-Path Settings,Local Network,Tailscale Network,System Settings' &&
         bv('routing-scope').hidden,
         'Navigation order and the separate Local and Tailscale pages must match the requested layout.');
     document.querySelector('[data-bv-section="tor"]').click();
@@ -603,6 +603,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(![...document.querySelectorAll('#bv-group-vpn-list [data-group-choice], #bv-group-proxy-list [data-group-choice]')]
         .some(item => item.value === 'proxy-tor-node'),
         'Tor must remain an independent route outside Group Lists.');
+    document.querySelector('[data-bv-section="exits"]').click();
+    await wait();
+    assert(!bv('exit-node-page').hidden && bv('tor-page').hidden &&
+        bv('tor-host').closest('[data-bv-panel]').id === 'bv-exit-node-page' &&
+        bv('exit-node-page').textContent.includes('Hosting Settings'),
+        'Tor exit hosting must appear only in Exit Node Settings.');
     bv('tor-host').click();
     assert(!bv('tor-host-fields').hidden, 'Exit hosting settings must be visible only when selected.');
     bv('tor-nickname').value = 'TestExit';
@@ -617,6 +623,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         'Exit hosting must be independent from Tor client routing and report reachability honestly.');
     bv('tor-host').click();
     bv('tor-host-save').click();
+    await wait();
+    document.querySelector('[data-bv-section="tor"]').click();
     await wait();
     bv('tor-client').click();
     bv('tor-save').click();

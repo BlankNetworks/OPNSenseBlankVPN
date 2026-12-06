@@ -795,6 +795,9 @@
                 void refreshTor();
                 void refreshTorUpdate();
             }
+            if (section === 'exits') {
+                void refreshTor();
+            }
             if (section === 'groups' && state.canManage && !state.proxyCatalogLoaded) {
                 void refreshProxyCatalog();
             }

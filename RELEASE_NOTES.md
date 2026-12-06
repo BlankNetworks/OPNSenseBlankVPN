@@ -1,3 +1,8 @@
+## 0.8.146
+
+- Add Exit Node Settings after TOR Login and move public Tor exit relay hosting controls into Hosting Settings. Keep Tor client routing, SOCKS5 access and component updates on TOR Login. This changes dashboard placement only; existing Tor settings and relay behavior remain saved.
+- Document why Mysterium, Nym and URnetwork public exit hosting is not offered as a router control until their node software, provisioning and platform requirements are implemented and verified.
+
 ## 0.8.145
 
 - Preserve bounded Multi-Path DNS-learned destinations on disk and restore only current, public IPv4 destinations after the router's guarded firewall routes are installed on boot. Local and Tailscale Multi-Path share the restored table. Expire the snapshot after one day and reject stale, changed, private, or oversized entries.

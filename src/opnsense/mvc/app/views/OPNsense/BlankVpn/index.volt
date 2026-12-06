@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.143" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.143" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.146" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.146" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -16,6 +16,7 @@
         <button type="button" data-bv-section="vpns" aria-controls="bv-tunnels" aria-pressed="true">VPN Login</button>
         <button type="button" data-bv-section="proxies" aria-controls="bv-proxies" aria-pressed="false" data-manage-only>Proxy Login</button>
         <button type="button" data-bv-section="tor" aria-controls="bv-tor-page" aria-pressed="false">TOR Login</button>
+        <button type="button" data-bv-section="exits" aria-controls="bv-exit-node-page" aria-pressed="false">Exit Node Settings</button>
         <button type="button" data-bv-section="groups" aria-controls="bv-groups-page" aria-pressed="false" data-manage-only>Group Lists</button>
         <button type="button" data-bv-section="smart" aria-controls="bv-smart-page" aria-pressed="false">Multi-Path Settings</button>
         <button type="button" data-bv-section="network" aria-controls="bv-network-page" aria-pressed="false">Local Network</button>
@@ -561,8 +562,26 @@
             </div>
             <p class="text-muted"><strong>Apps running on this OPNsense router only:</strong> use SOCKS5 <code id="bv-tor-internal-endpoint">127.0.0.1:9050</code>. Phones and computers must use the Local Wi-Fi or Tailscale address shown above. To check onion access, open <a href="https://duckduckgogg42xjoc72x3sjasowoarfbgcmvfimaftt6twagswzczad.onion/" target="_blank" rel="noopener noreferrer">DuckDuckGo's HTTPS onion</a> with the SOCKS5 profile selected.</p>
         </section>
+        <section class="bv-panel" aria-labelledby="bv-tor-update-title">
+            <h2 id="bv-tor-update-title">Tor updates</h2>
+            <p id="bv-tor-update-versions" class="text-muted" aria-live="polite">Reading installed Tor components…</p>
+            <p id="bv-tor-update-status" role="status" aria-live="polite"></p>
+            <div class="bv-actions" data-manage-only>
+                <button id="bv-tor-update-check" type="button" class="btn btn-default">Check for updates</button>
+                <button id="bv-tor-update-apply" type="button" class="btn btn-primary" disabled>Install Tor update</button>
+            </div>
+            <p class="text-muted">Checks the configured OPNsense repository for the <code>os-tor</code> plugin and <code>tor</code> daemon. Installation is offered only when those are the only packages in the update plan. Updating briefly interrupts Tor routes and SOCKS access; other VPN and proxy packages are left alone.</p>
+        </section>
+    </div>
+
+    <div id="bv-exit-node-page" data-bv-panel="exits" hidden>
+        <section class="bv-panel" aria-labelledby="bv-exit-node-title">
+            <h2 id="bv-exit-node-title">Exit Node Settings</h2>
+            <h3>Hosting Settings</h3>
+            <p class="text-muted">Public exit hosting is separate from using Tor as a private route.</p>
+        </section>
         <section class="bv-panel" aria-labelledby="bv-tor-host-title">
-            <h2 id="bv-tor-host-title">Host Exit Node</h2>
+            <h2 id="bv-tor-host-title">Tor Exit Node</h2>
             <p class="text-muted">The Tor Project advises against running an exit relay at home. Exit traffic and abuse reports use your public IP. Use a public address and forward the relay port from any upstream modem. This page limits exit traffic to TCP ports 80 and 443 and shows Tor's relay-port reachability result. <a href="https://community.torproject.org/relay/setup/exit/" target="_blank" rel="noopener noreferrer">Tor exit guide</a></p>
             <p id="bv-tor-host-activity" role="status" aria-live="polite"></p>
             <p class="text-muted">Tor does not report a reliable number of people using an exit relay. One person can open many connections, so this page does not show a misleading user count.</p>
@@ -577,16 +596,6 @@
             </div>
             <div class="bv-actions" data-manage-only><button id="bv-tor-host-save" type="button" class="btn btn-primary">Save hosting</button></div>
             <p id="bv-tor-host-status" role="status" aria-live="polite"></p>
-        </section>
-        <section class="bv-panel" aria-labelledby="bv-tor-update-title">
-            <h2 id="bv-tor-update-title">Tor updates</h2>
-            <p id="bv-tor-update-versions" class="text-muted" aria-live="polite">Reading installed Tor components…</p>
-            <p id="bv-tor-update-status" role="status" aria-live="polite"></p>
-            <div class="bv-actions" data-manage-only>
-                <button id="bv-tor-update-check" type="button" class="btn btn-default">Check for updates</button>
-                <button id="bv-tor-update-apply" type="button" class="btn btn-primary" disabled>Install Tor update</button>
-            </div>
-            <p class="text-muted">Checks the configured OPNsense repository for the <code>os-tor</code> plugin and <code>tor</code> daemon. Installation is offered only when those are the only packages in the update plan. Updating briefly interrupts Tor routes and SOCKS access; other VPN and proxy packages are left alone.</p>
         </section>
     </div>
 
