@@ -35,12 +35,15 @@ checkOpenVpn($parsed['host'] === 'vpn.example.net' && $parsed['port'] === 1194 &
     $parsed['tlsMode'] === 'crypt' && $parsed['dns'] === '10.8.0.1' &&
     $parsed['keepaliveInterval'] === 10 && $parsed['keepaliveTimeout'] === 60,
     'Import an embedded OpenVPN client profile with persistent keepalive.');
+// Generated placeholders exercise IVPN's Account ID and nonempty-password fields.
+$ivpnAccount = 'i-' . implode('-', ['ABCD', 'EFGH', 'IJKL']);
+$ivpnPassword = str_repeat('x', 8);
 $ivpn = OpenVpnConfig::parse(str_replace('remote-cert-tls server', "persist-remote-ip\n--remote-cert-tls server", $base),
-    ['username' => 'i-ABCD-EFGH-IJKL', 'password' => 'ivpn'], 'ivpn');
-checkOpenVpn($ivpn['dns'] === '10.0.254.1' && $ivpn['username'] === 'i-ABCD-EFGH-IJKL',
+    ['username' => $ivpnAccount, 'password' => $ivpnPassword], 'ivpn');
+checkOpenVpn($ivpn['dns'] === '10.0.254.1' && $ivpn['username'] === $ivpnAccount,
     'IVPN OpenVPN upload accepts its client directives and uses the provider DNS default.');
 $ivpnDns = OpenVpnConfig::parse(str_replace('auth-user-pass', "auth-user-pass\ndhcp-option DNS 10.0.254.9", $base),
-    ['username' => 'i-ABCD-EFGH-IJKL', 'password' => 'ivpn'], 'ivpn');
+    ['username' => $ivpnAccount, 'password' => $ivpnPassword], 'ivpn');
 checkOpenVpn($ivpnDns['dns'] === '10.0.254.9', 'The profile DNS takes precedence over the IVPN default.');
 checkOpenVpn(OpenVpnConfig::providerDefaults('ivpn', ['dns' => '10.0.254.2'])['dns'] === '10.0.254.2',
     'An IVPN DNS override remains user controlled.');
