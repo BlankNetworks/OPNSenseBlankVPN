@@ -47,6 +47,8 @@ Tailscale 的全局 DNS 覆盖会影响整个 tailnet，包括未设置 Blank VP
 
 **VPN Login** 保存的服务器出现在 **Group Lists → VPN Servers**；**Proxy Login** 保存的服务器出现在 **Proxy Servers**。Tor 是独立出口，不属于服务器群组。在 **Local Network** 和 **Tailscale Network** 中，可将设备设为本地 ISP、阻断互联网、单一服务器，或带基础出口的 Multi-Path。**Multi-Path Settings** 中的目标列表可为两种网络上的指定设备选择其他出口。
 
+如果电视应用使用路由器未看到的缓存地址或加密 DNS，只有域名列表的 Multi-Path 可能漏掉部分连接。可为该设备选择带基础 VPN 或群组的 Multi-Path，使未匹配其他列表的互联网流量走基础出口；该设备的其他应用也会使用此路径。断线保护关闭时，基础出口故障仍可能回退到 WAN。
+
 **Test** 和 **Test All** 检查路由器能否通过所选服务器完成 HTTPS 请求。测试成功不等于客户端已经使用该出口；设置后还应在该设备上检查公网 IP、DNS 和所需的网站。对必须在隧道断开时停止联网的设备启用 **Kill Switch**。如果基础隧道失效，它会阻止普通流量直接改走 ISP；Multi-Path 目标也会按各自出口的状态保护。先用一台测试设备验证规则，再扩大覆盖范围。[英文路由与 Kill Switch 说明](README.md#choose-routing-coverage)
 
 路由器会保存当前自定义 Multi-Path 列表中最多 8,192 个最近学习到的公网 IPv4 地址，并在重启后为本地网络和 Tailscale 恢复对应列表。快照一天后过期。应用程序通过加密 DNS 获取、而路由器从未学习到的地址无法恢复；遇到这种情况，请刷新客户端 DNS，或为该设备设置基础 VPN 以覆盖全部流量。
