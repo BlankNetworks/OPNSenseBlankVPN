@@ -1188,9 +1188,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         'Multi-Path must show domain wildcard and IP syntax.');
     assert(![...bv('service-preset').options].some(option => /Netflix|YouTube/i.test(option.value)),
         'Managed YouTube and Netflix lists must not appear as custom presets.');
-    bv('service-preset').value = 'Example';
+    bv('service-preset').value = 'Hulu';
     bv('service-preset').dispatchEvent(new Event('change'));
-    assert(bv('service-domains').value === 'example.com\n*.example.net', 'Custom preset domains not populated');
+    assert(bv('service-domains').value === 'hulu.com\nhulustream.com\nhuluim.com',
+        'Custom preset domains not populated');
     const originalProfiles = reply.dashboard.profiles;
     reply.dashboard.profiles = [];
     bv('refresh').click();
