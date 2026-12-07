@@ -943,7 +943,7 @@ namespace {
     $compileBypass = new ReflectionMethod(Firewall::class, 'registerBypass');
     $withBypass = new Plugin();
     $network->invoke(null, $withBypass, $withoutKill, $interfaces, $profiles, [], $wan, true);
-    $compileBypass->invoke(null, $withBypass, $withoutKill, $interfaces, $bypassList, $wan, [], new Diagnostics());
+    $compileBypass->invoke(null, $withBypass, $withoutKill, $interfaces, $bypassList, [], $wan, [], new Diagnostics());
     $tag = $withBypass->rules[Policy::marker('bypass_default', 'lan:inet')];
     $directMarker = Policy::marker('bypass', 'lan:inet:learned');
     $directGuard = Policy::marker('bypass_guard', 'lan:inet:learned');
@@ -970,7 +970,7 @@ namespace {
     $withKill = array_replace($networkSettings, ['networkKillSwitch' => true]);
     $network->invoke(null, $withBypassDown, $withKill, $interfaces, $profiles,
         ['jp' => ['reachable' => false]], $wan, true);
-    $compileBypass->invoke(null, $withBypassDown, $withKill, $interfaces, $bypassList, $wan, [], new Diagnostics());
+    $compileBypass->invoke(null, $withBypassDown, $withKill, $interfaces, $bypassList, [], $wan, [], new Diagnostics());
     checkRouting(!isset($withBypassDown->rules[$directMarker]) &&
         isset($withBypassDown->rules[$networkOutage], $withBypassDown->rules[$networkOutage6]) &&
         array_column($withBypassDown->dns, 'local-port') === array_fill(0, 2, (string)Resolver::LOCAL_PORT),
@@ -978,7 +978,7 @@ namespace {
     $mixedBypass = ['china' => array_replace($bypassList['china'], ['domains' => ['.cn', '198.51.100.0/24']])];
     $withMixedBypass = new Plugin();
     $compileBypass->invoke(null, $withMixedBypass, $withoutKill, $interfaces, $mixedBypass,
-        ['inet' => $wan['inet']], [], new Diagnostics());
+        [], ['inet' => $wan['inet']], [], new Diagnostics());
     $fixedDirect = $withMixedBypass->rules[Policy::marker('bypass', 'lan:inet:static')];
     $ipv6Guard = $withMixedBypass->rules[Policy::marker('bypass_guard', 'lan:inet6:learned')];
     checkRouting($fixedDirect['to'] === '<' . SmartRouting::bypassAddressTable($mixedBypass) . '>' &&
