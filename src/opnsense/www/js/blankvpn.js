@@ -249,7 +249,9 @@
             } catch (xhr) {
                 const message = xhr?.responseJSON?.error || xhr?.responseJSON?.message;
                 if (typeof message === 'string' && message) {
-                    throw new Error(message);
+                    const error = new Error(message);
+                    if (Array.isArray(xhr?.responseJSON?.overlap)) error.overlap = xhr.responseJSON.overlap;
+                    throw error;
                 }
                 if ([401, 403].includes(xhr?.status)) {
                     throw new Error('OPNsense denied this request. Check your session and privileges.');
@@ -264,7 +266,9 @@
             const catalogWithCache = (['relays', 'refreshRelays'].includes(action) && Array.isArray(response?.relays))
                 || (action === 'mystLocations' && Array.isArray(response?.locations) && response.locations.length > 0);
             if (response?.ok === false || (response?.error && !catalogWithCache)) {
-                throw new Error(response.error || 'The operation failed.');
+                const error = new Error(response.error || 'The operation failed.');
+                if (Array.isArray(response.overlap)) error.overlap = response.overlap;
+                throw error;
             }
             if (!response || (method === 'POST' && response.ok !== true && !catalogWithCache)) {
                 throw new Error('The router returned an unrecognized response.');
@@ -272,11 +276,25 @@
             return response;
         }
 
-        function notice(text, type = 'info') {
+        function notice(text, type = 'info', overlap = null) {
             const status = byId('message');
             status.dataset.kind = type;
             byId('message-title').hidden = type !== 'danger';
             byId('message-detail').textContent = text;
+            const more = byId('message-more');
+            const list = byId('message-overlap');
+            list.replaceChildren();
+            more.open = false;
+            more.hidden = !Array.isArray(overlap) || overlap.length === 0;
+            if (!more.hidden) {
+                for (const item of overlap) {
+                    const entry = document.createElement('li');
+                    entry.textContent = (item.list || 'This list') + ' entry ' + item.entry
+                        + ' overlaps ' + (item.otherList || 'another list') + ' entry ' + item.otherEntry + '.';
+                    list.append(entry);
+                }
+            }
+            byId('message-overlap-more').hidden = !Array.isArray(overlap) || overlap.length < 12;
             byId('message-dismiss').hidden = !text;
             byId('message-dismiss').setAttribute('aria-label', type === 'danger' ? 'Dismiss error' : 'Dismiss message');
             status.hidden = !text;
@@ -3397,7 +3415,7 @@
                     }
                 }
                 if (!completed) {
-                    notice(errorMessage(error, 'The operation could not be completed.'), 'danger');
+                    notice(errorMessage(error, 'The operation could not be completed.'), 'danger', error.overlap);
                 }
             } finally {
                 state.busy = false;

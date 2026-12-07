@@ -215,9 +215,10 @@ namespace {
     use OPNsense\BlankVpn\RouteGroups;
     use OPNsense\BlankVpn\Resolver;
     use OPNsense\BlankVpn\SmartRouting;
+    use OPNsense\BlankVpn\ListOverlap;
     use OPNsense\Firewall\Plugin;
 
-    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'YouTubeRules', 'NetflixRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
+    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'YouTubeRules', 'NetflixRules', 'NativeVpn', 'Resolver', 'ListOverlap', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
         require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/' . $file . '.php';
     }
 
@@ -578,6 +579,18 @@ namespace {
     rejectRouting(fn () => SmartRouting::checkOverlap(
         ['child' => array_replace($service, ['domains' => ['a.netflix.com']])], '', ['netflix.com']
     ));
+    try {
+        SmartRouting::checkOverlap(['netflix' => array_replace($service,
+            ['domains' => ['netflix.co.uk', 'netflix.uk']])], 'british', ['.uk', 'co.uk'], 'British TV');
+        throw new RuntimeException('Expected British TV to overlap Netflix.');
+    } catch (ListOverlap $error) {
+        checkRouting(count($error->details) === 2 &&
+            $error->details[0]['list'] === 'British TV' && $error->details[0]['entry'] === '.uk' &&
+            $error->details[0]['otherList'] === 'Netflix' &&
+            $error->details[1]['entry'] === 'co.uk' &&
+            $error->details[1]['otherEntry'] === 'netflix.co.uk',
+            'Overlap details must identify both British entries and the competing Netflix rules.');
+    }
 
     $chinaService = ['china' => array_replace($service, ['id' => 'china', 'domains' => $china])];
     rejectRouting(fn () => SmartRouting::checkOverlap($chinaService, '', ['example.cn']));
@@ -598,6 +611,15 @@ namespace {
     $staticService = array_replace($service, ['id' => 'fixed', 'domains' => ['198.51.100.0/24', '2001:db8::/32']]);
     $staticServices = ['fixed' => $staticService];
     rejectRouting(fn () => SmartRouting::checkOverlap($staticServices, '', ['198.51.100.1/32']));
+    try {
+        SmartRouting::checkOverlap($staticServices, '', ['198.51.100.1/32'], 'British TV');
+        throw new RuntimeException('Expected the IP range overlap to be reported.');
+    } catch (ListOverlap $error) {
+        checkRouting($error->details[0]['kind'] === 'IP range' &&
+            $error->details[0]['entry'] === '198.51.100.1/32' &&
+            $error->details[0]['otherEntry'] === '198.51.100.0/24',
+            'IP overlap details must identify both ranges.');
+    }
     rejectRouting(fn () => SmartRouting::checkOverlap($staticServices, '', ['198.51.100.0/23']));
     rejectRouting(fn () => SmartRouting::checkOverlap($staticServices, '', ['2001:db8:ffff:ffff:ffff:ffff:ffff:ffff/128']));
     SmartRouting::checkOverlap($staticServices, '', ['198.51.101.0/24', '2001:db9::/32']);

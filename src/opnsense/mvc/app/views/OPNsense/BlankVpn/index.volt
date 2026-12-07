@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.147" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.152" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.153" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.153" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -27,6 +27,11 @@
         <div role="status" aria-live="polite" aria-atomic="true">
             <strong id="bv-message-title" hidden>Action failed</strong>
             <span id="bv-message-detail"></span>
+            <details id="bv-message-more" hidden>
+                <summary>Details</summary>
+                <ul id="bv-message-overlap"></ul>
+                <p id="bv-message-overlap-more" hidden>Showing the first 12 conflicts. Fix these entries and save again to check for more.</p>
+            </details>
         </div>
         <button id="bv-message-dismiss" type="button" aria-label="Dismiss error" hidden>×</button>
     </div>

@@ -320,45 +320,72 @@ final class SmartRouting
         return $name === $suffix || str_ends_with($name, '.' . $suffix);
     }
 
-    public static function checkOverlap(array $services, string $editedId, array $destinations): void
+    public static function checkOverlap(array $services, string $editedId, array $destinations,
+        string $editedName = 'This list'): void
     {
         $existing = [];
         $parents = [];
         $addresses = [];
+        $names = [];
         foreach ($services as $id => $service) {
             if ($id === $editedId) {
                 continue;
             }
-            foreach (self::domainEntries($service['domains']) as $domain) {
-                $domain = ltrim($domain, '.');
-                $existing[$domain] = true;
+            $otherList = (string)($service['name'] ?? 'Another list');
+            $names[(string)$id] = $otherList;
+            foreach (self::domainEntries($service['domains']) as $entry) {
+                $domain = ltrim($entry, '.');
+                // Keep one compact owner/entry string per suffix; managed feeds
+                // can contain more than 100,000 domains on small routers.
+                $detail = $id . "\0" . $entry;
+                $existing[$domain] ??= $detail;
                 foreach (self::parentDomains($domain) as $parent) {
-                    $parents[$parent] = true;
+                    $parents[$parent] ??= $detail;
                 }
             }
-            $addresses += array_fill_keys(self::addressEntries($service['domains']), true);
-        }
-        foreach (self::domainEntries($destinations) as $domain) {
-            $domain = ltrim($domain, '.');
-            if (isset($existing[$domain]) || isset($parents[$domain])) {
-                throw new DomainException('A domain overlaps another routed list.');
+            foreach (self::addressEntries($service['domains']) as $entry) {
+                $addresses[$entry] ??= (string)$id;
             }
-            foreach (self::parentDomains($domain) as $parent) {
-                if (isset($existing[$parent])) {
-                    throw new DomainException('A domain overlaps another routed list.');
+        }
+        $conflicts = [];
+        foreach (self::domainEntries($destinations) as $entry) {
+            $domain = ltrim($entry, '.');
+            $match = $existing[$domain] ?? $parents[$domain] ?? null;
+            if ($match === null) {
+                foreach (self::parentDomains($domain) as $parent) {
+                    if (isset($existing[$parent])) {
+                        $match = $existing[$parent];
+                        break;
+                    }
+                }
+            }
+            if ($match !== null) {
+                [$owner, $otherEntry] = explode("\0", $match, 2);
+                $conflicts[] = [
+                    'kind' => 'domain', 'list' => $editedName, 'entry' => $entry,
+                    'otherList' => $names[$owner] ?? 'Another list', 'otherEntry' => $otherEntry
+                ];
+                if (count($conflicts) >= 12) {
+                    break;
                 }
             }
         }
         $pending = self::addressEntries($destinations);
-        if ($pending !== [] && $addresses !== []) {
-            self::checkAddressOverlap(array_keys($addresses), $pending);
+        if (count($conflicts) < 12 && $pending !== [] && $addresses !== []) {
+            foreach (self::addressOverlaps($addresses, $names, $pending, $editedName, 12 - count($conflicts)) as $conflict) {
+                $conflicts[] = $conflict;
+            }
+        }
+        if ($conflicts !== []) {
+            throw new ListOverlap($conflicts);
         }
     }
 
-    private static function checkAddressOverlap(array $existing, array $pending): void
+    private static function addressOverlaps(array $existing, array $names, array $pending,
+        string $editedName, int $limit): array
     {
         $ranges = [];
-        foreach ([$existing, $pending] as $current => $prefixes) {
+        foreach ([array_keys($existing), $pending] as $current => $prefixes) {
             foreach ($prefixes as $network) {
                 [$ip, $prefix] = explode('/', $network);
                 $start = inet_pton($ip);
@@ -368,21 +395,35 @@ final class SmartRouting
                     $hostBits = min(8, max(0, $byte * 8 + 8 - (int)$prefix));
                     $end[$byte] = chr(ord($start[$byte]) | ((1 << $hostBits) - 1));
                 }
-                $ranges[$width][] = [$start, $end, $current];
+                $ranges[$width][] = [
+                    'start' => $start, 'end' => $end, 'side' => $current,
+                    'entry' => $network,
+                    'otherList' => $current === 0 ? ($names[$existing[$network]] ?? 'Another list') : ''
+                ];
             }
         }
+        $conflicts = [];
         foreach ($ranges as $family) {
-            usort($family, static fn (array $a, array $b): int => strcmp($a[0], $b[0]));
-            $farthest = ['', ''];
-            foreach ($family as [$start, $end, $current]) {
-                if (strcmp($start, $farthest[1 - $current]) <= 0) {
-                    throw new DomainException('An IP address or CIDR overlaps another routed list.');
+            usort($family, static fn (array $a, array $b): int => strcmp($a['start'], $b['start']));
+            $farthest = [null, null];
+            foreach ($family as $range) {
+                $side = $range['side'];
+                $other = $farthest[1 - $side];
+                if ($other !== null && strcmp($range['start'], $other['end']) <= 0) {
+                    $ours = $side === 1 ? $range : $other;
+                    $theirs = $side === 0 ? $range : $other;
+                    $conflicts[] = [
+                        'kind' => 'IP range', 'list' => $editedName, 'entry' => $ours['entry'],
+                        'otherList' => $theirs['otherList'], 'otherEntry' => $theirs['entry']
+                    ];
+                    if (count($conflicts) >= $limit) return $conflicts;
                 }
-                if (strcmp($end, $farthest[$current]) > 0) {
-                    $farthest[$current] = $end;
+                if ($farthest[$side] === null || strcmp($range['end'], $farthest[$side]['end']) > 0) {
+                    $farthest[$side] = $range;
                 }
             }
         }
+        return $conflicts;
     }
 
     private static function parentDomains(string $domain): \Generator

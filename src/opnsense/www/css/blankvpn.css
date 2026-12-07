@@ -623,6 +623,15 @@
     line-height: 1.5;
 }
 
+.blankvpn #bv-message-more {
+    margin-top: .45rem;
+}
+
+.blankvpn #bv-message-more ul {
+    margin: .4rem 0;
+    padding-inline-start: 1.4rem;
+}
+
 .blankvpn .bv-scroll {
     overflow-x: auto;
     margin-top: .85rem;

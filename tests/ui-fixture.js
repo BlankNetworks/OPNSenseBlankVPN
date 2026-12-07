@@ -12,6 +12,7 @@ let coreCheckError = false;
 let holdServiceSave = null;
 let holdServiceDashboard = null;
 let dropServiceDestinationResponse = false;
+let serviceOverlapError = false;
 let packageCoreMode = false;
 let inlineAssignError = false;
 let tailnetTraffic = 'unseen';
@@ -345,6 +346,11 @@ window.jQuery.ajax = async (request) => {
         reply.dashboard.profiles = reply.dashboard.profiles.filter(profile => profile.id !== data.id);
     }
     if (action === 'setServiceDestination') {
+        if (serviceOverlapError) {
+            serviceOverlapError = false;
+            return {ok:false, error:'A Multi-Path entry overlaps another routed list. Open Details to see the conflict.',
+                overlap:[{kind:'domain', list:'British TV', entry:'.uk', otherList:'Netflix', otherEntry:'netflix.co.uk'}]};
+        }
         reply.dashboard.services.find(x => x.id === data.id).profile = data.profile;
         if (dropServiceDestinationResponse) {
             dropServiceDestinationResponse = false;
@@ -2207,6 +2213,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     const chinaDestination = chinaRow.cells[1].querySelector('select');
     chinaDestination.value = 'vpn1';
     chinaDestination.dispatchEvent(new Event('change'));
+    serviceOverlapError = true;
+    chinaRow.cells[1].querySelector('form button').click();
+    await wait();
+    assert(!bv('message-more').hidden && !bv('message-more').open &&
+        bv('message-overlap').textContent.includes('British TV entry .uk overlaps Netflix entry netflix.co.uk'),
+        'A rejected Multi-Path save must offer specific conflict details without changing the saved route.');
+    bv('message-more').querySelector('summary').click();
+    assert(bv('message-more').open, 'The overlap Details control must open.');
     chinaRow.cells[1].querySelector('form button').click();
     await wait();
     assert(requests.some(request => request.action === 'setServiceDestination' && request.data.id === '030a8fd7-4a18-4a2b-9b82-a4e67c397102' &&

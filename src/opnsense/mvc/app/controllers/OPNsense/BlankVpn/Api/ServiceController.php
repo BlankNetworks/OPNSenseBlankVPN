@@ -15,6 +15,7 @@ use OPNsense\BlankVpn\Diagnostics;
 use OPNsense\BlankVpn\Firewall;
 use OPNsense\BlankVpn\Ivpn;
 use OPNsense\BlankVpn\Language;
+use OPNsense\BlankVpn\ListOverlap;
 use OPNsense\BlankVpn\Mullvad;
 use OPNsense\BlankVpn\MullvadRecovery;
 use OPNsense\BlankVpn\MystVpn;
@@ -3000,7 +3001,8 @@ class ServiceController extends ApiControllerBase
                 $bypass = $profileId === SmartRouting::BYPASS;
                 $sameMode = array_filter(SmartRouting::boundServices($services), static fn (array $service): bool =>
                     ($service['profile'] === SmartRouting::BYPASS) === $bypass);
-                SmartRouting::checkOverlap($sameMode, $id, $domains);
+                SmartRouting::checkOverlap($sameMode, $id, $domains,
+                    $name ?? (string)($previous['name'] ?? 'This list'));
                 if (!$bypass) {
                     $profileId = $this->resolveProxyChoice($model, $profileId);
                     $profile = Policy::routes($model)[$profileId] ?? [];
@@ -3095,7 +3097,8 @@ class ServiceController extends ApiControllerBase
             ($service['profile'] ?? '') !== '' &&
             (($service['profile'] === SmartRouting::BYPASS) === $bypass));
         foreach (['local', 'tailscale'] as $scope) {
-            SmartRouting::checkOverlap(SmartRouting::forScope($others, $scope), $id, $destinations);
+            SmartRouting::checkOverlap(SmartRouting::forScope($others, $scope), $id, $destinations,
+                (string)($managed['name'] ?? 'This list'));
         }
     }
 
@@ -3439,6 +3442,8 @@ class ServiceController extends ApiControllerBase
                 throw new \DomainException('This build requires standard OPNsense WebGUI mode for management actions.');
             }
             return ['ok' => true] + $work();
+        } catch (ListOverlap $error) {
+            return ['ok' => false, 'error' => $error->getMessage(), 'overlap' => $error->details];
         } catch (\DomainException | \InvalidArgumentException $error) {
             return ['ok' => false, 'error' => $error->getMessage()];
         } catch (\RuntimeException $error) {

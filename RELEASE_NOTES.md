@@ -1,3 +1,7 @@
+## 0.8.153
+
+- Show the exact conflicting domains or IP ranges and both list names under **Details** when a Multi-Path save is rejected. Preserve existing routes until the overlap is resolved.
+
 ## 0.8.152
 
 - Keep China Rules, Youtube + (TV & Music), and Netflix in fixed order with their own names, counts, details, and update actions, even when saved names are stale. Refresh the dashboard asset URL so browsers load the corrected page.
