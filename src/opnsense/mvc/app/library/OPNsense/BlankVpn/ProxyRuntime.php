@@ -422,7 +422,13 @@ final class ProxyRuntime
             $route = self::activeTestRoute($id, self::routes(new BlankVpn()), self::lastStatus()['active']);
         }
         if ($route !== null && self::ready($route)) {
-            $result = self::testSocks($route['socksPort'], $node);
+            $result = self::testSocks($route['socksPort'], $node, 3000, false);
+            if (!$result['reachable']) {
+                // A newly selected live exit can have a bound SOCKS listener
+                // before its upstream DNS and TLS path is ready.
+                usleep(250000);
+                $result = self::testSocks($route['socksPort'], $node);
+            }
             if (!$result['reachable']) {
                 syslog(LOG_NOTICE, 'Blank VPN live proxy test (' . $node['core'] . '): ' . $result['detail']);
             }
