@@ -1439,7 +1439,7 @@
                             return {...result, message: result.applied ? 'Device routing applied.'
                                 : result.message || 'Device routing saved. Enable device routing to apply it.'};
                         }, 'Device routing saved.', savedDraft,
-                        () => recoverAssignmentSave(payload, savedDraft));
+                        () => recoverAssignmentSave(payload, savedDraft), true);
                     }, 'Save routing for ' + name);
                     save.classList.replace('btn-default', 'btn-primary');
                     const cancel = button('Cancel', () => {
@@ -4023,7 +4023,7 @@
                 state.editing = null;
             };
             void mutate(event.submitter, () => api('assign', payload), 'Device assignment saved.', savedDraft,
-                () => recoverAssignmentSave(payload, savedDraft));
+                () => recoverAssignmentSave(payload, savedDraft), true);
         });
         byId('remove-assignment').addEventListener('click', (event) => {
             const id = state.editing?.id;
