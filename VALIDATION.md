@@ -2,9 +2,9 @@
 
 The [2026-11-28 release readiness audit](docs/RELEASE_READINESS.md) records current evidence and the checks still needed before a 1.0 release.
 
-## Default Connection and saved-route reset, pending hardware test
+## Default Connection and saved-route reset, 0.8.148
 
-The OPNsense PHP policy, signed-backup, and four-width dashboard fixtures pass for the new Local fallback rule. Source syntax checks passed on the R86S without installing the new package. The iStoreOS port passes its Python routing and control fixtures. Both implementations reset affected connection states after a saved route change and signal their verified managed DNS listeners to clear caches. This does not clear client-side app or encrypted-DNS caches. The installed R86S is still on 0.8.147; live onboarding, fallback priority, and Bypass tests remain open. The owner requested that Bypass testing wait until after implementation.
+The OPNsense PHP policy, signed-backup, and four-width dashboard fixtures pass for the new Local fallback rule. All six FreeBSD package jobs, both forwarding jobs, PHP 8.3 checks, release publication and signed repository deployment passed. A restricted pre-upgrade router/configuration backup was verified, then the R86S upgraded from 0.8.147 to 0.8.148. Installed package integrity passed; dashboard JavaScript and view hashes match the reviewed source; PF stayed enabled and Tailscale remained reachable at 100.109.125.31. The migrated Default Connection remains disabled, so existing Local device routes were not changed. The iStoreOS port passed 92 Python tests and CI browser checks, with five architecture packages and its release published. Both implementations reset affected connection states after a saved route change and signal their verified managed DNS listeners to clear caches. This does not clear client-side app or encrypted-DNS caches. Live onboarding, fallback priority, and Bypass tests remain open. The owner requested that Bypass testing wait until after implementation. [OPNsense CI](https://github.com/BlankNetworks/OPNSenseBlankVPN/actions/runs/47746831985) · [iStoreOS CI](https://github.com/BlankNetworks/BlankiStoreOS/actions/runs/47747137266)
 
 ## Exit Node Settings, 2026-12-06
 
