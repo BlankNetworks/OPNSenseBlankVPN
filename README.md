@@ -10,6 +10,8 @@ The custom list presets are **Hulu** and **WhatsApp**. WeChat is covered by Chin
 
 If saving a Multi-Path destination reports an overlap, open **Details** in the error. It names the entry you tried to route, the other list, and its matching entry. Narrow a broad suffix such as `.uk` if it claims a site that belongs to another routed list; the rejected save leaves existing routes unchanged.
 
+**Checking a service route:** A saved Multi-Path domain or IP is routed when its current destination address matches that service's learned or explicit address set. The client must use DNS visible to the router for domain learning; cached or encrypted DNS can leave an address unknown. Follow any CNAME chain to its final hostname and add that exact hostname if the resolved IP is missing from the service. Check the actual connection's selected route as well as the exit IP. Local and Tailscale assignments use the same saved service when it is scoped to both. The [British TV live test](VALIDATION.md#british-tv-multi-path-live-routing-2026-12-07) shows this check; it does not guarantee that every streaming provider accepts an exit.
+
 [English](README.md) · [简体中文](README.zh-CN.md) · [Detailed setup](#install-or-upgrade) · [Screenshots](#screenshots) · [Routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md)
 
 ## Install by SSH
