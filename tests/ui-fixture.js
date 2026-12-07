@@ -2212,7 +2212,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(requests.some(request => request.action === 'setServiceDestination' && request.data.id === '030a8fd7-4a18-4a2b-9b82-a4e67c397102' &&
         request.data.profile === 'vpn1') && reply.dashboard.services.find(service => service.id === '030a8fd7-4a18-4a2b-9b82-a4e67c397102').profile === 'vpn1',
         'A China list can be assigned after Get Rules completes.');
-    const youtubeRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('YouTube'));
+    const youtubeRow = [...bv('service-list').rows].find(row => row.cells[0].firstChild.textContent === 'YouTube');
     youtubeRow.querySelector('[aria-label="Test server for YouTube"]').click();
     await wait();
     assert(requests.some(x => x.action === 'testExit' && x.data.id === 'vpn1') &&
@@ -2254,7 +2254,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     reply.dashboard.settings.networkRouting.lan = {gateway:null, outage:true, statusKnown:true, blockedServices:0};
     bv('refresh').click();
     await wait();
-    const youtubeServiceRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('YouTube'));
+    const youtubeServiceRow = [...bv('service-list').rows].find(row => row.cells[0].firstChild.textContent === 'YouTube');
     assert(bv('current-routing').textContent.includes('Base server unavailable · Default traffic blocked') &&
         youtubeServiceRow.cells[1].textContent.includes('Canada') &&
         youtubeServiceRow.cells[2].textContent.includes('Local / Tailscale · Active') &&
