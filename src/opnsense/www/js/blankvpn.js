@@ -2292,9 +2292,12 @@
                 empty(body, 'No saved lists.', 4);
             } else {
                 body.replaceChildren();
-                const managedOrder = (service) => !service.managed ? 3
-                    : service.name === 'China Rules' ? 0
-                    : service.name === 'Youtube + (TV & Music)' ? 1 : 2;
+                const managedLists = {
+                    '030a8fd7-4a18-4a2b-9b82-a4e67c397102': {order: 0, name: 'China Rules'},
+                    'b8d4493f-1cf5-486d-92c5-c365ea3c7b13': {order: 1, name: 'Youtube + (TV & Music)'},
+                    'c86dbf82-a3ed-431d-a166-7c61f5dfa451': {order: 2, name: 'Netflix'}
+                };
+                const managedOrder = (service) => managedLists[service.id]?.order ?? 3;
                 const orderedServices = [...state.services].sort((left, right) =>
                     managedOrder(left) - managedOrder(right));
                 if (pending) orderedServices.splice(orderedServices.findIndex((item) => managedOrder(item) === 3) < 0
@@ -2320,9 +2323,9 @@
                     const group = state.groups.find((item) => item.id === saved);
                     const pingTargets = group ? group.members : saved ? [saved] : [];
                     const pingSignature = pingTargets.join('\0');
-                    const serviceName = service.name;
-                    const isYoutube = service.managed && serviceName === 'Youtube + (TV & Music)';
-                    const isNetflix = serviceName === 'Netflix' && service.managed;
+                    const serviceName = managedLists[service.id]?.name || service.name;
+                    const isYoutube = service.id === 'b8d4493f-1cf5-486d-92c5-c365ea3c7b13';
+                    const isNetflix = service.id === 'c86dbf82-a3ed-431d-a166-7c61f5dfa451';
                     const china = isYoutube ? (state.youtubeRules || {available: false})
                         : isNetflix ? (state.netflixRules || {available: false})
                             : (state.chinaRules || {available: false});
@@ -2341,7 +2344,7 @@
                         download.href = '#';
                         download.className = 'bv-service-link';
                         download.textContent = 'Download';
-                        download.setAttribute('aria-label', 'Download ' + service.name + ' list');
+                        download.setAttribute('aria-label', 'Download ' + serviceName + ' list');
                         download.addEventListener('click', async (event) => {
                             event.preventDefault();
                             if (download.getAttribute('aria-busy') === 'true') return;
@@ -2350,7 +2353,7 @@
                             try {
                                 const current = service.stored || service.managed
                                     ? (await api('serviceEntries', {id: service.id})).domains : entries;
-                                downloadEntries(service.name, current);
+                                downloadEntries(serviceName, current);
                             } catch (error) {
                                 notice(errorMessage(error, 'The list could not be downloaded.'), 'danger');
                             } finally {

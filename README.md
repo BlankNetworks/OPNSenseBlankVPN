@@ -2,7 +2,9 @@
 
 Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, Tor, or proxy servers. Choose an exit, assign it in Local Network or Tailscale Network, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
 
-Multi-Path includes three fixed services at the top: **China Rules**, **Youtube + (TV & Music)**, and **Netflix**, in that order. Set a destination for each, then use **Test**, **Update**, **Download**, or **Details** on its row. YouTube includes the previous preset domains and 34,257 user supplied public IP ranges. Netflix includes 243 domains and 40 public IP ranges from the supplied file. Both streaming snapshots are bundled for fresh installs; all three are checksum verified and updated from this repository. The streaming lists are not official provider feeds: addresses may be shared or stale, so verify each device's actual route and do not assume an ad free result.
+Multi-Path includes three fixed services at the top: **China Rules**, **Youtube + (TV & Music)**, and **Netflix**, in that order. Each row shows its own rule count and details. Set a destination for each, then use **Test**, **Update**, **Download**, or **Details** on its row. YouTube includes the previous preset domains and 34,257 user supplied public IP ranges. Netflix includes 243 domains and 40 public IP ranges from the supplied file. Both streaming snapshots are bundled for fresh installs; all three are checksum verified and updated from this repository. The streaming lists are not official provider feeds: addresses may be shared or stale, so verify each device's actual route and do not assume an ad free result.
+
+The custom list presets are **Hulu** and **WhatsApp**. WeChat is covered by China Rules and has no separate preset. The WhatsApp preset includes `whatsapp.com`, `whatsapp.net`, and `wa.me`; Blank VPN learns current resolved IP addresses for those domains. WhatsApp shares network space with other Meta services, so no broad static Meta IP range is bundled. Calls and clients using other hostnames or direct IPs may need additional rules; verify the actual route on a client.
 
 [English](README.md) · [简体中文](README.zh-CN.md) · [Detailed setup](#install-or-upgrade) · [Screenshots](#screenshots) · [Routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md)
 
@@ -18,13 +20,13 @@ Open **VPN → Blank VPN & Proxy → Dashboard** in the OPNsense HTTPS WebGUI af
 
 ### Download packages directly
 
-Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.151) has the verified manual install commands. The SSH installer above makes this choice automatically.
+Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.152) has the verified manual install commands. The SSH installer above makes this choice automatically.
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
-| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-aarch64.pkg.sha256) |
-| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-26.1-aarch64.pkg.sha256) |
-| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-25.7-aarch64.pkg.sha256) |
+| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-25.7-aarch64.pkg.sha256) |
 
 ## Compatibility
 
@@ -64,10 +66,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.151** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.152** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.151.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.151/scripts/install.sh && sha256 -c 5619594854380f107fadbcf46a2460c770d82c8c530254873300c0662120e7bc /tmp/blankvpn-install-0.8.151.sh && sh /tmp/blankvpn-install-0.8.151.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.152.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.152/scripts/install.sh && sha256 -c 0b95da5f8d1890a135c95f335942568626cb5a22350e44face983c3414dfaab4 /tmp/blankvpn-install-0.8.152.sh && sh /tmp/blankvpn-install-0.8.152.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -76,7 +78,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.151 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.151), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.152 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.152), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -365,7 +367,7 @@ Saving a device route, Default Connection, or Multi-Path list change resets affe
 
 Check **Follow DHCP reservation by MAC** on a LAN rule to follow that device’s unique IPv4 reservation on its Ethernet port or VLAN. If you change the reservation, renew the lease. Blank VPN follows the new address during maintenance and resets affected connections. With Kill Switch on, a missing or conflicting reservation blocks public IPv4 on that interface until the identity is confirmed. PF still matches IP addresses; a DHCP MAC reservation does not authenticate the sender or prevent MAC spoofing. Keep the client on OPNsense-managed DHCP with a stable MAC. For protection independent of the client’s IPv4 address, use Whole-Network coverage on its LAN or VLAN.
 
-You can run multiple provider exits together, with up to 32 VPN profiles and eight active proxy exits. A phone can use Mullvad, a TV ExpressVPN, a tablet a proxy, and a Mac NordVPN. With Multi-Path, select a different exit for each service, such as a Japan exit for Netflix, a USA exit for Hulu, and a China exit for WeChat. Each service uses the domains you enter. Presets are starting lists that you can edit.
+You can run multiple provider exits together, with up to 32 VPN profiles and eight active proxy exits. A phone can use Mullvad, a TV ExpressVPN, a tablet a proxy, and a Mac NordVPN. With Multi-Path, select a different exit for each service, such as a Japan exit for Netflix, a USA exit for Hulu, and a China exit for China Rules. Fixed lists have their own managed rules. Hulu and WhatsApp are editable starting presets for custom lists.
 
 Use **Test** beside an active device rule with a base server. The **Ping** column shows the time measured by an HTTPS probe from OPNsense through that server. Click the time to see whether the router observed traffic in both directions from the device. Open a fresh page on the device before running the check.
 

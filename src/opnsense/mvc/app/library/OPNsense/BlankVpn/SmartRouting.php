@@ -32,7 +32,7 @@ final class SmartRouting
     private const MAX_CACHE_BYTES = 262144;
     public const PRESETS = [
         'Hulu' => ['hulu.com', 'hulustream.com', 'huluim.com'],
-        'WeChat' => ['wechat.com', 'weixin.qq.com']
+        'WhatsApp' => ['whatsapp.com', 'whatsapp.net', 'wa.me']
     ];
 
     public static function services(BlankVpn $model): array

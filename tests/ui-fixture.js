@@ -58,7 +58,8 @@ const reply = {
             openvpn:{name:'OpenVPN'}},
         providerAccounts: {pia:false,azire:true},
         proxyCores: {mihomo:true,tun2socks:true,xray:true,"sing-box":true},
-        servicePresets: {Example:['example.com','*.example.net']},
+        servicePresets: {Hulu:['hulu.com','hulustream.com','huluim.com'],
+            WhatsApp:['whatsapp.com','whatsapp.net','wa.me']},
         settings: {dashboardAddresses:{lan:'10.0.0.1',tailnet:'100.101.102.103'},dashboardMagicDns:'opnsense.tailnet.ts.net',enabled:false, interfaces:['lan','opt2'], availableInterfaces:[{id:'opt1', name:'VLAN 2', device:'vlan02'},
             {id:'opt2', name:'LAN 6', device:'igc5'}, {id:'lan', name:'LAN 1', device:'igc0'}],
             tailscaleInterfaces:['opt2'], tailscaleInstalled:true, tailscaleExitAdvertised:true, strictInterfaces:[], localNetworks:[],
@@ -227,7 +228,7 @@ window.jQuery.ajax = async (request) => {
             geoNetworks:900, unsupportedGeoRules:12, exactGeoDomains:4, regexSuffixDomains:8, matcherMode:'shadow',
             updated:1794792807, nextUpdateAt:1795200000,
             sources:[{url:'https://rules.example.test/domains.txt', entries:12000}]};
-        const china = reply.dashboard.services.find(service => service.id === 'china');
+        const china = reply.dashboard.services.find(service => service.id === '030a8fd7-4a18-4a2b-9b82-a4e67c397102');
         if (china) Object.assign(china, {domains:['china.example'], entryCount:1});
         return {ok:true, chinaRules:structuredClone(reply.dashboard.chinaRules)};
     }
@@ -2145,7 +2146,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         profile:'vpn1', routing:{lan:{gateway:'wg1'}}},
     {id:'unavailable-demo', name:'Unavailable route', domains:['example.net'], profile:'vpn1',
         routing:{lan:{guard:true, gateway:null}}},
-    {id:'china', name:'China Rules', managed:true, domains:[], entryCount:0, profile:'', scope:'both'});
+    {id:'c86dbf82-a3ed-431d-a166-7c61f5dfa451', name:'China Rules', managed:true, domains:[], entryCount:0, profile:'', scope:'both'},
+    {id:'b8d4493f-1cf5-486d-92c5-c365ea3c7b13', name:'China Rules', managed:true, domains:[], entryCount:0, profile:'', scope:'both'},
+    {id:'030a8fd7-4a18-4a2b-9b82-a4e67c397102', name:'China Rules', managed:true, domains:[], entryCount:0, profile:'', scope:'both'});
+    reply.dashboard.youtubeRules = {available:true, domains:8, ipv4:17205, ipv6:17052, updated:1794792807};
+    reply.dashboard.netflixRules = {available:true, domains:243, ipv4:25, ipv6:15, updated:1794792807};
     bv('refresh').click();
     await wait();
     const effectiveRow = bv('device-list').querySelector('[aria-label="Edit Renamed LAN device"]').closest('tr');
@@ -2163,6 +2168,18 @@ document.addEventListener('DOMContentLoaded', async () => {
         'Multi-Path must always show its fixed Local / Tailscale routing scope.');
     assert(bv('service-list').rows[0].cells[0].textContent.includes('China Rules'),
         'The built-in China Rules list must stay above saved custom Multi-Path lists.');
+    assert([...bv('service-list').rows].slice(0, 3).map(row => row.cells[0].firstChild.textContent).join('|') ===
+        'China Rules|Youtube + (TV & Music)|Netflix' &&
+        bv('service-list').rows[1].cells[0].textContent.includes('entries') &&
+        bv('service-list').rows[2].cells[0].textContent.includes('283 entries') &&
+        bv('service-list').rows[1].querySelector('.bv-china-details').textContent.includes('8 domains') &&
+        bv('service-list').rows[1].querySelector('.bv-china-details').textContent.includes('YouTube list') &&
+        bv('service-list').rows[2].querySelector('.bv-china-details').textContent.includes('Netflix list') &&
+        bv('service-list').rows[1].querySelector('[aria-label="Update Youtube + (TV & Music)"]') &&
+        bv('service-list').rows[2].querySelector('[aria-label="Update Netflix"]'),
+        'Managed Multi-Path rows must keep their own titles, counts, and details even if saved names are stale.');
+    assert([...bv('service-preset').options].map(option => option.textContent).join('|') ===
+        'Custom list|Hulu|WhatsApp', 'Only Hulu and WhatsApp should be editable presets.');
     let chinaRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('China Rules'));
     const getChinaRules = chinaRow.querySelector('[aria-label="Update China Rules"]');
     assert(chinaRow.cells[0].textContent.includes('Update required') && getChinaRules.textContent === 'Get Rules',
@@ -2191,8 +2208,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     chinaDestination.dispatchEvent(new Event('change'));
     chinaRow.cells[1].querySelector('form button').click();
     await wait();
-    assert(requests.some(request => request.action === 'setServiceDestination' && request.data.id === 'china' &&
-        request.data.profile === 'vpn1') && reply.dashboard.services.find(service => service.id === 'china').profile === 'vpn1',
+    assert(requests.some(request => request.action === 'setServiceDestination' && request.data.id === '030a8fd7-4a18-4a2b-9b82-a4e67c397102' &&
+        request.data.profile === 'vpn1') && reply.dashboard.services.find(service => service.id === '030a8fd7-4a18-4a2b-9b82-a4e67c397102').profile === 'vpn1',
         'A China list can be assigned after Get Rules completes.');
     const youtubeRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('YouTube'));
     youtubeRow.querySelector('[aria-label="Test server for YouTube"]').click();

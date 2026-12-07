@@ -6,6 +6,8 @@ Multi-Path 顶部依次固定显示 **China Rules**、**Youtube + (TV & Music)**
 
 [简体中文](README.zh-CN.md) · [English](README.md) · [源代码与版本](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases)
 
+自定义列表预设仅有 **Hulu** 和 **WhatsApp**；WeChat 已由 China Rules 覆盖。WhatsApp 预设包含 `whatsapp.com`、`whatsapp.net` 和 `wa.me`，Blank VPN 会学习这些域名当前解析得到的 IP。WhatsApp 与其他 Meta 服务共用网段，因此不内置宽泛的静态 Meta IP 网段。使用其他域名或直接 IP 的通话及客户端可能需要补充规则，请在客户端核实实际路由。
+
 ## 通过 SSH 安装或升级
 
 先在 OPNsense 的 **System → Configuration → Backups** 保存配置。将下方 `root@ROUTER` 换成路由器的 SSH 地址，然后在**自己的电脑**上运行：
@@ -20,13 +22,13 @@ ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubuser
 
 ### 直接下载安装包
 
-在路由器上运行 `opnsense-version -a` 和 `pkg config ABI`，再选择**同一版本和架构**的文件。手动安装时还需下载对应的 SHA-256 文件，并按照[该版本的安装说明](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.151)验证文件。上面的 SSH 安装程序会自动完成选择和校验。
+在路由器上运行 `opnsense-version -a` 和 `pkg config ABI`，再选择**同一版本和架构**的文件。手动安装时还需下载对应的 SHA-256 文件，并按照[该版本的安装说明](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.152)验证文件。上面的 SSH 安装程序会自动完成选择和校验。
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
-| 26.7 / FreeBSD 15 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-aarch64.pkg.sha256) |
-| 26.1 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-26.1-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-26.1-aarch64.pkg.sha256) |
-| 25.7 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-25.7-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.151/os-blank-vpn-0.8.151-25.7-aarch64.pkg.sha256) |
+| 26.7 / FreeBSD 15 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-26.1-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-25.7-amd64.pkg.sha256) | [安装包](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.152/os-blank-vpn-0.8.152-25.7-aarch64.pkg.sha256) |
 
 OPNsense 官方主要提供 x86-64 镜像。ARM64 需要兼容的社区 OPNsense 镜像，以及可提供相应依赖的 OPNsense 软件源。25.7 和 26.1 的安装包已通过自动化兼容性检查，但这些旧版本的 VPN、DNS 和 Kill Switch 功能仍需在实体路由器上进一步验证。不要把 ARM64 安装包用于 Linux、OpenWrt 或 32 位 ARM。
 

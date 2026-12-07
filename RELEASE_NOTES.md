@@ -1,3 +1,8 @@
+## 0.8.152
+
+- Keep China Rules, Youtube + (TV & Music), and Netflix in fixed order with their own names, counts, details, and update actions, even when saved names are stale. Refresh the dashboard asset URL so browsers load the corrected page.
+- Keep Hulu as an editable preset, replace the redundant WeChat preset with WhatsApp domains, and document how current IPs are learned without routing broad shared Meta ranges.
+
 ## 0.8.151
 
 - Keep the new PF exclusion prefixes out of the **learned addresses** count. That count now reflects DNS-learned destinations instead of showing the 34,297 static YouTube and Netflix exclusions as learned China Rules entries.
