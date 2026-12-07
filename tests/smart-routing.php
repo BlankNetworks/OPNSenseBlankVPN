@@ -999,8 +999,8 @@ namespace {
     $managedBypassData = $GLOBALS['policyFiles'][$managedBypassTable] ?? '';
     checkRouting($managedExclusions === ['198.51.100.0/24', '203.0.113.0/24'] &&
         isset($withManagedBypass->tables[$managedBypassTable]) &&
-        str_contains($managedBypassData, "! 198.51.100.0/24\n") &&
-        str_contains($managedBypassData, "! 203.0.113.0/24\n"),
+        str_contains($managedBypassData, "!198.51.100.0/24\n") &&
+        str_contains($managedBypassData, "!203.0.113.0/24\n"),
         'Managed streaming destinations must be excluded from broad direct Bypass tables.');
     $wholeFallback = new Plugin();
     $network->invoke(null, $wholeFallback, $networkSettings + ['networkKillSwitch' => false],

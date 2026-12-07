@@ -107,6 +107,7 @@ jobs:
             sh tests/freebsd-wireguard-forwarding.sh --isolated-vm
             sh tests/freebsd-shared-mullvad-key.sh --isolated-vm
             sh tests/freebsd-kill-switch.sh --isolated-vm
+            sh tests/freebsd-pf-table-negation.sh
 
   packages:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main' && contains(github.event.head_commit.message, '[publish release]')

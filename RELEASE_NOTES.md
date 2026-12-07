@@ -1,3 +1,8 @@
+## 0.8.150
+
+- Correct PF table-file syntax for managed streaming exclusions. The 0.8.149 package could save the three fixed Multi-Path lists but could not reload its firewall policy on FreeBSD. Upgrade to 0.8.150 before using those routes.
+- Validate the exclusion file format with FreeBSD's PF parser in the release checks.
+
 ## 0.8.149
 
 - Add fixed **Youtube + (TV & Music)** and **Netflix** services after China Rules. YouTube carries its eight existing domains and 34,257 public IPv4/IPv6 CIDRs. Netflix carries 243 domains and 40 public CIDRs, including the eight existing preset domains. Remove both from the custom list presets.

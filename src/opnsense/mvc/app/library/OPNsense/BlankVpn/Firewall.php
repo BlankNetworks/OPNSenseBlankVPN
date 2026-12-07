@@ -410,7 +410,8 @@ final class Firewall
         // PF chooses the narrowest table entry. Negated YouTube prefixes keep a
         // broad China bypass range from taking priority over an assigned route.
         $excluded = SmartRouting::managedForwardExclusions($forward);
-        $negated = array_map(static fn (string $cidr): string => '! ' . $cidr, $excluded);
+        // PF table files require the negation marker to touch the address.
+        $negated = array_map(static fn (string $cidr): string => '!' . $cidr, $excluded);
         $tables = [];
         if (SmartRouting::hasDomains($entries)) {
             $tables['learned'] = SmartRouting::bypassTable($bypass, $excluded);
