@@ -83,7 +83,9 @@ final class RoutingBackup
             $node = $model->services->service->add($row['id']);
             $node->name = $row['name'];
             $node->domains = $row['id'] === ChinaRules::ID && $row['domains'] === [ChinaRules::MARKER]
-                ? ChinaRules::MARKER : SmartRouting::storeDestinations($row['domains']);
+                ? ChinaRules::MARKER : ($row['id'] === YouTubeRules::ID && $row['domains'] === [YouTubeRules::MARKER]
+                    ? YouTubeRules::MARKER : ($row['id'] === NetflixRules::ID && $row['domains'] === [NetflixRules::MARKER]
+                        ? NetflixRules::MARKER : SmartRouting::storeDestinations($row['domains'])));
             $node->profile = $row['profile'];
             $node->scope = 'both';
         }
@@ -261,7 +263,11 @@ final class RoutingBackup
         $services = array_values(array_map(static function (array $service): array {
             unset($service['stored']);
             if (!empty($service['managed'])) {
-                $service['domains'] = [ChinaRules::MARKER];
+                $service['domains'] = [match ($service['id']) {
+                    YouTubeRules::ID => YouTubeRules::MARKER,
+                    NetflixRules::ID => NetflixRules::MARKER,
+                    default => ChinaRules::MARKER,
+                }];
                 unset($service['managed'], $service['entryCount']);
             }
             return $service;
@@ -559,16 +565,25 @@ final class RoutingBackup
                 throw new DomainException('The backup contains an invalid Multi-Path domain list.');
             }
             $managedChina = ($row['id'] ?? '') === ChinaRules::ID && $domains === [ChinaRules::MARKER];
+            $managedYouTube = ($row['id'] ?? '') === YouTubeRules::ID && $domains === [YouTubeRules::MARKER];
+            $managedNetflix = ($row['id'] ?? '') === NetflixRules::ID && $domains === [NetflixRules::MARKER];
             if ($managedChina && !empty(ChinaRules::status()['available'])) {
                 $domains = ChinaRules::destinations();
+            } elseif ($managedYouTube && !empty(YouTubeRules::status()['available'])) {
+                $domains = YouTubeRules::destinations();
+            } elseif ($managedNetflix && !empty(NetflixRules::status()['available'])) {
+                $domains = NetflixRules::destinations();
             }
             foreach ($domains as $domain) {
                 self::text($domain, 254);
             }
-            if (!$managedChina && SmartRouting::destinations(implode(',', $domains)) !== $domains) {
+            if (!$managedChina && !$managedYouTube && !$managedNetflix &&
+                SmartRouting::destinations(implode(',', $domains)) !== $domains) {
                 throw new DomainException('The backup contains an improperly formatted Multi-Path domain list.');
             }
-            if ($profile !== '' && (!$managedChina || $domains !== [ChinaRules::MARKER])) {
+            if ($profile !== '' && (!$managedChina || $domains !== [ChinaRules::MARKER]) &&
+                (!$managedYouTube || $domains !== [YouTubeRules::MARKER]) &&
+                (!$managedNetflix || $domains !== [NetflixRules::MARKER])) {
                 $sameMode = $profile === SmartRouting::BYPASS ? $bypass : $forward;
                 SmartRouting::checkOverlap($sameMode, '', $domains);
                 if ($profile === SmartRouting::BYPASS) {

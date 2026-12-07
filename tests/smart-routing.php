@@ -217,7 +217,7 @@ namespace {
     use OPNsense\BlankVpn\SmartRouting;
     use OPNsense\Firewall\Plugin;
 
-    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
+    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'YouTubeRules', 'NetflixRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
         require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/' . $file . '.php';
     }
 
@@ -943,7 +943,7 @@ namespace {
     $compileBypass = new ReflectionMethod(Firewall::class, 'registerBypass');
     $withBypass = new Plugin();
     $network->invoke(null, $withBypass, $withoutKill, $interfaces, $profiles, [], $wan, true);
-    $compileBypass->invoke(null, $withBypass, $withoutKill, $interfaces, $bypassList, $wan, [], new Diagnostics());
+    $compileBypass->invoke(null, $withBypass, $withoutKill, $interfaces, $bypassList, [], $wan, [], new Diagnostics());
     $tag = $withBypass->rules[Policy::marker('bypass_default', 'lan:inet')];
     $directMarker = Policy::marker('bypass', 'lan:inet:learned');
     $directGuard = Policy::marker('bypass_guard', 'lan:inet:learned');
@@ -970,7 +970,7 @@ namespace {
     $withKill = array_replace($networkSettings, ['networkKillSwitch' => true]);
     $network->invoke(null, $withBypassDown, $withKill, $interfaces, $profiles,
         ['jp' => ['reachable' => false]], $wan, true);
-    $compileBypass->invoke(null, $withBypassDown, $withKill, $interfaces, $bypassList, $wan, [], new Diagnostics());
+    $compileBypass->invoke(null, $withBypassDown, $withKill, $interfaces, $bypassList, [], $wan, [], new Diagnostics());
     checkRouting(!isset($withBypassDown->rules[$directMarker]) &&
         isset($withBypassDown->rules[$networkOutage], $withBypassDown->rules[$networkOutage6]) &&
         array_column($withBypassDown->dns, 'local-port') === array_fill(0, 2, (string)Resolver::LOCAL_PORT),
@@ -978,13 +978,30 @@ namespace {
     $mixedBypass = ['china' => array_replace($bypassList['china'], ['domains' => ['.cn', '198.51.100.0/24']])];
     $withMixedBypass = new Plugin();
     $compileBypass->invoke(null, $withMixedBypass, $withoutKill, $interfaces, $mixedBypass,
-        ['inet' => $wan['inet']], [], new Diagnostics());
+        [], ['inet' => $wan['inet']], [], new Diagnostics());
     $fixedDirect = $withMixedBypass->rules[Policy::marker('bypass', 'lan:inet:static')];
     $ipv6Guard = $withMixedBypass->rules[Policy::marker('bypass_guard', 'lan:inet6:learned')];
     checkRouting($fixedDirect['to'] === '<' . SmartRouting::bypassAddressTable($mixedBypass) . '>' &&
         $withMixedBypass->rules[$directMarker]['to'] === '<' . $bypassTable . '>' &&
         $ipv6Guard['type'] === 'block' && !isset($withMixedBypass->rules[Policy::marker('bypass', 'lan:inet6:learned')]),
         'Bypass accepts both CIDR and learned addresses and blocks its matches if no native gateway exists.');
+    $managedForward = [
+        \OPNsense\BlankVpn\YouTubeRules::ID => ['id' => \OPNsense\BlankVpn\YouTubeRules::ID,
+            'profile' => 'jp', 'domains' => ['198.51.100.0/24']],
+        \OPNsense\BlankVpn\NetflixRules::ID => ['id' => \OPNsense\BlankVpn\NetflixRules::ID,
+            'profile' => 'jp', 'domains' => ['203.0.113.0/24']],
+    ];
+    $managedExclusions = SmartRouting::managedForwardExclusions($managedForward);
+    $withManagedBypass = new Plugin();
+    $compileBypass->invoke(null, $withManagedBypass, $withoutKill, $interfaces, $bypassList,
+        $managedForward, $wan, [], new Diagnostics());
+    $managedBypassTable = SmartRouting::bypassTable($bypassList, $managedExclusions);
+    $managedBypassData = $GLOBALS['policyFiles'][$managedBypassTable] ?? '';
+    checkRouting($managedExclusions === ['198.51.100.0/24', '203.0.113.0/24'] &&
+        isset($withManagedBypass->tables[$managedBypassTable]) &&
+        str_contains($managedBypassData, "! 198.51.100.0/24\n") &&
+        str_contains($managedBypassData, "! 203.0.113.0/24\n"),
+        'Managed streaming destinations must be excluded from broad direct Bypass tables.');
     $wholeFallback = new Plugin();
     $network->invoke(null, $wholeFallback, $networkSettings + ['networkKillSwitch' => false],
         $interfaces, $profiles, ['jp' => ['reachable' => false]], $wan);
@@ -1049,7 +1066,7 @@ namespace {
         $settings = array_replace($combinedNetwork, ['networkKillSwitch' => $kill]);
         $network->invoke(null, $plan, $settings, $interfaces, $combinedProfiles, $health, $wanRoutes, !$kill);
         $compileSmart->invoke(null, $plan, $settings, $interfaces, $overrides ?? $services, $combinedProfiles, $health);
-        $compileBypass->invoke(null, $plan, $settings, $interfaces, $bypassList, $wanRoutes, [], new Diagnostics());
+        $compileBypass->invoke(null, $plan, $settings, $interfaces, $bypassList, [], $wanRoutes, [], new Diagnostics());
         return $plan;
     };
     $combined = $compileCombined([], $wan);

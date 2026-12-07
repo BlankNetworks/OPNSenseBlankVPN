@@ -460,7 +460,7 @@ final class Resolver
                     $direct = array_map(static fn (string $server): string => 'server=' . $server, $wanUpstreams);
                     $wanted[$upstreamPort] = self::configuration($upstreamPort, $hostname, $host, $direct, true, true);
                 }
-                $table = SmartRouting::bypassTable([$service]);
+                $table = SmartRouting::bypassTable([$service], SmartRouting::managedForwardExclusions($services));
             } else {
                 $profile = $profiles[$service['profile']] ?? [];
                 $dnsPort = (int)($profile['dnsPort'] ?? 0);

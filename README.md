@@ -2,6 +2,8 @@
 
 Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, Tor, or proxy servers. Choose an exit, assign it in Local Network or Tailscale Network, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
 
+Multi-Path includes three fixed services at the top: **China Rules**, **Youtube + (TV & Music)**, and **Netflix**, in that order. Set a destination for each, then use **Test**, **Update**, **Download**, or **Details** on its row. YouTube includes the previous preset domains and 34,257 user supplied public IP ranges. Netflix includes 243 domains and 40 public IP ranges from the supplied file. Both streaming snapshots are bundled for fresh installs; all three are checksum verified and updated from this repository. The streaming lists are not official provider feeds: addresses may be shared or stale, so verify each device's actual route and do not assume an ad free result.
+
 [English](README.md) · [简体中文](README.zh-CN.md) · [Detailed setup](#install-or-upgrade) · [Screenshots](#screenshots) · [Routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md)
 
 ## Install by SSH
@@ -16,13 +18,13 @@ Open **VPN → Blank VPN & Proxy → Dashboard** in the OPNsense HTTPS WebGUI af
 
 ### Download packages directly
 
-Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.148) has the verified manual install commands. The SSH installer above makes this choice automatically.
+Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.149) has the verified manual install commands. The SSH installer above makes this choice automatically.
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
-| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-aarch64.pkg.sha256) |
-| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-26.1-aarch64.pkg.sha256) |
-| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-25.7-aarch64.pkg.sha256) |
+| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.149/os-blank-vpn-0.8.149-25.7-aarch64.pkg.sha256) |
 
 ## Compatibility
 
@@ -62,10 +64,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.148** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.149** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.148.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.148/scripts/install.sh && sha256 -c 323f8a67599a4994961a02b29dea25dd336b29d05286d9607b6c79fbce6dc71f /tmp/blankvpn-install-0.8.148.sh && sh /tmp/blankvpn-install-0.8.148.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.149.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.149/scripts/install.sh && sha256 -c e65546195ef3fb41ed860b4600e822e286f6bbace22666d3d6e8cfe1a7847d3c /tmp/blankvpn-install-0.8.149.sh && sh /tmp/blankvpn-install-0.8.149.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -74,7 +76,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.148 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.148), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.149 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.149), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -371,7 +373,7 @@ Use **Test** beside an active device rule with a base server. The **Ping** colum
 
 Open **Local Network** for LAN and VLAN clients, or **Tailscale Network** for peers using the OPNsense exit node. Each page has its own saved coverage, base server, and Kill Switch. **Whole-Network coverage** applies to every client on the selected local interfaces or to all peers forwarding through the exit node. Choose **Whole-Network + Multi-Path**, select a **Base server**, click **Save**, then **Enable VPN**. Every client in that scope is covered, including clients still missing from the device list. For one device or Tailscale peer, choose **Base VPN + Multi-Path** in its device rule. Set each service's exit under **Multi-Path Settings**. For example, set Chicago as the base, Korea for Netflix and Hong Kong for Disney+. Unmatched IPv4 traffic and ordinary DNS use Chicago. Connected local networks and router access are still governed by your OPNsense rules.
 
-For an iPhone using the R86S as its **Tailscale exit node**, with ordinary traffic on the R86S WAN and YouTube on a Mysterium Trinidad server, use **Multi-Path** on the iPhone’s Tailscale peer rule. In **Multi-Path Settings**, choose the **YouTube** preset and set its destination to the saved Trinidad server. Enable Tailscale routing in Blank VPN. Choose **Base VPN + Multi-Path** only when a saved VPN should carry the ordinary traffic. The iPhone must select the R86S as its Tailscale exit node and send ordinary DNS through the router; traffic that never reaches OPNsense cannot match these rules. After saving, reopen YouTube so new DNS lookups and connections receive the rule.
+For an iPhone using the R86S as its **Tailscale exit node**, with ordinary traffic on the R86S WAN and YouTube on a Mysterium Trinidad server, use **Multi-Path** on the iPhone’s Tailscale peer rule. In **Multi-Path Settings**, set the fixed **Youtube + (TV & Music)** service's destination to the saved Trinidad server. Enable Tailscale routing in Blank VPN. Choose **Base VPN + Multi-Path** only when a saved VPN should carry ordinary traffic. The iPhone must select the R86S as its Tailscale exit node and send ordinary DNS through the router; traffic that never reaches OPNsense cannot match these rules. After saving, reopen YouTube so new DNS lookups and connections receive the rule.
 
 Multi-Path without a base server uses normal internet for unmatched traffic, so its Kill Switch cannot be enabled. Choose a base server to use Multi-Path with a Kill Switch. This applies to Local and Tailscale device rules and Whole-Network coverage. Existing saved rules with a no-base Kill Switch remain protected until edited; saving one requires choosing a base server or turning the Kill Switch off.
 
@@ -387,7 +389,7 @@ The VPN and proxy paths use IPv4 egress. A Kill Switch on a LAN device also bloc
 
 To verify both paths from a client, temporarily route `api.ipify.org` to a VPN server in **Multi-Path Settings**, then open `https://api.ipify.org` in a browser or run `curl -4 https://api.ipify.org`. Compare that IP with the result from a separate IP checker such as `https://ifconfig.co/ip`, keeping that second domain out of all destination lists for the test. The first should show the selected service exit and the second should show the base exit. Use new connections and ordinary DNS, then remove the temporary list.
 
-For YouTube, choose the **YouTube** preset to include the video, image, and API hostnames, then save the desired server. Click **Ping** beside the saved list to test that server from the router; the result appears under Service and entries. Use **Download** to save the list as a text file. Reopen YouTube after refreshing the client's DNS cache. A successful server ping does not prove client routing: verify the client path with an ordinary DNS lookup and a fresh firewall state. YouTube can use multiple location signals, including device location and account settings. [YouTube location guidance](https://support.google.com/youtube/answer/16604211)
+For YouTube, set the desired exit on the fixed **Youtube + (TV & Music)** service. **Test** checks that exit from the router, **Update** pulls a verified repository snapshot, **Download** saves the domains and ranges as text, and **Details** shows counts and source limits. Reopen YouTube after refreshing the client's DNS cache. A successful exit test does not prove client routing: verify the client path with a fresh firewall state. YouTube can use multiple location signals, including device location and account settings. [YouTube location guidance](https://support.google.com/youtube/answer/16604211)
 
 ### Assign a Tailscale peer
 
@@ -470,7 +472,7 @@ To recover the complete setup, restore the OPNsense configuration through OPNsen
 - Mihomo protocol adapter, native Xray and sing-box configurations, and a FreeBSD tun2socks bridge.
 - Existing Multi-Path, per-IPv4 policies, and fail-closed firewall rules apply to proxy exits.
 
-- Multi-Path for domain suffixes, including a Netflix preset and custom services, with normal routing as the base.
+- Multi-Path for domain suffixes, including fixed Netflix and YouTube services and custom lists, with normal routing as the base.
 - Per-IPv4 kill switches on shared LANs, independent of strict VPN segment mode.
 - HTTPS-only Mullvad onboarding, account binding, recoverable registration, and native key-pair verification.
 - Scoped DNS, routing, and rollback verification. Review [VALIDATION.md](VALIDATION.md) before using the package on the primary router.

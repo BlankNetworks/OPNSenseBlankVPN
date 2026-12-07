@@ -11,7 +11,7 @@ final class SmartRouting
 {
     public const BYPASS = 'bypass';
     public const PORT = Resolver::LOCAL_PORT + 6;
-    public const MAX_SERVICES = 17;
+    public const MAX_SERVICES = 19;
     public const MAX_CUSTOM_SERVICES = 16;
     public const MAX_DOMAINS = 50000;
     public const MAX_DOMAIN_BYTES = 8388608;
@@ -31,12 +31,8 @@ final class SmartRouting
     private const MAX_CACHED_PER_TABLE = 4096;
     private const MAX_CACHE_BYTES = 262144;
     public const PRESETS = [
-        'Netflix' => ['netflix.com', 'netflix.net', 'nflxext.com', 'nflximg.com', 'nflximg.net',
-            'nflxsearch.net', 'nflxso.net', 'nflxvideo.net'],
         'Hulu' => ['hulu.com', 'hulustream.com', 'huluim.com'],
-        'WeChat' => ['wechat.com', 'weixin.qq.com'],
-        'YouTube' => ['youtube.com', 'youtu.be', 'youtube-nocookie.com', 'googlevideo.com', 'ytimg.com',
-            'youtubei.googleapis.com', 'youtube.googleapis.com', 'yt3.ggpht.com']
+        'WeChat' => ['wechat.com', 'weixin.qq.com']
     ];
 
     public static function services(BlankVpn $model): array
@@ -48,6 +44,14 @@ final class SmartRouting
                 $services[$id] = ChinaRules::service($row);
                 continue;
             }
+            if ($id === YouTubeRules::ID && ($row['domains'] ?? '') === YouTubeRules::MARKER) {
+                $services[$id] = YouTubeRules::service($row);
+                continue;
+            }
+            if ($id === NetflixRules::ID && ($row['domains'] ?? '') === NetflixRules::MARKER) {
+                $services[$id] = NetflixRules::service($row);
+                continue;
+            }
             $services[$id] = [
                 'id' => $id, 'name' => $row['name'], 'profile' => $row['profile'] ?? '',
                 'domains' => self::storedDestinations($row['domains']), 'scope' => 'both',
@@ -57,6 +61,12 @@ final class SmartRouting
         if (!isset($services[ChinaRules::ID])) {
             // A reserved ID keeps the built-in feed independent from user lists.
             $services[ChinaRules::ID] = ChinaRules::service(['profile' => '', 'scope' => 'both']);
+        }
+        if (!isset($services[YouTubeRules::ID])) {
+            $services[YouTubeRules::ID] = YouTubeRules::service(['profile' => '', 'scope' => 'both']);
+        }
+        if (!isset($services[NetflixRules::ID])) {
+            $services[NetflixRules::ID] = NetflixRules::service(['profile' => '', 'scope' => 'both']);
         }
         return $services;
     }
@@ -142,18 +152,30 @@ final class SmartRouting
         return false;
     }
 
-    public static function bypassTable(array $services): string
+    public static function bypassTable(array $services, array $excluded = []): string
     {
         $domains = [];
-        $managed = false;
+        $managed = [];
         foreach ($services as $service) {
             if (!empty($service['managed'])) {
-                $managed = true;
+                $managed[] = self::managedDigest($service);
                 continue;
             }
             array_push($domains, ...self::domainEntries($service['domains']));
         }
-        return self::tableName('bvb_', $domains, $managed ? [ChinaRules::digest()] : []);
+        return self::tableName('bvb_', $domains, [...$managed, ...$excluded]);
+    }
+
+    public static function managedForwardExclusions(array $services): array
+    {
+        $excluded = [];
+        foreach ([YouTubeRules::ID, NetflixRules::ID] as $id) {
+            $service = $services[$id] ?? null;
+            if ($service !== null && ($service['profile'] ?? '') !== '' && $service['profile'] !== self::BYPASS) {
+                array_push($excluded, ...self::addressEntries($service['domains']));
+            }
+        }
+        return array_values(array_unique($excluded));
     }
 
     public static function domains(string $input): array
@@ -218,7 +240,8 @@ final class SmartRouting
         $total = 0;
         $bytes = 0;
         foreach ($services as $service) {
-            if (!empty($service['managed']) || ($service['id'] ?? '') === ChinaRules::ID) {
+            if (!empty($service['managed']) || in_array($service['id'] ?? '',
+                [ChinaRules::ID, YouTubeRules::ID, NetflixRules::ID], true)) {
                 continue;
             }
             $total += count($service['domains']);
@@ -388,9 +411,18 @@ final class SmartRouting
     public static function table(array $service): string
     {
         if (!empty($service['managed']) && self::hasDomains($service['domains'])) {
-            return self::tableName('bvs_', [], [$service['id'], ChinaRules::digest()]);
+            return self::tableName('bvs_', [], [$service['id'], self::managedDigest($service)]);
         }
         return self::tableName('bvs_', self::domainEntries($service['domains']), [$service['id']]);
+    }
+
+    private static function managedDigest(array $service): string
+    {
+        return match ($service['id'] ?? '') {
+            YouTubeRules::ID => YouTubeRules::digest(),
+            NetflixRules::ID => NetflixRules::digest(),
+            default => ChinaRules::digest(),
+        };
     }
 
     /** Carry DNS-learned addresses forward when upgrading from exit-specific tables. */
@@ -411,7 +443,7 @@ final class SmartRouting
             }
             foreach (array_unique([...array_keys($routes), (string)$service['profile']]) as $profile) {
                 $legacy = !empty($service['managed'])
-                    ? self::tableName('bvs_', [], [$service['id'], $profile, ChinaRules::digest()])
+                    ? self::tableName('bvs_', [], [$service['id'], $profile, self::managedDigest($service)])
                     : self::tableName('bvs_', self::domainEntries($service['domains']), [$service['id'], $profile]);
                 if ($legacy === $current || empty($stats[$legacy]['count'])) {
                     continue;
@@ -430,14 +462,14 @@ final class SmartRouting
     public static function addressTable(array $service): string
     {
         if (!empty($service['managed']) && self::addressEntries($service['domains']) !== []) {
-            return self::tableName('bvi_', [], [$service['id'], (string)$service['profile'], ChinaRules::digest()]);
+            return self::tableName('bvi_', [], [$service['id'], (string)$service['profile'], self::managedDigest($service)]);
         }
         return self::tableName('bvi_', self::addressEntries($service['domains']), [$service['id'], $service['profile']]);
     }
 
-    public static function bypassAddressTable(array $services): string
+    public static function bypassAddressTable(array $services, array $excluded = []): string
     {
-        return self::tableName('bvx_', self::addressEntries(array_merge(...array_column($services, 'domains'))));
+        return self::tableName('bvx_', self::addressEntries(array_merge(...array_column($services, 'domains'))), $excluded);
     }
 
     private static function tableName(string $prefix, array $entries, array $identity = []): string
@@ -472,7 +504,7 @@ final class SmartRouting
         $lines = [];
         $bypassLists = array_filter($services, static fn (array $service): bool =>
             ($service['profile'] ?? '') === self::BYPASS);
-        $bypassTable = $bypassLists === [] ? '' : self::bypassTable($bypassLists);
+        $bypassTable = $bypassLists === [] ? '' : self::bypassTable($bypassLists, self::managedForwardExclusions($services));
         $bypassSuffixes = [];
         foreach ($bypassLists as $service) {
             foreach (self::domainEntries($service['domains']) as $domain) {
@@ -659,7 +691,8 @@ final class SmartRouting
         $forward = array_filter(self::forwardServices($settings, $services), $hasDomains);
         $bypass = array_filter(self::bypassServices($settings, $services), $hasDomains);
         $tables = array_map(self::table(...), $forward);
-        return $bypass === [] ? $tables : $tables + array_fill_keys(array_keys($bypass), self::bypassTable($bypass));
+        return $bypass === [] ? $tables : $tables + array_fill_keys(array_keys($bypass),
+            self::bypassTable($bypass, self::managedForwardExclusions($services)));
     }
 
     private static function allLearnedTables(array $settings, array $services): array

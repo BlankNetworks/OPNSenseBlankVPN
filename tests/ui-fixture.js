@@ -58,7 +58,7 @@ const reply = {
             openvpn:{name:'OpenVPN'}},
         providerAccounts: {pia:false,azire:true},
         proxyCores: {mihomo:true,tun2socks:true,xray:true,"sing-box":true},
-        servicePresets: {Netflix:['netflix.com','nflxvideo.net']},
+        servicePresets: {Example:['example.com','*.example.net']},
         settings: {dashboardAddresses:{lan:'10.0.0.1',tailnet:'100.101.102.103'},dashboardMagicDns:'opnsense.tailnet.ts.net',enabled:false, interfaces:['lan','opt2'], availableInterfaces:[{id:'opt1', name:'VLAN 2', device:'vlan02'},
             {id:'opt2', name:'LAN 6', device:'igc5'}, {id:'lan', name:'LAN 1', device:'igc0'}],
             tailscaleInterfaces:['opt2'], tailscaleInstalled:true, tailscaleExitAdvertised:true, strictInterfaces:[], localNetworks:[],
@@ -1185,21 +1185,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(['*.example.com', '*.example.*', '*.cn', '203.0.113.42/32', '198.51.100.0/24', '2001:db8::/32']
         .every(example => formatHelp.includes(example)) && formatHelp.includes('invalid'),
         'Multi-Path must show domain wildcard and IP syntax.');
-    bv('service-preset').value = 'Netflix';
+    assert(![...bv('service-preset').options].some(option => /Netflix|YouTube/i.test(option.value)),
+        'Managed YouTube and Netflix lists must not appear as custom presets.');
+    bv('service-preset').value = 'Example';
     bv('service-preset').dispatchEvent(new Event('change'));
-    assert(bv('service-domains').value === 'netflix.com\nnflxvideo.net', 'Netflix preset domains not populated');
+    assert(bv('service-domains').value === 'example.com\n*.example.net', 'Custom preset domains not populated');
     const originalProfiles = reply.dashboard.profiles;
     reply.dashboard.profiles = [];
     bv('refresh').click();
     await wait();
     const importedEntries = 'netflix.com\n*.nflxvideo.net\nnflximg.net,198.51.100.0/24\n203.0.113.5\n2001:db8::/32';
     const data = new DataTransfer();
-    data.items.add(new File([importedEntries], 'Netflix.txt'));
+    data.items.add(new File([importedEntries], 'Media.txt'));
     bv('service-file').files = data.files;
     // Headless Chrome can exhaust its virtual time budget before native file IO returns.
     const nativeText = File.prototype.text;
     File.prototype.text = async function () {
-        assert(this.name === 'Netflix.txt', 'wrong domain file was read');
+        assert(this.name === 'Media.txt', 'wrong domain file was read');
         return importedEntries;
     };
     try {
@@ -1208,21 +1210,22 @@ document.addEventListener('DOMContentLoaded', async () => {
     } finally {
         File.prototype.text = nativeText;
     }
-    assert(bv('domain-file-status').textContent.includes('Netflix.txt') && !bv('download-domains').disabled,
+    assert(bv('domain-file-status').textContent.includes('Media.txt') && !bv('download-domains').disabled,
         'domain file was not loaded');
+    bv('service-name').value = 'Media';
     const serviceSave = {resume:null};
     const serviceDashboard = {resume:null};
     holdServiceSave = serviceSave;
     holdServiceDashboard = serviceDashboard;
     bv('service-form').requestSubmit(bv('save-service'));
-    assert(bv('service-list').textContent.includes('Netflix') &&
+    assert(bv('service-list').textContent.includes('Media') &&
         bv('service-list').textContent.includes('Saving to router'),
         'Multi-Path must show a pending list while the router saves it.');
     await wait();
     assert(typeof serviceSave.resume === 'function', 'The fixture did not pause the Multi-Path save.');
     serviceSave.resume();
     await wait();
-    assert(bv('service-list').textContent.includes('Netflix') &&
+    assert(bv('service-list').textContent.includes('Media') &&
         bv('service-list').textContent.includes('6 entries') &&
         bv('service-list').textContent.includes('Saved · checking routing') &&
         !bv('service-list').textContent.includes('Saving to router') &&
@@ -1263,7 +1266,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     reply.dashboard.profiles = originalProfiles;
     bv('refresh').click();
     await wait();
-    bv('service-list').querySelector('[aria-label="Edit Netflix"]').click();
+    bv('service-list').querySelector('[aria-label="Edit Media"]').click();
     assert([...bv('service-profile').options].some(option => option.value === savedGroup.id),
         'A saved group must be selectable as a Multi-Path destination.');
     bv('service-profile').value = savedGroup.id;
@@ -1275,7 +1278,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(groupDestination.value === savedGroup.id,
         'The saved Multi-Path destination must remain the selected group after refresh.');
     const groupPingRow = bv('service-list').rows[0];
-    const groupPing = groupPingRow.querySelector('[aria-label="Test group for Netflix"]');
+    const groupPing = groupPingRow.querySelector('[aria-label="Test group for Media"]');
     const groupPingStart = requests.length;
     exitTestError = 'First server failed';
     proxyTestSuccess = true;
@@ -1308,7 +1311,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         reply.proxyCatalog.nodes.map(node => node.id).join(',') === proxiesBeforeGroupRemoval &&
         bv('group-name').value === '' && bv('group-members').children.length === 0,
         'Removing a group must remove only its group selection and preserve saved VPN and proxy servers.');
-    bv('service-list').querySelector('[aria-label="Edit Netflix"]').click();
+    bv('service-list').querySelector('[aria-label="Edit Media"]').click();
     bv('service-profile').value = 'vpn1';
     bv('service-form').requestSubmit(bv('save-service'));
     await wait();

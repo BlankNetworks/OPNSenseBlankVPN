@@ -9,6 +9,8 @@ use OPNsense\Core\Config;
 use OPNsense\BlankVpn\BlankVpn;
 use OPNsense\BlankVpn\DeviceIdentity;
 use OPNsense\BlankVpn\ChinaRules;
+use OPNsense\BlankVpn\YouTubeRules;
+use OPNsense\BlankVpn\NetflixRules;
 use OPNsense\BlankVpn\Diagnostics;
 use OPNsense\BlankVpn\Firewall;
 use OPNsense\BlankVpn\Ivpn;
@@ -405,6 +407,8 @@ class ServiceController extends ApiControllerBase
             $savedProviders['mysterium'] = !empty($mystAuth['authenticated']);
             $savedProviders['ivpn'] = !empty($ivpnAuth['saved']);
             $chinaStatus = ChinaRules::status();
+            $youtubeStatus = YouTubeRules::status();
+            $netflixStatus = NetflixRules::status();
             $publicServices = array_map(static function (array $service): array {
                 if (!empty($service['managed'])) {
                     $service['entryCount'] = (int)($service['entryCount'] ?? count($service['domains']));
@@ -441,6 +445,8 @@ class ServiceController extends ApiControllerBase
                 'services' => $publicServices,
                 'servicePresets' => SmartRouting::PRESETS,
                 'chinaRules' => $chinaStatus,
+                'youtubeRules' => $youtubeStatus,
+                'netflixRules' => $netflixStatus,
                 'canManage' => $canManage
             ];
         });
@@ -2648,10 +2654,16 @@ class ServiceController extends ApiControllerBase
         return $this->respond(function () {
             $id = $this->input('id', 64);
             $service = SmartRouting::services(new BlankVpn())[$id] ?? null;
-            if ($service === null || !empty($service['managed'])) {
+            if ($service === null) {
                 throw new \DomainException('This custom Multi-Path list no longer exists.');
             }
-            return ['id' => $id, 'domains' => $service['domains']];
+            return ['id' => $id, 'domains' => !empty($service['managed'])
+                ? match ($id) {
+                    YouTubeRules::ID => YouTubeRules::destinations(),
+                    NetflixRules::ID => NetflixRules::destinations(),
+                    default => ChinaRules::destinations(),
+                }
+                : $service['domains']];
         });
     }
 
@@ -2796,6 +2808,64 @@ class ServiceController extends ApiControllerBase
         }), true, true);
     }
 
+    public function updateYouTubeRulesAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $previous = YouTubeRules::status();
+            $status = YouTubeRules::update(static function (array $destinations): void {
+                self::validateManagedOverlap(new BlankVpn(), YouTubeRules::ID, $destinations);
+            });
+            try {
+                $result = Operations::change(function (BlankVpn $model) use ($status) {
+                    $service = SmartRouting::services($model)[YouTubeRules::ID] ?? null;
+                    $settings = Policy::effectiveRouting($model);
+                    if ($service !== null && $service['profile'] !== '') {
+                        self::validateManagedOverlap($model, YouTubeRules::ID, YouTubeRules::destinations());
+                    }
+                    $applied = $service === null || $service['profile'] === '' || $service['domains'] === []
+                        ? ['reload' => false] : $this->serviceChange($model, $settings, [$service]);
+                    return $applied + ['youtubeRules' => $status];
+                });
+                return $result;
+            } catch (\Throwable $error) {
+                YouTubeRules::restore($previous);
+                if (!empty($previous['available'])) {
+                    Operations::change(static fn (BlankVpn $model): array => ['reload' => true]);
+                }
+                throw $error;
+            }
+        }), true, true);
+    }
+
+    public function updateNetflixRulesAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $previous = NetflixRules::status();
+            $status = NetflixRules::update(static function (array $destinations): void {
+                self::validateManagedOverlap(new BlankVpn(), NetflixRules::ID, $destinations);
+            });
+            try {
+                $result = Operations::change(function (BlankVpn $model) use ($status) {
+                    $service = SmartRouting::services($model)[NetflixRules::ID] ?? null;
+                    $settings = Policy::effectiveRouting($model);
+                    if ($service !== null && $service['profile'] !== '') {
+                        self::validateManagedOverlap($model, NetflixRules::ID, NetflixRules::destinations());
+                    }
+                    $applied = $service === null || $service['profile'] === '' || $service['domains'] === []
+                        ? ['reload' => false] : $this->serviceChange($model, $settings, [$service]);
+                    return $applied + ['netflixRules' => $status];
+                });
+                return $result;
+            } catch (\Throwable $error) {
+                NetflixRules::restore($previous);
+                if (!empty($previous['available'])) {
+                    Operations::change(static fn (BlankVpn $model): array => ['reload' => true]);
+                }
+                throw $error;
+            }
+        }), true, true);
+    }
+
     public function setChinaMatcherAction()
     {
         return $this->respond(fn () => Operations::exclusive(function () {
@@ -2908,16 +2978,22 @@ class ServiceController extends ApiControllerBase
                 throw new \DomainException('Remove an existing service before adding another.');
             }
             if (!empty($previous['managed']) && $name !== null) {
-                throw new \DomainException('The built-in China list is managed by its rule feeds and cannot be edited as a custom list.');
+                throw new \DomainException('Built-in Multi-Path lists are updated from the repository and cannot be edited.');
             }
-            $domains ??= !empty($previous['managed']) ? ChinaRules::destinations() : $previous['domains'];
+            $domains ??= !empty($previous['managed'])
+                ? match ($id) {
+                    YouTubeRules::ID => YouTubeRules::destinations(),
+                    NetflixRules::ID => NetflixRules::destinations(),
+                    default => ChinaRules::destinations(),
+                }
+                : $previous['domains'];
             if ($name !== null) {
                 $candidate = $services;
                 $candidate[$id ?: '__new__'] = ['domains' => $domains];
                 SmartRouting::checkTotalDestinations($candidate);
             }
             if (!empty($previous['managed']) && $profileId !== '' && $domains === []) {
-                throw new \DomainException('Get China Rules before assigning this list.');
+                throw new \DomainException('Get the built-in rules before assigning this list.');
             }
             $scope = 'both';
             if ($profileId !== '') {
@@ -2941,6 +3017,16 @@ class ServiceController extends ApiControllerBase
                 $node = $model->services->service->add($id);
                 $node->name = 'China Rules';
                 $node->domains = ChinaRules::MARKER;
+            }
+            if ($node === null && !empty($previous['managed']) && $id === YouTubeRules::ID) {
+                $node = $model->services->service->add($id);
+                $node->name = YouTubeRules::NAME;
+                $node->domains = YouTubeRules::MARKER;
+            }
+            if ($node === null && !empty($previous['managed']) && $id === NetflixRules::ID) {
+                $node = $model->services->service->add($id);
+                $node->name = NetflixRules::NAME;
+                $node->domains = NetflixRules::MARKER;
             }
             if ($name !== null) {
                 $node->name = $name;
@@ -2993,18 +3079,23 @@ class ServiceController extends ApiControllerBase
 
     private static function validateChinaOverlap(BlankVpn $model, array $destinations): void
     {
+        self::validateManagedOverlap($model, ChinaRules::ID, $destinations);
+    }
+
+    private static function validateManagedOverlap(BlankVpn $model, string $id, array $destinations): void
+    {
         $services = SmartRouting::services($model);
-        $china = $services[ChinaRules::ID] ?? null;
-        if ($china === null || $china['profile'] === '') {
+        $managed = $services[$id] ?? null;
+        if ($managed === null || $managed['profile'] === '') {
             return;
         }
-        unset($services[ChinaRules::ID]);
-        $bypass = $china['profile'] === SmartRouting::BYPASS;
+        unset($services[$id]);
+        $bypass = $managed['profile'] === SmartRouting::BYPASS;
         $others = array_filter($services, static fn (array $service): bool =>
             ($service['profile'] ?? '') !== '' &&
             (($service['profile'] === SmartRouting::BYPASS) === $bypass));
         foreach (['local', 'tailscale'] as $scope) {
-            SmartRouting::checkOverlap(SmartRouting::forScope($others, $scope), ChinaRules::ID, $destinations);
+            SmartRouting::checkOverlap(SmartRouting::forScope($others, $scope), $id, $destinations);
         }
     }
 
@@ -3015,7 +3106,7 @@ class ServiceController extends ApiControllerBase
             return Operations::change(function (BlankVpn $model) use ($id) {
                 $service = SmartRouting::services($model)[$id] ?? null;
                 if (!empty($service['managed'])) {
-                    throw new \DomainException('The built-in China list cannot be removed.');
+                    throw new \DomainException('Built-in Multi-Path lists cannot be removed.');
                 }
                 if ($service === null || !$model->services->service->del($id)) {
                     throw new \DomainException('This Multi-Path list no longer exists.');

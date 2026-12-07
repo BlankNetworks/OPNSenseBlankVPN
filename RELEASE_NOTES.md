@@ -1,3 +1,10 @@
+## 0.8.149
+
+- Add fixed **Youtube + (TV & Music)** and **Netflix** services after China Rules. YouTube carries its eight existing domains and 34,257 public IPv4/IPv6 CIDRs. Netflix carries 243 domains and 40 public CIDRs, including the eight existing preset domains. Remove both from the custom list presets.
+- Bundle checksum verified snapshots for fresh installs. Give all three fixed rows **Test**, **Update**, **Download**, and **Details**. Preserve existing YouTube and Netflix list destinations on upgrade and include all managed assignments in routing backups.
+- Exclude assigned streaming prefixes from China bypass PF tables so broad China ranges cannot override a selected streaming route. Both streaming lists are user supplied; shared or stale addresses may route unrelated traffic.
+
+
 ## 0.8.148
 
 - Add Local Network Default Connection for new and unassigned devices, with explicit device rules taking priority. Support local ISP, block internet, VPN/proxy, Multi-Path, a base exit, optional backup, and Kill Switch where applicable.
