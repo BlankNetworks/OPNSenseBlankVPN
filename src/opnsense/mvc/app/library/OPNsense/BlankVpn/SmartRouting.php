@@ -7,6 +7,14 @@ namespace OPNsense\BlankVpn;
 use DomainException;
 use OPNsense\Core\Backend;
 
+final class ListOverlap extends DomainException
+{
+    public function __construct(public readonly array $details)
+    {
+        parent::__construct('A Multi-Path entry overlaps another routed list. Open Details to see the conflict.');
+    }
+}
+
 final class SmartRouting
 {
     public const BYPASS = 'bypass';
