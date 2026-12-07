@@ -985,6 +985,23 @@ namespace {
         $withMixedBypass->rules[$directMarker]['to'] === '<' . $bypassTable . '>' &&
         $ipv6Guard['type'] === 'block' && !isset($withMixedBypass->rules[Policy::marker('bypass', 'lan:inet6:learned')]),
         'Bypass accepts both CIDR and learned addresses and blocks its matches if no native gateway exists.');
+    $managedForward = [
+        \OPNsense\BlankVpn\YouTubeRules::ID => ['id' => \OPNsense\BlankVpn\YouTubeRules::ID,
+            'profile' => 'jp', 'domains' => ['198.51.100.0/24']],
+        \OPNsense\BlankVpn\NetflixRules::ID => ['id' => \OPNsense\BlankVpn\NetflixRules::ID,
+            'profile' => 'jp', 'domains' => ['203.0.113.0/24']],
+    ];
+    $managedExclusions = SmartRouting::managedForwardExclusions($managedForward);
+    $withManagedBypass = new Plugin();
+    $compileBypass->invoke(null, $withManagedBypass, $withoutKill, $interfaces, $bypassList,
+        $managedForward, $wan, [], new Diagnostics());
+    $managedBypassTable = SmartRouting::bypassTable($bypassList, $managedExclusions);
+    $managedBypassData = $GLOBALS['policyFiles'][$managedBypassTable] ?? '';
+    checkRouting($managedExclusions === ['198.51.100.0/24', '203.0.113.0/24'] &&
+        isset($withManagedBypass->tables[$managedBypassTable]) &&
+        str_contains($managedBypassData, "! 198.51.100.0/24\n") &&
+        str_contains($managedBypassData, "! 203.0.113.0/24\n"),
+        'Managed streaming destinations must be excluded from broad direct Bypass tables.');
     $wholeFallback = new Plugin();
     $network->invoke(null, $wholeFallback, $networkSettings + ['networkKillSwitch' => false],
         $interfaces, $profiles, ['jp' => ['reachable' => false]], $wan);
@@ -1049,7 +1066,7 @@ namespace {
         $settings = array_replace($combinedNetwork, ['networkKillSwitch' => $kill]);
         $network->invoke(null, $plan, $settings, $interfaces, $combinedProfiles, $health, $wanRoutes, !$kill);
         $compileSmart->invoke(null, $plan, $settings, $interfaces, $overrides ?? $services, $combinedProfiles, $health);
-        $compileBypass->invoke(null, $plan, $settings, $interfaces, $bypassList, $wanRoutes, [], new Diagnostics());
+        $compileBypass->invoke(null, $plan, $settings, $interfaces, $bypassList, [], $wanRoutes, [], new Diagnostics());
         return $plan;
     };
     $combined = $compileCombined([], $wan);
