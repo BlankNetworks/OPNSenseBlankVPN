@@ -1,3 +1,7 @@
+## 0.8.151
+
+- Keep the new PF exclusion prefixes out of the **learned addresses** count. That count now reflects DNS-learned destinations instead of showing the 34,297 static YouTube and Netflix exclusions as learned China Rules entries.
+
 ## 0.8.150
 
 - Correct PF table-file syntax for managed streaming exclusions. The 0.8.149 package could save the three fixed Multi-Path lists but could not reload its firewall policy on FreeBSD. Upgrade to 0.8.150 before using those routes.

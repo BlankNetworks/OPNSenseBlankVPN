@@ -712,10 +712,26 @@ final class SmartRouting
         if ($tables === []) {
             return [];
         }
-        $stats = self::learnedTableStats();
-        return array_map(static function (array $names) use ($stats): ?int {
-            $known = array_intersect_key($stats, $names);
-            return $known === [] ? null : array_sum(array_column($known, 'count'));
+        return self::countLearnedRows($tables, self::learnedTableStats(),
+            count(self::managedForwardExclusions($services)));
+    }
+
+    private static function countLearnedRows(array $tables, array $stats, int $exclusions): array
+    {
+        return array_map(static function (array $names) use ($stats, $exclusions): ?int {
+            $count = 0;
+            $found = false;
+            foreach (array_keys($names) as $name) {
+                if (!isset($stats[$name])) {
+                    continue;
+                }
+                $found = true;
+                // PF includes the static negated prefixes in its table count.
+                // They keep Bypass from claiming streaming destinations, but
+                // they are not DNS-learned addresses.
+                $count += max(0, $stats[$name]['count'] - (str_starts_with($name, 'bvb_') ? $exclusions : 0));
+            }
+            return $found ? $count : null;
         }, $tables);
     }
 
