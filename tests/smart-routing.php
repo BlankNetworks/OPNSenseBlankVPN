@@ -1002,6 +1002,13 @@ namespace {
         str_contains($managedBypassData, "!198.51.100.0/24\n") &&
         str_contains($managedBypassData, "!203.0.113.0/24\n"),
         'Managed streaming destinations must be excluded from broad direct Bypass tables.');
+    $countRows = new ReflectionMethod(SmartRouting::class, 'countLearnedRows');
+    checkRouting($countRows->invoke(null,
+        ['china' => [$managedBypassTable => true], 'streaming' => ['bvs_1234567890abcdef12345678' => true],
+            'unknown' => ['bvs_abcdef1234567890abcdef12' => true]],
+        [$managedBypassTable => ['count' => 3], 'bvs_1234567890abcdef12345678' => ['count' => 3]],
+        count($managedExclusions)) === ['china' => 1, 'streaming' => 3, 'unknown' => null],
+        'Static PF exclusions must not appear as DNS-learned addresses.');
     $wholeFallback = new Plugin();
     $network->invoke(null, $wholeFallback, $networkSettings + ['networkKillSwitch' => false],
         $interfaces, $profiles, ['jp' => ['reachable' => false]], $wan);
