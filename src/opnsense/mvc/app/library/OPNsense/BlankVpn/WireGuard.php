@@ -605,6 +605,14 @@ final class WireGuard
         // server cannot establish health for a peer the kernel never reached.
         if ($protectedTargets !== []) {
             $status = self::status($profile);
+            if ($result['reachable'] !== true && $status['available'] && $status['peerPresent'] &&
+                $status['status'] !== 'recent handshake') {
+                // A fresh selection can still be completing its first
+                // handshake after the initial protected HTTPS attempts.
+                usleep(250000);
+                $result = self::probeSource($profile, $protectedTargets);
+                $status = self::status($profile);
+            }
         }
         if ($status['available'] && $status['peerPresent'] && $status['status'] !== 'recent handshake') {
             $port = (int)($profile['port'] ?? 0);
