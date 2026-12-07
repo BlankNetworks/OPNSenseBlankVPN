@@ -2664,6 +2664,7 @@ class ServiceController extends ApiControllerBase
                 $previous = $services[$id];
                 if (empty($previous['managed'])) {
                     throw new \DomainException('This built-in Multi-Path list is not available.');
+                }
                 $node = $model->services->service->getChild($id);
                 if ($node === null) {
                     $node = $model->services->service->add($id);
