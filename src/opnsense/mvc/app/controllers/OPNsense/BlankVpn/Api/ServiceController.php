@@ -2650,6 +2650,46 @@ class ServiceController extends ApiControllerBase
         }, true, true);
     }
 
+    public function saveManagedServiceAction()
+    {
+        return $this->respond(function () {
+            $id = $this->input('id', 64);
+            if (!in_array($id, [ChinaRules::ID, YouTubeRules::ID, NetflixRules::ID], true)) {
+                throw new \DomainException('Choose a built-in Multi-Path list.');
+            }
+            $include = SmartRouting::managedEdits($this->input('include', 131072));
+            $exclude = SmartRouting::managedEdits($this->input('exclude', 131072));
+            return Operations::exclusive(fn () => Operations::change(function (BlankVpn $model) use ($id, $include, $exclude) {
+                $services = SmartRouting::services($model);
+                $previous = $services[$id];
+                if (empty($previous['managed'])) {
+                    throw new \DomainException('This built-in Multi-Path list is not available.');
+                $node = $model->services->service->getChild($id);
+                if ($node === null) {
+                    $node = $model->services->service->add($id);
+                    $node->name = $previous['name'];
+                    $node->domains = match ($id) {
+                        YouTubeRules::ID => YouTubeRules::MARKER,
+                        NetflixRules::ID => NetflixRules::MARKER,
+                        default => ChinaRules::MARKER,
+                    };
+                    $node->scope = 'both';
+                }
+                $node->include = implode(',', $include);
+                $node->exclude = implode(',', $exclude);
+                $current = SmartRouting::services($model)[$id];
+                if ($current['profile'] !== '') {
+                    $bypass = $current['profile'] === SmartRouting::BYPASS;
+                    $sameMode = array_filter(SmartRouting::boundServices($services), static fn (array $service): bool =>
+                        ($service['profile'] === SmartRouting::BYPASS) === $bypass);
+                    SmartRouting::checkOverlap($sameMode, $id, $current['domains'], $current['name']);
+                }
+                $settings = Policy::effectiveRouting($model);
+                return $this->serviceChange($model, $settings, $previous === $current ? [] : [$previous, $current]);
+            }));
+        }, true, true);
+    }
+
     public function serviceEntriesAction()
     {
         return $this->respond(function () {
@@ -2659,11 +2699,7 @@ class ServiceController extends ApiControllerBase
                 throw new \DomainException('This custom Multi-Path list no longer exists.');
             }
             return ['id' => $id, 'domains' => !empty($service['managed'])
-                ? match ($id) {
-                    YouTubeRules::ID => YouTubeRules::destinations(),
-                    NetflixRules::ID => NetflixRules::destinations(),
-                    default => ChinaRules::destinations(),
-                }
+                ? SmartRouting::effectiveManagedDestinations($id, $service['include'] ?? [], $service['exclude'] ?? [])
                 : $service['domains']];
         });
     }
@@ -2982,11 +3018,7 @@ class ServiceController extends ApiControllerBase
                 throw new \DomainException('Built-in Multi-Path lists are updated from the repository and cannot be edited.');
             }
             $domains ??= !empty($previous['managed'])
-                ? match ($id) {
-                    YouTubeRules::ID => YouTubeRules::destinations(),
-                    NetflixRules::ID => NetflixRules::destinations(),
-                    default => ChinaRules::destinations(),
-                }
+                ? SmartRouting::effectiveManagedDestinations($id, $previous['include'] ?? [], $previous['exclude'] ?? [])
                 : $previous['domains'];
             if ($name !== null) {
                 $candidate = $services;
@@ -3091,6 +3123,8 @@ class ServiceController extends ApiControllerBase
         if ($managed === null || $managed['profile'] === '') {
             return;
         }
+        $destinations = SmartRouting::applyManagedEdits(
+            $destinations, $managed['include'] ?? [], $managed['exclude'] ?? []);
         unset($services[$id]);
         $bypass = $managed['profile'] === SmartRouting::BYPASS;
         $others = array_filter($services, static fn (array $service): bool =>

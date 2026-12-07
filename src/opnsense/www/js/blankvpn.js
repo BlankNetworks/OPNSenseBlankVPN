@@ -2418,6 +2418,12 @@
                                 + (china.nextUpdateAt ? ' Next scheduled pull: ' + new Date(Number(china.nextUpdateAt) * 1000).toLocaleString() + ' UTC (GitHub Actions may start a scheduled run later).' : '')
                             : (china.error ? 'Last update failed: ' + china.error + '. ' : '')
                                 + 'Download the validated China Rules snapshot from the Blank repository before assigning this list. The list starts unassigned.';
+                        const includeCount = list(service.include).length;
+                        const excludeCount = list(service.exclude).length;
+                        if (includeCount || excludeCount) {
+                            details.textContent += ' Saved edits: ' + includeCount.toLocaleString() + ' added, '
+                                + excludeCount.toLocaleString() + ' excluded. Download shows the effective list.';
+                        }
                         if (!isYoutube && !isNetflix && state.canManage && saved && china.available && Number(china.unsupportedGeoRules || 0) > 0) {
                             const enableMatcher = china.matcherMode !== 'route';
                             const matcher = document.createElement('a');
@@ -2551,9 +2557,8 @@
                         }, 'Test ' + (group ? 'group for ' : 'server for ') + serviceName);
                         test.disabled = !saved || isBypass || !pingTargets.length;
                         actions.append(test);
-                        if (!service.managed) {
-                            actions.append(button('Edit', () => editService(service), 'Edit ' + service.name));
-                        }
+                        actions.append(button('Edit', () => service.managed
+                            ? editManagedService(service) : editService(service), 'Edit ' + serviceName));
                     }
                     if (service.managed && state.canManage) {
                         actions.append(button(china.available ? 'Update' : 'Get Rules', (event) => {
@@ -2597,6 +2602,7 @@
         }
 
         async function editService(service = null) {
+            editManagedService();
             state.editingService = service?.id || null;
             const read = ++state.domainRead;
             byId('service-form').reset();
@@ -2627,6 +2633,18 @@
                     }
                 }
             }
+        }
+
+        function editManagedService(service = null) {
+            const form = byId('managed-service-form');
+            form.hidden = !service;
+            byId('service-form').hidden = Boolean(service);
+            state.editingManagedService = service?.id || null;
+            if (!service) return;
+            byId('managed-service-title').textContent = 'Edit ' + service.name;
+            byId('managed-service-include').value = list(service.include).join('\n');
+            byId('managed-service-exclude').value = list(service.exclude).join('\n');
+            revealEditor(form, byId('managed-service-include'));
         }
 
         function refreshProxyCatalog() {
@@ -4486,6 +4504,17 @@
             }
         });
         byId('cancel-service').addEventListener('click', () => editService());
+        byId('managed-service-cancel').addEventListener('click', () => editManagedService());
+        byId('managed-service-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (!state.editingManagedService) return;
+            const id = state.editingManagedService;
+            void mutate(event.submitter, () => api('saveManagedService', {
+                id,
+                include: byId('managed-service-include').value.trim(),
+                exclude: byId('managed-service-exclude').value.trim()
+            }), 'Built-in list edits saved.', () => editManagedService(), null, true);
+        });
         byId('service-form').addEventListener('submit', (event) => {
             event.preventDefault();
             if (state.busy) {

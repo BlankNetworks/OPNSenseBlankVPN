@@ -448,6 +448,12 @@ window.jQuery.ajax = async (request) => {
             domains:data.domains.split(/[,\s]+/), scope:'both'}];
         return {ok:true, service:structuredClone(reply.dashboard.services[0])};
     }
+    if (action === 'saveManagedService') {
+        const service = reply.dashboard.services.find(x => x.id === data.id);
+        service.include = data.include ? data.include.split(/[\s,]+/) : [];
+        service.exclude = data.exclude ? data.exclude.split(/[\s,]+/) : [];
+        return {ok:true};
+    }
     if (action === 'serviceEntries') {
         return {ok:true, id:data.id, domains:['large.example.net', 'second.example.net']};
     }
@@ -2226,6 +2232,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(requests.some(request => request.action === 'setServiceDestination' && request.data.id === '030a8fd7-4a18-4a2b-9b82-a4e67c397102' &&
         request.data.profile === 'vpn1') && reply.dashboard.services.find(service => service.id === '030a8fd7-4a18-4a2b-9b82-a4e67c397102').profile === 'vpn1',
         'A China list can be assigned after Get Rules completes.');
+    [...bv('service-list').rows].find(row => row.cells[0].firstChild.textContent === 'China Rules')
+        .querySelector('[aria-label="Edit China Rules"]').click();
+    assert(!bv('managed-service-form').hidden && bv('service-form').hidden &&
+        bv('managed-service-title').textContent === 'Edit China Rules',
+        'The fixed China list must have a dedicated additions and exclusions editor.');
+    bv('managed-service-include').value = 'extra.example.cn';
+    bv('managed-service-exclude').value = '.uk';
+    bv('managed-service-form').querySelector('button[type="submit"]').click();
+    await wait();
+    assert(requests.some(request => request.action === 'saveManagedService' && request.data.include === 'extra.example.cn' &&
+        request.data.exclude === '.uk') && bv('managed-service-form').hidden && !bv('service-form').hidden,
+        'Built-in additions and exclusions must save and return to the list editor.');
     const youtubeRow = [...bv('service-list').rows].find(row => row.cells[0].firstChild.textContent === 'YouTube');
     youtubeRow.querySelector('[aria-label="Test server for YouTube"]').click();
     await wait();

@@ -1,3 +1,7 @@
+## 0.8.154
+
+- Add persistent **Edit** controls for the fixed China Rules, YouTube, and Netflix lists. Repository snapshots remain the base, with exact user additions and exclusions layered on top. Updates and settings backups preserve the edits; Download exports the effective entries.
+
 ## 0.8.153
 
 - Show the exact conflicting domains or IP ranges and both list names under **Details** when a Multi-Path save is rejected. Preserve existing routes until the overlap is resolved.

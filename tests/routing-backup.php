@@ -70,6 +70,14 @@ $withDefault['settings']['defaultProfile'] = $exit;
 $withDefault['settings']['defaultKillSwitch'] = '1';
 check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($withDefault, $key), JSON_THROW_ON_ERROR), $key)
     === $withDefault, 'Default Connection and its Kill Switch must survive a signed routing backup.');
+$withManagedEdits = $policy;
+$withManagedEdits['services'][] = [
+    'id' => \OPNsense\BlankVpn\YouTubeRules::ID, 'name' => \OPNsense\BlankVpn\YouTubeRules::NAME,
+    'domains' => [\OPNsense\BlankVpn\YouTubeRules::MARKER], 'profile' => '',
+    'include' => ['extra.example.com'], 'exclude' => ['youtube.com']
+];
+check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($withManagedEdits, $key), JSON_THROW_ON_ERROR), $key)
+    === $withManagedEdits, 'Built-in list additions and exclusions must survive a signed routing backup.');
 check($backup['assignments'][0]['onDemand'] === '0' && $backup['assignments'][0]['bindMac'] === '1' &&
     $backup['assignments'][0]['networkBypass'] === '1' && $backup['assignments'][0]['alternateMac'] === '',
     'New policy controls must retain their original values.');

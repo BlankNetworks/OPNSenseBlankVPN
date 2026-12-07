@@ -49,15 +49,15 @@ final class SmartRouting
         foreach ($model->services->service->iterateItems() as $id => $node) {
             $row = Policy::fields($node);
             if ($id === ChinaRules::ID && ($row['domains'] ?? '') === ChinaRules::MARKER) {
-                $services[$id] = ChinaRules::service($row);
+                $services[$id] = self::withManagedEdits(ChinaRules::service($row), $row);
                 continue;
             }
             if ($id === YouTubeRules::ID && ($row['domains'] ?? '') === YouTubeRules::MARKER) {
-                $services[$id] = YouTubeRules::service($row);
+                $services[$id] = self::withManagedEdits(YouTubeRules::service($row), $row);
                 continue;
             }
             if ($id === NetflixRules::ID && ($row['domains'] ?? '') === NetflixRules::MARKER) {
-                $services[$id] = NetflixRules::service($row);
+                $services[$id] = self::withManagedEdits(NetflixRules::service($row), $row);
                 continue;
             }
             $services[$id] = [
@@ -194,6 +194,48 @@ final class SmartRouting
     public static function destinations(string $input): array
     {
         return self::parseList($input, true);
+    }
+
+    public static function managedEdits(string $input): array
+    {
+        if (trim($input) === '') return [];
+        if (strlen($input) > 131072) {
+            throw new DomainException('Built-in list edits cannot exceed 128 KiB.');
+        }
+        $entries = self::destinations($input);
+        if (count($entries) > 1000) {
+            throw new DomainException('A built-in list can have up to 1,000 edited entries.');
+        }
+        return $entries;
+    }
+
+    public static function effectiveManagedDestinations(string $id, array $include = [], array $exclude = []): array
+    {
+        $base = match ($id) {
+            YouTubeRules::ID => YouTubeRules::destinations(),
+            NetflixRules::ID => NetflixRules::destinations(),
+            ChinaRules::ID => ChinaRules::destinations(),
+            default => throw new DomainException('Choose a built-in Multi-Path list.'),
+        };
+        return self::applyManagedEdits($base, $include, $exclude);
+    }
+
+    public static function applyManagedEdits(array $base, array $include, array $exclude): array
+    {
+        $entries = array_fill_keys([...$base, ...$include], true);
+        foreach ($exclude as $entry) unset($entries[$entry]);
+        return array_keys($entries);
+    }
+
+    private static function withManagedEdits(array $service, array $row): array
+    {
+        $service['include'] = self::managedEdits((string)($row['include'] ?? ''));
+        $service['exclude'] = self::managedEdits((string)($row['exclude'] ?? ''));
+        if ($service['domains'] !== []) {
+            $service['domains'] = self::applyManagedEdits($service['domains'], $service['include'], $service['exclude']);
+            $service['entryCount'] = count($service['domains']);
+        }
+        return $service;
     }
 
     /** Large lists are content addressed so a failed apply or config rollback keeps the old data intact. */
@@ -467,11 +509,13 @@ final class SmartRouting
 
     private static function managedDigest(array $service): string
     {
-        return match ($service['id'] ?? '') {
+        $base = match ($service['id'] ?? '') {
             YouTubeRules::ID => YouTubeRules::digest(),
             NetflixRules::ID => NetflixRules::digest(),
             default => ChinaRules::digest(),
         };
+        if (($service['include'] ?? []) === [] && ($service['exclude'] ?? []) === []) return $base;
+        return hash('sha256', $base . "\0" . implode("\n", $service['include']) . "\0" . implode("\n", $service['exclude']));
     }
 
     /** Carry DNS-learned addresses forward when upgrading from exit-specific tables. */

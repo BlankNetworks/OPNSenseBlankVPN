@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.153" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.153" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.154" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.154" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -946,6 +946,20 @@
             <div class="bv-actions">
                 <button id="bv-save-service" type="submit" class="btn btn-primary">Save list</button>
                 <button id="bv-cancel-service" type="button" class="btn btn-default" hidden>Cancel edit</button>
+            </div>
+        </form>
+        <form id="bv-managed-service-form" class="bv-list-editor" data-manage-only hidden>
+            <h3 id="bv-managed-service-title">Edit built-in list</h3>
+            <p class="text-muted">The repository list remains the base. Add entries or exclude exact entries from the downloaded list; edits stay in place after Update. Download shows the effective list.</p>
+            <label>Add domains, IP addresses, or CIDRs
+                <textarea id="bv-managed-service-include" class="form-control bv-config-text" rows="5" maxlength="131072" spellcheck="false"></textarea>
+            </label>
+            <label>Exclude exact repository entries
+                <textarea id="bv-managed-service-exclude" class="form-control bv-config-text" rows="5" maxlength="131072" spellcheck="false"></textarea>
+            </label>
+            <div class="bv-actions">
+                <button type="submit" class="btn btn-primary">Save edits</button>
+                <button id="bv-managed-service-cancel" type="button" class="btn btn-default">Cancel edit</button>
             </div>
         </form>
         <div class="bv-scroll">

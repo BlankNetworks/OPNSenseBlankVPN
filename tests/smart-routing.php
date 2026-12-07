@@ -600,6 +600,14 @@ namespace {
     SmartRouting::checkOverlap($chinaService, '', ['example.cn.com']);
 
     $mixedEntries = SmartRouting::destinations("*.Example.com, *.cn, 203.0.113.8, 198.51.100.89/24\n2001:DB8::1, 2001:db8:10::b/48\n198.51.100.0/24");
+    $managedAdded = SmartRouting::managedEdits("extra.example.com, 198.51.100.1/32");
+    $managedRemoved = SmartRouting::managedEdits("old.example.com");
+    checkRouting(SmartRouting::applyManagedEdits(['old.example.com', 'base.example.com'],
+        $managedAdded, $managedRemoved) === ['base.example.com', 'extra.example.com', '198.51.100.1/32'],
+        'Built-in list edits must keep the base, add entries and remove exact entries.');
+    checkRouting(SmartRouting::managedEdits('') === [], 'An empty built-in edit must be valid.');
+    rejectRouting(fn () => SmartRouting::managedEdits(implode(',', array_map(
+        static fn (int $n): string => "edit{$n}.example.com", range(1, 1001)))));
     checkRouting($mixedEntries === [
         'example.com', '.cn', '203.0.113.8/32', '198.51.100.0/24', '2001:db8::1/128', '2001:db8:10::/48'
     ] && SmartRouting::destinations(implode(',', $mixedEntries)) === $mixedEntries,

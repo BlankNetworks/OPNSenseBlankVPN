@@ -88,6 +88,10 @@ final class RoutingBackup
                         ? NetflixRules::MARKER : SmartRouting::storeDestinations($row['domains'])));
             $node->profile = $row['profile'];
             $node->scope = 'both';
+            if (in_array($row['id'], [ChinaRules::ID, YouTubeRules::ID, NetflixRules::ID], true)) {
+                $node->include = implode(',', $row['include'] ?? []);
+                $node->exclude = implode(',', $row['exclude'] ?? []);
+            }
         }
         foreach (array_keys(RouteGroups::all($model)) as $id) {
             $model->groups->group->del(substr($id, strlen('group-')));
@@ -552,7 +556,7 @@ final class RoutingBackup
         $forward = [];
         $bypass = [];
         foreach ($services as $row) {
-            self::keys($row, ['id', 'name', 'domains', 'profile', 'scope']);
+            self::keys($row, ['id', 'name', 'domains', 'profile', 'scope', 'include', 'exclude']);
             $scope = $row['scope'] ?? 'both';
             self::oneOf($scope, ['local', 'tailscale', 'both']);
             self::text($row['name'] ?? null, 256, '/^[^\p{C}<>]{1,64}$/uD');
@@ -567,12 +571,25 @@ final class RoutingBackup
             $managedChina = ($row['id'] ?? '') === ChinaRules::ID && $domains === [ChinaRules::MARKER];
             $managedYouTube = ($row['id'] ?? '') === YouTubeRules::ID && $domains === [YouTubeRules::MARKER];
             $managedNetflix = ($row['id'] ?? '') === NetflixRules::ID && $domains === [NetflixRules::MARKER];
+            $managed = $managedChina || $managedYouTube || $managedNetflix;
+            $include = $row['include'] ?? [];
+            $exclude = $row['exclude'] ?? [];
+            if ($managed) {
+                foreach (['include' => $include, 'exclude' => $exclude] as $key => $entries) {
+                    if (!is_array($entries) || !array_is_list($entries) || count($entries) > 1000 ||
+                        $entries !== ($entries === [] ? [] : SmartRouting::managedEdits(implode(',', $entries)))) {
+                        throw new DomainException('The backup contains invalid built-in list edits.');
+                    }
+                }
+            } elseif ($include !== [] || $exclude !== []) {
+                throw new DomainException('The backup has edits on a custom Multi-Path list.');
+            }
             if ($managedChina && !empty(ChinaRules::status()['available'])) {
-                $domains = ChinaRules::destinations();
+                $domains = SmartRouting::effectiveManagedDestinations(ChinaRules::ID, $include, $exclude);
             } elseif ($managedYouTube && !empty(YouTubeRules::status()['available'])) {
-                $domains = YouTubeRules::destinations();
+                $domains = SmartRouting::effectiveManagedDestinations(YouTubeRules::ID, $include, $exclude);
             } elseif ($managedNetflix && !empty(NetflixRules::status()['available'])) {
-                $domains = NetflixRules::destinations();
+                $domains = SmartRouting::effectiveManagedDestinations(NetflixRules::ID, $include, $exclude);
             }
             foreach ($domains as $domain) {
                 self::text($domain, 254);

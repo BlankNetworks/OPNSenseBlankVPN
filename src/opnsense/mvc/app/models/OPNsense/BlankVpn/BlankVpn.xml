@@ -1,6 +1,6 @@
 <model>
     <mount>//OPNsense/BlankVpn</mount>
-        <version>1.18.0</version>
+        <version>1.19.0</version>
     <description>Blank VPN &amp; Proxy configuration and native object ownership</description>
     <items>
         <tor>
@@ -104,6 +104,8 @@
             <service type="ArrayField">
                 <name type="TextField"><Required>Y</Required></name>
                 <domains type="TextField"><Required>Y</Required></domains>
+                <include type="TextField"/>
+                <exclude type="TextField"/>
                 <scope type="TextField"><Default>both</Default></scope>
                 <profile type="TextField"/>
             </service>
