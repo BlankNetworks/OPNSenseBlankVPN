@@ -217,7 +217,7 @@ namespace {
     use OPNsense\BlankVpn\SmartRouting;
     use OPNsense\Firewall\Plugin;
 
-    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
+    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'YouTubeRules', 'NetflixRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
         require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/' . $file . '.php';
     }
 

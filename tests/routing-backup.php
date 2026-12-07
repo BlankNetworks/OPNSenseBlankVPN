@@ -10,6 +10,8 @@ $source = __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/';
 require $source . 'Policy.php';
 require $source . 'DeviceIdentity.php';
 require $source . 'ChinaRules.php';
+require $source . 'YouTubeRules.php';
+require $source . 'NetflixRules.php';
 require $source . 'SmartRouting.php';
 require $source . 'RouteGroups.php';
 require $source . 'RoutingBackup.php';
