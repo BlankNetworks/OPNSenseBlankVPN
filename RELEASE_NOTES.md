@@ -1,3 +1,9 @@
+## 0.8.156
+
+- Device route saves show success as soon as OPNsense finishes the protected apply; the full dashboard refresh continues in the background.
+- A newly selected live proxy gets one bounded retry when its SOCKS listener is ready before upstream DNS or TLS. A new WireGuard route gets one protected retry if its first handshake and HTTPS attempts are still settling. Failed routes still report failure; no ISP fallback is used by these tests.
+- The British TV Local and Tailscale validation, including the saved terminal CDN hostnames and inline Deeper DNS finding, is recorded in `VALIDATION.md`.
+
 ## 0.8.155
 
 - Convert existing managed Netflix lists to ordinary editable lists on upgrade, preserving entries and the selected exit. Fresh installs do not add Netflix automatically; its list can be edited or removed and no longer receives repository updates.
