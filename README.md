@@ -2,6 +2,8 @@
 
 Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, Tor, or proxy servers. Choose an exit, assign it in Local Network or Tailscale Network, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
 
+Multi-Path includes three fixed services at the top: **China Rules**, **Youtube + (TV & Music)**, and **Netflix**, in that order. Set a destination for each, then use **Test**, **Update**, **Download**, or **Details** on its row. YouTube includes the previous preset domains and 34,257 user supplied public IP ranges. Netflix includes 243 domains and 40 public IP ranges from the supplied file. Both streaming snapshots are bundled for fresh installs; all three are checksum verified and updated from this repository. The streaming lists are not official provider feeds: addresses may be shared or stale, so verify each device's actual route and do not assume an ad free result.
+
 [English](README.md) · [简体中文](README.zh-CN.md) · [Detailed setup](#install-or-upgrade) · [Screenshots](#screenshots) · [Routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md)
 
 ## Install by SSH
@@ -371,7 +373,7 @@ Use **Test** beside an active device rule with a base server. The **Ping** colum
 
 Open **Local Network** for LAN and VLAN clients, or **Tailscale Network** for peers using the OPNsense exit node. Each page has its own saved coverage, base server, and Kill Switch. **Whole-Network coverage** applies to every client on the selected local interfaces or to all peers forwarding through the exit node. Choose **Whole-Network + Multi-Path**, select a **Base server**, click **Save**, then **Enable VPN**. Every client in that scope is covered, including clients still missing from the device list. For one device or Tailscale peer, choose **Base VPN + Multi-Path** in its device rule. Set each service's exit under **Multi-Path Settings**. For example, set Chicago as the base, Korea for Netflix and Hong Kong for Disney+. Unmatched IPv4 traffic and ordinary DNS use Chicago. Connected local networks and router access are still governed by your OPNsense rules.
 
-For an iPhone using the R86S as its **Tailscale exit node**, with ordinary traffic on the R86S WAN and YouTube on a Mysterium Trinidad server, use **Multi-Path** on the iPhone’s Tailscale peer rule. In **Multi-Path Settings**, choose the **YouTube** preset and set its destination to the saved Trinidad server. Enable Tailscale routing in Blank VPN. Choose **Base VPN + Multi-Path** only when a saved VPN should carry the ordinary traffic. The iPhone must select the R86S as its Tailscale exit node and send ordinary DNS through the router; traffic that never reaches OPNsense cannot match these rules. After saving, reopen YouTube so new DNS lookups and connections receive the rule.
+For an iPhone using the R86S as its **Tailscale exit node**, with ordinary traffic on the R86S WAN and YouTube on a Mysterium Trinidad server, use **Multi-Path** on the iPhone’s Tailscale peer rule. In **Multi-Path Settings**, set the fixed **Youtube + (TV & Music)** service's destination to the saved Trinidad server. Enable Tailscale routing in Blank VPN. Choose **Base VPN + Multi-Path** only when a saved VPN should carry ordinary traffic. The iPhone must select the R86S as its Tailscale exit node and send ordinary DNS through the router; traffic that never reaches OPNsense cannot match these rules. After saving, reopen YouTube so new DNS lookups and connections receive the rule.
 
 Multi-Path without a base server uses normal internet for unmatched traffic, so its Kill Switch cannot be enabled. Choose a base server to use Multi-Path with a Kill Switch. This applies to Local and Tailscale device rules and Whole-Network coverage. Existing saved rules with a no-base Kill Switch remain protected until edited; saving one requires choosing a base server or turning the Kill Switch off.
 
@@ -387,7 +389,7 @@ The VPN and proxy paths use IPv4 egress. A Kill Switch on a LAN device also bloc
 
 To verify both paths from a client, temporarily route `api.ipify.org` to a VPN server in **Multi-Path Settings**, then open `https://api.ipify.org` in a browser or run `curl -4 https://api.ipify.org`. Compare that IP with the result from a separate IP checker such as `https://ifconfig.co/ip`, keeping that second domain out of all destination lists for the test. The first should show the selected service exit and the second should show the base exit. Use new connections and ordinary DNS, then remove the temporary list.
 
-For YouTube, choose the **YouTube** preset to include the video, image, and API hostnames, then save the desired server. Click **Ping** beside the saved list to test that server from the router; the result appears under Service and entries. Use **Download** to save the list as a text file. Reopen YouTube after refreshing the client's DNS cache. A successful server ping does not prove client routing: verify the client path with an ordinary DNS lookup and a fresh firewall state. YouTube can use multiple location signals, including device location and account settings. [YouTube location guidance](https://support.google.com/youtube/answer/16604211)
+For YouTube, set the desired exit on the fixed **Youtube + (TV & Music)** service. **Test** checks that exit from the router, **Update** pulls a verified repository snapshot, **Download** saves the domains and ranges as text, and **Details** shows counts and source limits. Reopen YouTube after refreshing the client's DNS cache. A successful exit test does not prove client routing: verify the client path with a fresh firewall state. YouTube can use multiple location signals, including device location and account settings. [YouTube location guidance](https://support.google.com/youtube/answer/16604211)
 
 ### Assign a Tailscale peer
 
@@ -470,7 +472,7 @@ To recover the complete setup, restore the OPNsense configuration through OPNsen
 - Mihomo protocol adapter, native Xray and sing-box configurations, and a FreeBSD tun2socks bridge.
 - Existing Multi-Path, per-IPv4 policies, and fail-closed firewall rules apply to proxy exits.
 
-- Multi-Path for domain suffixes, including a Netflix preset and custom services, with normal routing as the base.
+- Multi-Path for domain suffixes, including fixed Netflix and YouTube services and custom lists, with normal routing as the base.
 - Per-IPv4 kill switches on shared LANs, independent of strict VPN segment mode.
 - HTTPS-only Mullvad onboarding, account binding, recoverable registration, and native key-pair verification.
 - Scoped DNS, routing, and rollback verification. Review [VALIDATION.md](VALIDATION.md) before using the package on the primary router.

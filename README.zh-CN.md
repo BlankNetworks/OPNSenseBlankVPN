@@ -2,6 +2,8 @@
 
 Blank VPN & Proxy 是 OPNsense 插件，可将指定设备或网站流量通过 WireGuard、OpenVPN、Tor 或代理服务器转发。管理页面使用现有的 OPNsense 账号登录；“Multi-Path Settings” 可以为不同目标选择不同出口。
 
+Multi-Path 顶部依次固定显示 **China Rules**、**Youtube + (TV & Music)** 和 **Netflix**。三者都可选择出口，并使用 **Test**、**Update**、**Download** 和 **Details**。YouTube 包含原有八个域名与用户提供的 34,257 个 IP 网段；Netflix 包含 243 个域名和 40 个 IP 网段。安装包内置两个流媒体快照，后续从仓库更新并校验 SHA-256。这些清单不是服务商官方数据，地址可能共用或过期；请在客户端验证实际路由，也不要假设它必然去除广告。
+
 [简体中文](README.zh-CN.md) · [English](README.md) · [源代码与版本](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases)
 
 ## 通过 SSH 安装或升级

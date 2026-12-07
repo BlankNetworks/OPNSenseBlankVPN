@@ -102,6 +102,8 @@
             services: [],
             pendingService: null,
             chinaRules: {available: false},
+            youtubeRules: {available: false},
+            netflixRules: {available: false},
             serviceTests: new Map(),
             groupTests: new Map(),
             proxyNodes: [],
@@ -2290,9 +2292,13 @@
                 empty(body, 'No saved lists.', 4);
             } else {
                 body.replaceChildren();
+                const managedOrder = (service) => !service.managed ? 3
+                    : service.name === 'China Rules' ? 0
+                    : service.name === 'Youtube + (TV & Music)' ? 1 : 2;
                 const orderedServices = [...state.services].sort((left, right) =>
-                    Number(Boolean(right.managed)) - Number(Boolean(left.managed)));
-                if (pending) orderedServices.splice(orderedServices[0]?.managed ? 1 : 0, 0, pending);
+                    managedOrder(left) - managedOrder(right));
+                if (pending) orderedServices.splice(orderedServices.findIndex((item) => managedOrder(item) === 3) < 0
+                    ? orderedServices.length : orderedServices.findIndex((item) => managedOrder(item) === 3), 0, pending);
                 for (const service of orderedServices) {
                     if (service === pending) {
                         const row = body.insertRow();
@@ -2314,8 +2320,12 @@
                     const group = state.groups.find((item) => item.id === saved);
                     const pingTargets = group ? group.members : saved ? [saved] : [];
                     const pingSignature = pingTargets.join('\0');
-                    const serviceName = service.managed ? 'China Rules' : service.name;
-                    const china = state.chinaRules || {available: false};
+                    const serviceName = service.name;
+                    const isYoutube = service.managed && serviceName === 'Youtube + (TV & Music)';
+                    const isNetflix = serviceName === 'Netflix' && service.managed;
+                    const china = isYoutube ? (state.youtubeRules || {available: false})
+                        : isNetflix ? (state.netflixRules || {available: false})
+                            : (state.chinaRules || {available: false});
                     const chinaTotal = Number(china.domains || 0) + Number(china.ipv4 || 0) + Number(china.ipv6 || 0);
                     const managedDetail = service.managed
                         ? (china.available
@@ -2326,7 +2336,7 @@
                         : entryCount + (entryCount === 1 ? ' entry' : ' entries');
                     cell(row, serviceName, 'Service', managedDetail);
                     const serviceCell = row.cells[0];
-                    if (!service.managed) {
+                    {
                         const download = document.createElement('a');
                         download.href = '#';
                         download.className = 'bv-service-link';
@@ -2338,7 +2348,7 @@
                             download.setAttribute('aria-busy', 'true');
                             download.textContent = 'Preparing…';
                             try {
-                                const current = service.stored
+                                const current = service.stored || service.managed
                                     ? (await api('serviceEntries', {id: service.id})).domains : entries;
                                 downloadEntries(service.name, current);
                             } catch (error) {
@@ -2351,7 +2361,8 @@
                         serviceCell.append(download);
                     }
                     if (service.managed) {
-                        const detailsId = 'bv-china-rules-details';
+                        const detailsId = isYoutube ? 'bv-youtube-rules-details'
+                            : isNetflix ? 'bv-netflix-rules-details' : 'bv-china-rules-details';
                         const details = document.createElement('div');
                         details.id = detailsId;
                         details.className = 'bv-china-details';
@@ -2360,7 +2371,16 @@
                             try { return new URL(source.url).hostname + ' · ' + Number(source.entries || 0).toLocaleString() + ' entries'; }
                             catch (_) { return Number(source.entries || 0).toLocaleString() + ' entries'; }
                         });
-                        details.textContent = china.available
+                        details.textContent = isYoutube || isNetflix
+                            ? (china.available
+                                ? 'Entries: ' + Number(china.domains || 0).toLocaleString() + ' domains · '
+                                    + Number(china.ipv4 || 0).toLocaleString() + ' IPv4 · '
+                                    + Number(china.ipv6 || 0).toLocaleString() + ' IPv6. '
+                                    + 'The ' + (isYoutube ? 'YouTube' : 'Netflix') + ' list is user supplied and may include shared or stale addresses. '
+                                    + 'The repository snapshot is checksum verified. '
+                                    + (china.updated ? 'Last repository update: ' + new Date(Number(china.updated) * 1000).toLocaleString() + '.' : '')
+                                : 'Install the bundled rules or get the latest repository snapshot before assigning this list.')
+                            : china.available
                             ? (china.error ? 'Last update failed; previous rules kept: ' + china.error + '. ' : '')
                                 + 'Entries: ' + Number(china.domains || 0).toLocaleString() + ' domains · '
                                 + Number(china.ipv4 || 0).toLocaleString() + ' IPv4 · '
@@ -2377,7 +2397,7 @@
                                 + (china.nextUpdateAt ? ' Next scheduled pull: ' + new Date(Number(china.nextUpdateAt) * 1000).toLocaleString() + ' UTC (GitHub Actions may start a scheduled run later).' : '')
                             : (china.error ? 'Last update failed: ' + china.error + '. ' : '')
                                 + 'Download the validated China Rules snapshot from the Blank repository before assigning this list. The list starts unassigned.';
-                        if (state.canManage && saved && china.available && Number(china.unsupportedGeoRules || 0) > 0) {
+                        if (!isYoutube && !isNetflix && state.canManage && saved && china.available && Number(china.unsupportedGeoRules || 0) > 0) {
                             const enableMatcher = china.matcherMode !== 'route';
                             const matcher = document.createElement('a');
                             matcher.href = '#';
@@ -2397,7 +2417,7 @@
                             details.hidden = !details.hidden;
                             detailsButton.textContent = details.hidden ? 'Details' : 'Hide details';
                             detailsButton.setAttribute('aria-expanded', details.hidden ? 'false' : 'true');
-                        }, 'Show details about China Rules');
+                        }, 'Show details about ' + serviceName);
                         detailsButton.setAttribute('aria-controls', detailsId);
                         detailsButton.setAttribute('aria-expanded', 'false');
                         serviceCell.append(detailsButton, details);
@@ -2515,10 +2535,11 @@
                         }
                     }
                     if (service.managed && state.canManage) {
-                        actions.append(button(state.chinaRules.available ? 'Update' : 'Get Rules', (event) => {
-                            void mutate(event.currentTarget, () => api('updateChinaRules', {}),
-                                'China Rules applied.');
-                        }, 'Update China Rules'));
+                        actions.append(button(china.available ? 'Update' : 'Get Rules', (event) => {
+                            void mutate(event.currentTarget, () => api(isYoutube ? 'updateYouTubeRules'
+                                : isNetflix ? 'updateNetflixRules' : 'updateChinaRules', {}),
+                                serviceName + ' applied.');
+                        }, 'Update ' + serviceName));
                     }
                     if (state.canManage && !service.managed) {
                         actions.append(button('Remove', (event) => {
@@ -2945,6 +2966,8 @@
                 state.discoveryTruncated = data.truncated === true;
                 state.services = array(data.services);
                 state.chinaRules = data.chinaRules || {available: false};
+                state.youtubeRules = data.youtubeRules || {available: false};
+                state.netflixRules = data.netflixRules || {available: false};
                 const serviceIds = new Set(state.services.map((service) => service.id));
                 for (const id of state.serviceTests.keys()) {
                     if (!serviceIds.has(id)) {

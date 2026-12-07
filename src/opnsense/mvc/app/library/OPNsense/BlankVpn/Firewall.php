@@ -147,7 +147,7 @@ final class Firewall
             }
             self::registerDeviceBypass($firewall, $interfaces, Policy::networkBypassSources($scope, $rows, $diagnostics), $wan);
             if ($bypass !== []) {
-                self::registerBypass($firewall, $scope, $interfaces, $bypass, $wan, $assignments, $diagnostics, $registered);
+                self::registerBypass($firewall, $scope, $interfaces, $bypass, $services, $wan, $assignments, $diagnostics, $registered);
             }
             if ($scope['coverage'] === 'network') {
                 self::registerNetworkPolicy(
@@ -400,21 +400,26 @@ final class Firewall
         array $settings,
         array $interfaces,
         array $bypass,
+        array $forward,
         array $wan,
         array $assignments,
         Diagnostics $diagnostics,
         array &$registered = []
     ): void {
         $entries = array_merge(...array_column($bypass, 'domains'));
+        // PF chooses the narrowest table entry. Negated YouTube prefixes keep a
+        // broad China bypass range from taking priority over an assigned route.
+        $excluded = SmartRouting::managedForwardExclusions($forward);
+        $negated = array_map(static fn (string $cidr): string => '! ' . $cidr, $excluded);
         $tables = [];
         if (SmartRouting::hasDomains($entries)) {
-            $tables['learned'] = SmartRouting::bypassTable($bypass);
-            self::registerDestinationTable($firewall, $tables['learned'], [], $registered);
+            $tables['learned'] = SmartRouting::bypassTable($bypass, $excluded);
+            self::registerDestinationTable($firewall, $tables['learned'], $negated, $registered);
         }
         $addresses = SmartRouting::addressEntries($entries);
         if ($addresses !== []) {
-            $tables['static'] = SmartRouting::bypassAddressTable($bypass);
-            self::registerDestinationTable($firewall, $tables['static'], $addresses, $registered);
+            $tables['static'] = SmartRouting::bypassAddressTable($bypass, $excluded);
+            self::registerDestinationTable($firewall, $tables['static'], [...$addresses, ...$negated], $registered);
         }
         foreach (self::bypassScopes($settings, $assignments, $diagnostics) as $interface => $families) {
             if (empty($interfaces[$interface]['if'])) {

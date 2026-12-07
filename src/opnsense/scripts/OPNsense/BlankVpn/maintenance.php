@@ -8,6 +8,7 @@ use OPNsense\BlankVpn\DeviceBindings;
 use OPNsense\BlankVpn\Diagnostics;
 use OPNsense\BlankVpn\Firewall;
 use OPNsense\BlankVpn\Mullvad;
+use OPNsense\BlankVpn\NetflixRules;
 use OPNsense\BlankVpn\MullvadRecovery;
 use OPNsense\BlankVpn\NativeVpn;
 use OPNsense\BlankVpn\OnDemand;
@@ -21,6 +22,7 @@ use OPNsense\BlankVpn\Resolver;
 use OPNsense\BlankVpn\SmartRouting;
 use OPNsense\BlankVpn\TorService;
 use OPNsense\BlankVpn\WireGuard;
+use OPNsense\BlankVpn\YouTubeRules;
 
 try {
     switch ($argv[1] ?? '') {
@@ -94,10 +96,20 @@ try {
             break;
         case 'post_install':
             Operations::exclusive(function () {
+                try {
+                    $before = new BlankVpn();
+                    SmartRouting::snapshotLearned(Policy::effectiveRouting($before), SmartRouting::services($before));
+                } catch (Throwable) {
+                    syslog(LOG_WARNING, 'Blank VPN could not preserve learned destinations before managed-list migration.');
+                }
+                YouTubeRules::installBundled();
+                NetflixRules::installBundled();
                 TorService::reconcileAccess();
                 TorService::reconcileExitCountry();
                 Operations::change(static function (BlankVpn $model): array {
                     ChinaRules::ensureList($model);
+                    YouTubeRules::ensureList($model);
+                    NetflixRules::ensureList($model);
                     SmartRouting::normalizeScopes($model);
                     return [];
                 });
