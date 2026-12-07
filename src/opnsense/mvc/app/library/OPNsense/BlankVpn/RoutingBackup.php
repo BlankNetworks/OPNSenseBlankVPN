@@ -82,13 +82,15 @@ final class RoutingBackup
         foreach ($incoming['services'] as $row) {
             $node = $model->services->service->add($row['id']);
             $node->name = $row['name'];
-            $node->domains = $row['id'] === ChinaRules::ID && $row['domains'] === [ChinaRules::MARKER]
-                ? ChinaRules::MARKER : ($row['id'] === YouTubeRules::ID && $row['domains'] === [YouTubeRules::MARKER]
-                    ? YouTubeRules::MARKER : ($row['id'] === NetflixRules::ID && $row['domains'] === [NetflixRules::MARKER]
-                        ? NetflixRules::MARKER : SmartRouting::storeDestinations($row['domains'])));
+            $domains = $row['id'] === NetflixRules::ID && $row['domains'] === [NetflixRules::MARKER]
+                ? SmartRouting::effectiveManagedDestinations(NetflixRules::ID,
+                    $row['include'] ?? [], $row['exclude'] ?? []) : $row['domains'];
+            $node->domains = $row['id'] === ChinaRules::ID && $domains === [ChinaRules::MARKER]
+                ? ChinaRules::MARKER : ($row['id'] === YouTubeRules::ID && $domains === [YouTubeRules::MARKER]
+                    ? YouTubeRules::MARKER : SmartRouting::storeDestinations($domains));
             $node->profile = $row['profile'];
             $node->scope = 'both';
-            if (in_array($row['id'], [ChinaRules::ID, YouTubeRules::ID, NetflixRules::ID], true)) {
+            if (in_array($row['id'], [ChinaRules::ID, YouTubeRules::ID], true)) {
                 $node->include = implode(',', $row['include'] ?? []);
                 $node->exclude = implode(',', $row['exclude'] ?? []);
             }

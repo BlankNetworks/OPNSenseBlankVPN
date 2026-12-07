@@ -109,7 +109,7 @@ try {
                 Operations::change(static function (BlankVpn $model): array {
                     ChinaRules::ensureList($model);
                     YouTubeRules::ensureList($model);
-                    NetflixRules::ensureList($model);
+                    NetflixRules::detachList($model);
                     SmartRouting::normalizeScopes($model);
                     return [];
                 });

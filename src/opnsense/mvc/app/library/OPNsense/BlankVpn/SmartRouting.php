@@ -56,10 +56,6 @@ final class SmartRouting
                 $services[$id] = self::withManagedEdits(YouTubeRules::service($row), $row);
                 continue;
             }
-            if ($id === NetflixRules::ID && ($row['domains'] ?? '') === NetflixRules::MARKER) {
-                $services[$id] = self::withManagedEdits(NetflixRules::service($row), $row);
-                continue;
-            }
             $services[$id] = [
                 'id' => $id, 'name' => $row['name'], 'profile' => $row['profile'] ?? '',
                 'domains' => self::storedDestinations($row['domains']), 'scope' => 'both',
@@ -72,9 +68,6 @@ final class SmartRouting
         }
         if (!isset($services[YouTubeRules::ID])) {
             $services[YouTubeRules::ID] = YouTubeRules::service(['profile' => '', 'scope' => 'both']);
-        }
-        if (!isset($services[NetflixRules::ID])) {
-            $services[NetflixRules::ID] = NetflixRules::service(['profile' => '', 'scope' => 'both']);
         }
         return $services;
     }
@@ -291,7 +284,7 @@ final class SmartRouting
         $bytes = 0;
         foreach ($services as $service) {
             if (!empty($service['managed']) || in_array($service['id'] ?? '',
-                [ChinaRules::ID, YouTubeRules::ID, NetflixRules::ID], true)) {
+                [ChinaRules::ID, YouTubeRules::ID], true)) {
                 continue;
             }
             $total += count($service['domains']);

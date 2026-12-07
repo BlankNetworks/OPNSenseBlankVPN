@@ -2159,7 +2159,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         profile:'vpn1', routing:{lan:{gateway:'wg1'}}},
     {id:'unavailable-demo', name:'Unavailable route', domains:['example.net'], profile:'vpn1',
         routing:{lan:{guard:true, gateway:null}}},
-    {id:'c86dbf82-a3ed-431d-a166-7c61f5dfa451', name:'China Rules', managed:true, domains:[], entryCount:0, profile:'', scope:'both'},
+    {id:'c86dbf82-a3ed-431d-a166-7c61f5dfa451', name:'Netflix', stored:true, domains:[], entryCount:283, profile:'', scope:'both'},
     {id:'b8d4493f-1cf5-486d-92c5-c365ea3c7b13', name:'China Rules', managed:true, domains:[], entryCount:0, profile:'', scope:'both'},
     {id:'030a8fd7-4a18-4a2b-9b82-a4e67c397102', name:'China Rules', managed:true, domains:[], entryCount:0, profile:'', scope:'both'});
     reply.dashboard.youtubeRules = {available:true, domains:8, ipv4:17205, ipv6:17052, updated:1794792807};
@@ -2181,16 +2181,17 @@ document.addEventListener('DOMContentLoaded', async () => {
         'Multi-Path must always show its fixed Local / Tailscale routing scope.');
     assert(bv('service-list').rows[0].cells[0].textContent.includes('China Rules'),
         'The built-in China Rules list must stay above saved custom Multi-Path lists.');
-    assert([...bv('service-list').rows].slice(0, 3).map(row => row.cells[0].firstChild.textContent).join('|') ===
-        'China Rules|Youtube + (TV & Music)|Netflix' &&
+    const netflixCustomRow = [...bv('service-list').rows].find(row => row.cells[0].firstChild.textContent === 'Netflix');
+    assert([...bv('service-list').rows].slice(0, 2).map(row => row.cells[0].firstChild.textContent).join('|') ===
+        'China Rules|Youtube + (TV & Music)' &&
         bv('service-list').rows[1].cells[0].textContent.includes('entries') &&
-        bv('service-list').rows[2].cells[0].textContent.includes('283 entries') &&
+        netflixCustomRow.cells[0].textContent.includes('283 entries') &&
         bv('service-list').rows[1].querySelector('.bv-china-details').textContent.includes('8 domains') &&
         bv('service-list').rows[1].querySelector('.bv-china-details').textContent.includes('YouTube list') &&
-        bv('service-list').rows[2].querySelector('.bv-china-details').textContent.includes('Netflix list') &&
         bv('service-list').rows[1].querySelector('[aria-label="Update Youtube + (TV & Music)"]') &&
-        bv('service-list').rows[2].querySelector('[aria-label="Update Netflix"]'),
-        'Managed Multi-Path rows must keep their own titles, counts, and details even if saved names are stale.');
+        !netflixCustomRow.querySelector('[aria-label="Update Netflix"]') &&
+        netflixCustomRow.querySelector('[aria-label="Remove Netflix"]'),
+        'China and YouTube stay managed while Netflix becomes a normal editable list.');
     assert([...bv('service-preset').options].map(option => option.textContent).join('|') ===
         'Custom list|Hulu|WhatsApp', 'Only Hulu and WhatsApp should be editable presets.');
     let chinaRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('China Rules'));

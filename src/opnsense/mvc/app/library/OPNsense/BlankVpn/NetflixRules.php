@@ -94,6 +94,25 @@ final class NetflixRules
         return true;
     }
 
+    /** Preserve an existing Netflix route as an ordinary editable list on upgrade. */
+    public static function detachList(BlankVpn $model): bool
+    {
+        $node = $model->services->service->getChild(self::ID);
+        if ($node === null || (string)$node->domains !== self::MARKER) {
+            return false;
+        }
+        $include = SmartRouting::managedEdits((string)$node->include);
+        $exclude = SmartRouting::managedEdits((string)$node->exclude);
+        $destinations = SmartRouting::effectiveManagedDestinations(self::ID, $include, $exclude);
+        if ($destinations === []) {
+            throw new DomainException('The Netflix list could not be converted because its saved snapshot is empty.');
+        }
+        $node->domains = SmartRouting::storeDestinations($destinations);
+        $node->include = '';
+        $node->exclude = '';
+        return true;
+    }
+
     public static function installBundled(): array
     {
         if (!empty(self::status()['available'])) {

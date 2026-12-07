@@ -2654,7 +2654,7 @@ class ServiceController extends ApiControllerBase
     {
         return $this->respond(function () {
             $id = $this->input('id', 64);
-            if (!in_array($id, [ChinaRules::ID, YouTubeRules::ID, NetflixRules::ID], true)) {
+            if (!in_array($id, [ChinaRules::ID, YouTubeRules::ID], true)) {
                 throw new \DomainException('Choose a built-in Multi-Path list.');
             }
             $include = SmartRouting::managedEdits($this->input('include', 131072));
@@ -2671,7 +2671,6 @@ class ServiceController extends ApiControllerBase
                     $node->name = $previous['name'];
                     $node->domains = match ($id) {
                         YouTubeRules::ID => YouTubeRules::MARKER,
-                        NetflixRules::ID => NetflixRules::MARKER,
                         default => ChinaRules::MARKER,
                     };
                     $node->scope = 'both';
@@ -2683,7 +2682,8 @@ class ServiceController extends ApiControllerBase
                     $bypass = $current['profile'] === SmartRouting::BYPASS;
                     $sameMode = array_filter(SmartRouting::boundServices($services), static fn (array $service): bool =>
                         ($service['profile'] === SmartRouting::BYPASS) === $bypass);
-                    SmartRouting::checkOverlap($sameMode, $id, $current['domains'], $current['name']);
+                    SmartRouting::checkOverlap($sameMode, $id,
+                        array_values(array_diff($current['domains'], $previous['domains'])), $current['name']);
                 }
                 $settings = Policy::effectiveRouting($model);
                 return $this->serviceChange($model, $settings, $previous === $current ? [] : [$previous, $current]);
@@ -2877,31 +2877,9 @@ class ServiceController extends ApiControllerBase
 
     public function updateNetflixRulesAction()
     {
-        return $this->respond(fn () => Operations::exclusive(function () {
-            $previous = NetflixRules::status();
-            $status = NetflixRules::update(static function (array $destinations): void {
-                self::validateManagedOverlap(new BlankVpn(), NetflixRules::ID, $destinations);
-            });
-            try {
-                $result = Operations::change(function (BlankVpn $model) use ($status) {
-                    $service = SmartRouting::services($model)[NetflixRules::ID] ?? null;
-                    $settings = Policy::effectiveRouting($model);
-                    if ($service !== null && $service['profile'] !== '') {
-                        self::validateManagedOverlap($model, NetflixRules::ID, NetflixRules::destinations());
-                    }
-                    $applied = $service === null || $service['profile'] === '' || $service['domains'] === []
-                        ? ['reload' => false] : $this->serviceChange($model, $settings, [$service]);
-                    return $applied + ['netflixRules' => $status];
-                });
-                return $result;
-            } catch (\Throwable $error) {
-                NetflixRules::restore($previous);
-                if (!empty($previous['available'])) {
-                    Operations::change(static fn (BlankVpn $model): array => ['reload' => true]);
-                }
-                throw $error;
-            }
-        }), true, true);
+        return $this->respond(static function () {
+            throw new \DomainException('Netflix is now a custom list. Use Edit to change its entries.');
+        }, true, true);
     }
 
     public function setChinaMatcherAction()
@@ -3034,7 +3012,9 @@ class ServiceController extends ApiControllerBase
                 $bypass = $profileId === SmartRouting::BYPASS;
                 $sameMode = array_filter(SmartRouting::boundServices($services), static fn (array $service): bool =>
                     ($service['profile'] === SmartRouting::BYPASS) === $bypass);
-                SmartRouting::checkOverlap($sameMode, $id, $domains,
+                SmartRouting::checkOverlap($sameMode, $id,
+                    $previous !== null && $profileId === $previous['profile']
+                        ? array_values(array_diff($domains, $previous['domains'])) : $domains,
                     $name ?? (string)($previous['name'] ?? 'This list'));
                 if (!$bypass) {
                     $profileId = $this->resolveProxyChoice($model, $profileId);
@@ -3057,11 +3037,6 @@ class ServiceController extends ApiControllerBase
                 $node = $model->services->service->add($id);
                 $node->name = YouTubeRules::NAME;
                 $node->domains = YouTubeRules::MARKER;
-            }
-            if ($node === null && !empty($previous['managed']) && $id === NetflixRules::ID) {
-                $node = $model->services->service->add($id);
-                $node->name = NetflixRules::NAME;
-                $node->domains = NetflixRules::MARKER;
             }
             if ($name !== null) {
                 $node->name = $name;
@@ -3124,8 +3099,8 @@ class ServiceController extends ApiControllerBase
         if ($managed === null || $managed['profile'] === '') {
             return;
         }
-        $destinations = SmartRouting::applyManagedEdits(
-            $destinations, $managed['include'] ?? [], $managed['exclude'] ?? []);
+        $destinations = array_values(array_diff(SmartRouting::applyManagedEdits(
+            $destinations, $managed['include'] ?? [], $managed['exclude'] ?? []), $managed['domains']));
         unset($services[$id]);
         $bypass = $managed['profile'] === SmartRouting::BYPASS;
         $others = array_filter($services, static fn (array $service): bool =>

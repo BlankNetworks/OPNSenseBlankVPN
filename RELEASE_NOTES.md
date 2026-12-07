@@ -1,3 +1,9 @@
+## 0.8.155
+
+- Convert existing managed Netflix lists to ordinary editable lists on upgrade, preserving entries and the selected exit. Fresh installs do not add Netflix automatically; its list can be edited or removed and no longer receives repository updates.
+- Permit an edit that removes an existing overlap, even when another older overlap remains. New conflicting entries are still rejected with exact Details.
+- Keep China Rules and YouTube as editable repository backed lists. Preserve current routing assignments during migration.
+
 ## 0.8.154
 
 - Add persistent **Edit** controls for the fixed China Rules, YouTube, and Netflix lists. Repository snapshots remain the base, with exact user additions and exclusions layered on top. Updates and settings backups preserve the edits; Download exports the effective entries.

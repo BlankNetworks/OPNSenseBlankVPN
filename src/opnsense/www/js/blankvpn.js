@@ -2312,8 +2312,7 @@
                 body.replaceChildren();
                 const managedLists = {
                     '030a8fd7-4a18-4a2b-9b82-a4e67c397102': {order: 0, name: 'China Rules'},
-                    'b8d4493f-1cf5-486d-92c5-c365ea3c7b13': {order: 1, name: 'Youtube + (TV & Music)'},
-                    'c86dbf82-a3ed-431d-a166-7c61f5dfa451': {order: 2, name: 'Netflix'}
+                    'b8d4493f-1cf5-486d-92c5-c365ea3c7b13': {order: 1, name: 'Youtube + (TV & Music)'}
                 };
                 const managedOrder = (service) => managedLists[service.id]?.order ?? 3;
                 const orderedServices = [...state.services].sort((left, right) =>
