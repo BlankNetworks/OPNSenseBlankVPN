@@ -1,5 +1,15 @@
 # Blank VPN & Proxy validation
 
+## British TV Multi-Path live routing, 2026-12-07
+
+On an R86S running OPNsense and Blank VPN & Proxy 0.8.155, Justin iPhone played BBC iPlayer and Channel 4 VOD through the British TV Multi-Path service with no base VPN. The saved service applied to both Local Wi-Fi and Tailscale. The selected exit was a Mysterium Glasgow residential tunnel. The owner confirmed playback on Local Wi-Fi, then on Tailscale over cellular with the R86S as exit node. These are live results for this router, exit, device and test time; other providers and devices still need their own playback checks.
+
+The initial iPhone DNS capture showed HTTPS from the phone's LAN address but DNS queries arriving at the router from a NAS address. The Deeper Mini was physically inline between the R86S and home switch, though its routing features were reported off. After the owner bypassed it, DNS queries arrived from the phone's assigned address and BBC iPlayer began playing. The exact mechanism inside Deeper was not established; keep it bypassed for this validated path until its DNS behavior is resolved.
+
+Channel 4 live TV played before VOD. DNS answers for Channel 4 API, monitoring and FreeWheel names resolved through CNAME chains to terminal Akamai names whose A records were absent from the British TV learned-address table. The saved British TV list gained the exact terminal hostnames `e7556.a.akamaiedge.net`, `e7556.dscg.akamaiedge.net` and `euw4a.fwgtm.akadns.net`. No temporary IP pin remains. Both Local and Tailscale DNS listeners learned their current addresses. A Tailscale client connection to one learned Channel 4 address had the British service PF label and route-to the selected tunnel. The owner then confirmed both BBC and Channel 4 VOD play on both access paths. A protected pre-change configuration backup was made; PF syntax and Tailscale connectivity remained sound.
+
+Mullvad London and Glasgow residential exits were both tried while address coverage was changing. The results do not isolate a provider block. For another provider or app, verify the client DNS source, follow CNAME chains to the final hostname, confirm the current address enters the service table, and inspect the actual routed connection. Avoid broad shared CDN ranges or permanent single IP pins without evidence.
+
 The [2026-11-28 release readiness audit](docs/RELEASE_READINESS.md) records current evidence and the checks still needed before a 1.0 release.
 
 ## Default Connection and saved-route reset, 0.8.148
