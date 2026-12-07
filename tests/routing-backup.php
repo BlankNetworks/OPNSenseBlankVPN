@@ -40,6 +40,7 @@ $policy = [
     'settings' => [
         'enabled' => '1', 'interfaces' => 'lan,opt2', 'coverage' => 'device',
         'networkMode' => 'disabled', 'networkProfile' => '', 'networkBackupProfile' => '', 'networkKillSwitch' => '',
+        'defaultMode' => 'disabled', 'defaultProfile' => '', 'defaultBackupProfile' => '', 'defaultKillSwitch' => '0',
         'strictInterfaces' => 'opt2', 'smartInterfaces' => 'lan', 'smartAssignedOnly' => '0',
         'tailscaleInterfaces' => '', 'localNetworks' => '192.168.2.0/24',
         'devicePins' => '["lan/02:00:00:00:00:11"]',
@@ -61,6 +62,12 @@ $policy = [
 $backup = RoutingBackup::envelope($policy, $key);
 $json = json_encode($backup, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 check(RoutingBackup::decode($json, $key) === $policy, 'Routing settings must round-trip across JSON.');
+$withDefault = $policy;
+$withDefault['settings']['defaultMode'] = 'full';
+$withDefault['settings']['defaultProfile'] = $exit;
+$withDefault['settings']['defaultKillSwitch'] = '1';
+check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($withDefault, $key), JSON_THROW_ON_ERROR), $key)
+    === $withDefault, 'Default Connection and its Kill Switch must survive a signed routing backup.');
 check($backup['assignments'][0]['onDemand'] === '0' && $backup['assignments'][0]['bindMac'] === '1' &&
     $backup['assignments'][0]['networkBypass'] === '1' && $backup['assignments'][0]['alternateMac'] === '',
     'New policy controls must retain their original values.');
@@ -112,14 +119,17 @@ check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($large, $key), J
     'A large custom list must survive signed backup export and validation.');
 
 $legacy = $policy;
-unset($legacy['settings']['devicePins']);
+unset($legacy['settings']['devicePins'], $legacy['settings']['defaultMode'],
+    $legacy['settings']['defaultProfile'], $legacy['settings']['defaultBackupProfile'],
+    $legacy['settings']['defaultKillSwitch']);
 unset($legacy['assignments'][0]['networkBypass'], $legacy['assignments'][0]['networkBypassIpv6'],
     $legacy['assignments'][0]['alternateMac']);
 $legacyBackup = array_intersect_key($backup, array_flip(['format', 'version', 'router', 'integrity'])) + $legacy;
 $legacyBackup['integrity'] = hash_hmac('sha256', json_encode([$legacy, $legacyBackup['version']], JSON_THROW_ON_ERROR), $key);
 $migrated = RoutingBackup::decode(json_encode($legacyBackup, JSON_THROW_ON_ERROR), $key);
 check($migrated['assignments'][0]['networkBypass'] === '0' && $migrated['assignments'][0]['networkBypassIpv6'] === '' &&
-    $migrated['assignments'][0]['alternateMac'] === '' && $migrated['settings']['devicePins'] === '',
+    $migrated['assignments'][0]['alternateMac'] === '' && $migrated['settings']['devicePins'] === '' &&
+    $migrated['settings']['defaultMode'] === 'disabled',
     'Existing signed routing backups load without a Bypass exception.');
 unset($legacy['assignments'][0]['onDemand'], $legacy['assignments'][0]['bindMac']);
 $result = RoutingBackup::envelope($legacy, $key)['assignments'][0];

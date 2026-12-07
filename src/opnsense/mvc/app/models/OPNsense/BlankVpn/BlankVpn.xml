@@ -1,6 +1,6 @@
 <model>
     <mount>//OPNsense/BlankVpn</mount>
-    <version>1.17.0</version>
+        <version>1.18.0</version>
     <description>Blank VPN &amp; Proxy configuration and native object ownership</description>
     <items>
         <tor>
@@ -16,6 +16,10 @@
             <networkProfile type="TextField"/>
             <networkBackupProfile type="TextField"/>
             <networkKillSwitch type="TextField"/>
+            <defaultMode type="TextField"><Default>disabled</Default></defaultMode>
+            <defaultProfile type="TextField"/>
+            <defaultBackupProfile type="TextField"/>
+            <defaultKillSwitch type="TextField"><Default>0</Default></defaultKillSwitch>
             <tailnetEnabled type="TextField"/>
             <tailnetCoverage type="TextField"><Default>device</Default></tailnetCoverage>
             <tailnetNetworkMode type="TextField"><Default>disabled</Default></tailnetNetworkMode>

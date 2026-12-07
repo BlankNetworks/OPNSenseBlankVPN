@@ -1890,6 +1890,10 @@ class ServiceController extends ApiControllerBase
                 $coverage, $networkMode, $networkProfile, $networkBackupProfile, $networkKillSwitch
             ) {
                 $before = Policy::settings($model);
+                if ($enabled && $coverage === 'device' && $before['defaultMode'] !== 'disabled' &&
+                    $strict !== []) {
+                    throw new \DomainException('Turn off strict interface rules before using Default Connection.');
+                }
                 $route = [];
                 if ($coverage === 'network') {
                     $segments = array_values(array_diff($interfaces, $tailscale));
@@ -1990,6 +1994,70 @@ class ServiceController extends ApiControllerBase
                 ];
             });
             return [];
+        }), true, true);
+    }
+
+    public function defaultConnectionAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $mode = $this->input('mode', 12);
+            $profile = $this->input('profile', 80);
+            $backup = $this->input('backup', 80);
+            $kill = $this->flag('killSwitch');
+            if (!Policy::validNetworkMode($mode)) {
+                throw new \DomainException('Choose a default connection mode.');
+            }
+            if ($mode === 'multi' && $kill) {
+                throw new \DomainException('Choose a base server before enabling the Kill Switch for Multi-Path.');
+            }
+            if (!Policy::usesBase($mode)) {
+                $profile = '';
+                $backup = '';
+                $kill = false;
+            }
+            $result = Operations::change(function (BlankVpn $model) use ($mode, $profile, $backup, $kill) {
+                $settings = Policy::settings($model);
+                if ($settings['coverage'] !== 'device') {
+                    throw new \DomainException('Choose individual device coverage before setting a default connection.');
+                }
+                if ($mode !== 'disabled' && $settings['strictInterfaces'] !== []) {
+                    throw new \DomainException('Turn off strict interface rules before using Default Connection.');
+                }
+                if (Policy::usesBase($mode)) {
+                    $profile = $this->resolveProxyChoice($model, $profile);
+                    $routes = Policy::routes($model);
+                    $primary = $routes[$profile] ?? [];
+                    if ($primary === [] || !SmartRouting::canResolve($primary) || !self::routeConfigured($primary)) {
+                        throw new \DomainException('Choose a configured VPN or proxy with DNS for the default connection.');
+                    }
+                    if ($backup !== '') {
+                        $backup = $this->resolveProxyChoice($model, $backup);
+                        $secondary = $routes[$backup] ?? [];
+                        if ($backup === $profile || $secondary === [] || !SmartRouting::canResolve($secondary) ||
+                            !self::routeConfigured($secondary)) {
+                            throw new \DomainException('Choose a different configured backup server.');
+                        }
+                    }
+                    if (!$kill && (TorService::choiceIncludesTor($model, $profile) ||
+                        TorService::choiceIncludesTor($model, $backup))) {
+                        throw new \DomainException('Tor routing requires the Kill Switch.');
+                    }
+                }
+                $changed = $mode !== $settings['defaultMode'] || $profile !== $settings['defaultProfile'] ||
+                    $backup !== $settings['defaultBackupProfile'] || $kill !== $settings['defaultKillSwitch'];
+                $model->settings->defaultMode = $mode;
+                $model->settings->defaultProfile = $profile;
+                $model->settings->defaultBackupProfile = $backup;
+                $model->settings->defaultKillSwitch = $kill ? '1' : '0';
+                $localInterfaces = array_values(array_diff($settings['interfaces'], $settings['tailscaleInterfaces']));
+                return [
+                    'reload' => $settings['enabled'] && $changed,
+                    'killSwitchReset' => $settings['enabled'] && $changed
+                        ? Policy::segmentNetworks($localInterfaces) : []
+                ];
+            });
+            return ['changed' => $result['reload'],
+                'message' => 'Default connection saved. Existing device rules keep their own settings.'];
         }), true, true);
     }
 
@@ -2810,6 +2878,7 @@ class ServiceController extends ApiControllerBase
                 }
                 $settings = Policy::settings($model);
                 $refs = [$settings['networkProfile'], $settings['networkBackupProfile'],
+                    $settings['defaultProfile'], $settings['defaultBackupProfile'],
                     $settings['tailnetNetworkProfile'], $settings['tailnetNetworkBackupProfile']];
                 foreach (Policy::assignments($model) as $row) {
                     array_push($refs, $row['profile'], $row['backup']);
@@ -2902,7 +2971,6 @@ class ServiceController extends ApiControllerBase
         }
         $reset = [];
         $reload = false;
-        $keepSecureSessions = Operations::secureServiceSwitch($changed);
         $assignments = Policy::routingAssignments(Policy::assignments($model, true), new Diagnostics());
         foreach (Policy::scopes($settings) as $scope) {
             $active = SmartRouting::activeServices($scope, $changed);
@@ -2911,9 +2979,11 @@ class ServiceController extends ApiControllerBase
             }
             $reload = true;
             $rows = Policy::deviceAssignments($scope, $assignments);
-            if (!$keepSecureSessions) {
-                array_push($reset, ...Operations::serviceStateScopes($scope, $rows));
-            }
+            // A saved destination or exit change must shed existing PF states so
+            // the next connection is classified against the new DNS/PF path.
+            // Multi-Path dnsmasq listeners run with cache-size=0; client-side
+            // DNS caches cannot be cleared from the router.
+            array_push($reset, ...Operations::serviceStateScopes($scope, $rows));
             if (in_array(SmartRouting::BYPASS, array_column($active, 'profile'), true)) {
                 array_push($reset, ...Operations::bypassStateScopes($scope, $rows));
             }
@@ -2960,6 +3030,7 @@ class ServiceController extends ApiControllerBase
     {
         $settings = Policy::settings($model);
         if (in_array($profileId, [$settings['networkProfile'] ?? '', $settings['networkBackupProfile'] ?? '',
+            $settings['defaultProfile'] ?? '', $settings['defaultBackupProfile'] ?? '',
             $settings['tailnetNetworkProfile'] ?? '', $settings['tailnetNetworkBackupProfile'] ?? ''], true)) {
             throw new \DomainException('Choose a different exit for Whole-Network coverage first.');
         }
@@ -3133,7 +3204,8 @@ class ServiceController extends ApiControllerBase
             : array_diff(ProxyRuntime::savedSlots(), array_column($routes, 'slot'));
         if (!$tor && $free === []) {
             $settings = Policy::settings($model);
-            $used = [...$keep, $settings['networkProfile'], $settings['tailnetNetworkProfile']];
+            $used = [...$keep, $settings['networkProfile'], $settings['defaultProfile'],
+                $settings['defaultBackupProfile'], $settings['tailnetNetworkProfile']];
             foreach (Policy::assignments($model) as $row) {
                 array_push($used, $row['profile'], $row['backup']);
             }

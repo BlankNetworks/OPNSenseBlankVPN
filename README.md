@@ -16,13 +16,13 @@ Open **VPN → Blank VPN & Proxy → Dashboard** in the OPNsense HTTPS WebGUI af
 
 ### Download packages directly
 
-Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.147) has the verified manual install commands. The SSH installer above makes this choice automatically.
+Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.148) has the verified manual install commands. The SSH installer above makes this choice automatically.
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
-| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-aarch64.pkg.sha256) |
-| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-26.1-aarch64.pkg.sha256) |
-| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.147/os-blank-vpn-0.8.147-25.7-aarch64.pkg.sha256) |
+| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.148/os-blank-vpn-0.8.148-25.7-aarch64.pkg.sha256) |
 
 ## Compatibility
 
@@ -62,10 +62,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.147** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.148** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.147.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.147/scripts/install.sh && sha256 -c 4fddf910d8fbb3b7fdfa6fe4e24217248da6e5fdad5c521e512a8b9a09b357b1 /tmp/blankvpn-install-0.8.147.sh && sh /tmp/blankvpn-install-0.8.147.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.148.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.148/scripts/install.sh && sha256 -c 323f8a67599a4994961a02b29dea25dd336b29d05286d9607b6c79fbce6dc71f /tmp/blankvpn-install-0.8.148.sh && sh /tmp/blankvpn-install-0.8.148.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -74,7 +74,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.147 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.147), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.148 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.148), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -341,6 +341,7 @@ Blank VPN & Proxy can keep selected exits running without an open dashboard. Pro
 Open **Local Network**, check the Ethernet ports or VLANs under **Interface**, choose who should use the rules, then click blue **Save**. Saved settings do not enable routing. Click green **Enable VPN** when ready; it becomes red **Disable VPN** while that scope is enabled. **Tailscale Network** has separate Save and enable controls for exit-node peers. Once enabled, it shows **VPN routing enabled** in place of the enable button. The main home Ethernet port appears first. Local devices need to use OPNsense as their gateway for the policy to apply.
 
 - **Only devices I choose** applies saved policies to individual devices. Select **Add device rule** and enter a reserved IPv4 address.
+- **Default Connection** sits below Local routing. It applies to new and other unassigned devices on the selected Local interfaces while Local routing is enabled. Choose local ISP, block internet, one saved VPN or proxy, or Multi-Path with either the local ISP or a saved base exit. A saved device rule takes priority, including a saved direct rule. A base exit can have a backup and Kill Switch. Bare Multi-Path needs a base exit before its Kill Switch can be enabled.
 - **Whole-Network coverage** uses one mode for the selected LANs and VLANs. Existing device assignments are saved for when you switch back. Check **Kill Switch** below **Interface** to block internet if the selected exit goes offline. One-exit mode routes IPv4 through that exit and blocks internet-bound IPv6 while the exit is in use. Blocked mode denies internet access on both families. Off restores normal routing. Whole-Network coverage requires a static IPv4 address on each selected router interface. LAN clients can still use DHCP. Blank VPN & Proxy reads the current LAN IPv6 prefixes for Track Interface, Identity Association, SLAAC, and DHCPv6.
 
 
@@ -357,6 +358,8 @@ In **Local Network**, press **Refresh** to see LAN devices. **Tailscale Network*
 **Select** fills the addresses and MAC where available. The LAN list shows IPv4 neighbors and current Kea or Dnsmasq leases on eligible local interfaces. A **DHCP lease** label means OPNsense assigned the address and has yet to confirm it in ARP. Devices outside your saved coverage appear with setup guidance. Offline devices show an **Offline** badge even before a rule is saved; saved rules stay visible and editable. While Devices and Routing is open, availability updates every 30 seconds without interrupting the selected row or editor. For a matching active Kea or Dnsmasq lease, **Reserve IP and save rule** adds a DHCP reservation and applies the rule. For other devices, create a unique reservation in OPNsense first. Individual Multi-Path rules use the lists in **Multi-Path Settings**.
 
 **On Demand** is available for individual LAN rules that use one server. A dedicated WireGuard tunnel with a Kill Switch can idle between uses. Whole-Network rules, Tailscale device rules, and base and override exits selected by active Multi-Path rules stay ready. Managed WireGuard exits in those policies use persistent keepalive. Attached OpenVPN and WireGuard services use their OPNsense service settings.
+
+Saving a device route, Default Connection, or Multi-Path list change resets affected router connection states and clears Blank VPN's managed DNS listener caches. The next DNS lookup and connection use the saved policy. Blank VPN cannot clear DNS or socket caches inside a phone, browser, or app; restart that app if it keeps using an old address. Encrypted client DNS may still keep a destination unknown to the router.
 
 Check **Follow DHCP reservation by MAC** on a LAN rule to follow that device’s unique IPv4 reservation on its Ethernet port or VLAN. If you change the reservation, renew the lease. Blank VPN follows the new address during maintenance and resets affected connections. With Kill Switch on, a missing or conflicting reservation blocks public IPv4 on that interface until the identity is confirmed. PF still matches IP addresses; a DHCP MAC reservation does not authenticate the sender or prevent MAC spoofing. Keep the client on OPNsense-managed DHCP with a stable MAC. For protection independent of the client’s IPv4 address, use Whole-Network coverage on its LAN or VLAN.
 

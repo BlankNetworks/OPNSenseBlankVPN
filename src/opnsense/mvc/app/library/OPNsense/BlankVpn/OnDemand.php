@@ -28,6 +28,13 @@ final class OnDemand
                     $always[$scope['networkBackupProfile']] = true;
                 }
             }
+            if (($scope['scope'] ?? '') === 'local' && $scope['coverage'] === 'device' &&
+                Policy::usesBase($scope['defaultMode'] ?? '')) {
+                $always[$scope['defaultProfile']] = true;
+                if (($scope['defaultBackupProfile'] ?? '') !== '') {
+                    $always[$scope['defaultBackupProfile']] = true;
+                }
+            }
         }
         foreach (Policy::deviceAssignments($settings, $assignments) as $row) {
             $profile = $row['profile'] ?? '';

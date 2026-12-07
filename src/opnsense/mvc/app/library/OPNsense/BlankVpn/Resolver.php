@@ -253,6 +253,10 @@ final class Resolver
             return Policy::usesBase($settings['networkMode']) &&
                 !$settings['networkKillSwitch'] && $settings['interfaces'] !== [];
         }
+        if (($settings['scope'] ?? '') === 'local' && Policy::usesBase($settings['defaultMode'] ?? '') &&
+            empty($settings['defaultKillSwitch']) && $settings['interfaces'] !== []) {
+            return true;
+        }
         foreach ($assignments as $row) {
             if (!Policy::assignmentPaused($row) && Policy::mode($row) === 'full_multi' &&
                 !Policy::killSwitch($row) && in_array($row['interface'], $settings['interfaces'], true)) {
@@ -331,7 +335,9 @@ final class Resolver
             $wanted[$servicePort] = self::configuration($servicePort, $hostname, $host,
                 ['filter-rr=64,65', ...$forward], true, true);
         }
-        $protectedMulti = $protectedNetwork && Policy::usesMultiPath($settings['networkMode']);
+        $protectedMulti = ($protectedNetwork && Policy::usesMultiPath($settings['networkMode'])) ||
+            (($settings['scope'] ?? '') === 'local' && ($settings['defaultMode'] ?? '') === 'full_multi' &&
+                !empty($settings['defaultKillSwitch']));
         foreach ($assignments as $row) {
             if (Policy::usesMultiPath(Policy::mode($row)) && Policy::killSwitch($row)) {
                 $protectedMulti = true;
@@ -629,6 +635,16 @@ final class Resolver
                 ? [[$settings['networkProfile'], !empty($settings['networkKillSwitch'])]] : [];
         }
         $profiles = [];
+        if (($settings['scope'] ?? '') === 'local' && ($settings['defaultMode'] ?? '') === 'full' &&
+            ($settings['defaultProfile'] ?? '') !== '') {
+            $protected = !empty($settings['defaultKillSwitch']);
+            $profiles[$settings['defaultProfile'] . ':' . (int)$protected] =
+                [$settings['defaultProfile'], $protected];
+            if (($settings['defaultBackupProfile'] ?? '') !== '') {
+                $profiles[$settings['defaultBackupProfile'] . ':' . (int)$protected] =
+                    [$settings['defaultBackupProfile'], $protected];
+            }
+        }
         foreach ($assignments as $row) {
             if (Policy::mode($row) !== 'full' || !in_array($row['interface'], $settings['interfaces'], true)) {
                 continue;
@@ -646,6 +662,9 @@ final class Resolver
     {
         if ($settings['coverage'] === 'network') {
             return $settings['networkMode'] === 'multi' && empty($settings['networkKillSwitch']);
+        }
+        if (($settings['scope'] ?? '') === 'local' && ($settings['defaultMode'] ?? '') === 'multi') {
+            return true;
         }
         if (empty($settings['smartAssignedOnly']) &&
             array_diff($settings['smartInterfaces'], $settings['deviceMultiInterfaces'], $settings['strictInterfaces']) !== []) {
@@ -821,6 +840,20 @@ final class Resolver
         $process = self::command(['/bin/ps', '-ww', '-p', $value, '-o', 'command='], false);
         $expected = '/usr/local/sbin/dnsmasq --conf-file=' . Policy::STATE_DIR . "/dns-{$port}.conf";
         return trim($process) === $expected ? (int)$value : null;
+    }
+
+    public static function flushManagedCaches(): void
+    {
+        foreach (glob(Policy::STATE_DIR . '/dns-*.pid') ?: [] as $path) {
+            if (!preg_match('/dns-(\d+)\.pid$/D', $path, $match)) {
+                continue;
+            }
+            $pid = self::running((int)$match[1]);
+            if ($pid !== null) {
+                // SIGHUP clears dnsmasq's cache without dropping its listener.
+                self::command(['/bin/kill', '-HUP', (string)$pid]);
+            }
+        }
     }
 
     private static function stop(int $pid, int $port): void

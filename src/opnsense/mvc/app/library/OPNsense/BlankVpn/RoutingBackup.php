@@ -16,6 +16,7 @@ final class RoutingBackup
     private const KEY = 'routing-backup-identity';
     private const SETTINGS = [
         'enabled', 'interfaces', 'coverage', 'networkMode', 'networkProfile', 'networkBackupProfile', 'networkKillSwitch',
+        'defaultMode', 'defaultProfile', 'defaultBackupProfile', 'defaultKillSwitch',
         'strictInterfaces', 'smartInterfaces', 'smartAssignedOnly', 'tailscaleInterfaces', 'localNetworks', 'devicePins',
     ];
     private const TAILNET_SETTINGS = [
@@ -60,6 +61,7 @@ final class RoutingBackup
             'tailnetEnabled' => '0', 'tailnetCoverage' => 'device', 'tailnetNetworkMode' => 'disabled',
             'tailnetNetworkProfile' => '', 'tailnetNetworkBackupProfile' => '', 'tailnetNetworkKillSwitch' => '',
             'networkBackupProfile' => '',
+            'defaultMode' => 'disabled', 'defaultProfile' => '', 'defaultBackupProfile' => '', 'defaultKillSwitch' => '0',
         ];
         foreach ($settings as $field => $value) {
             $model->settings->$field = in_array($field, ['enabled', 'tailnetEnabled'], true) ? '0' : $value;
@@ -189,7 +191,8 @@ final class RoutingBackup
         $combined = array_filter($incoming['assignments'], static fn (array $row): bool => $row['mode'] === 'full_multi');
         $dnsLists = array_filter($incoming['services'], static fn (array $list): bool =>
             SmartRouting::hasDomains($list['domains']));
-        foreach ([$incoming['settings']['networkProfile'], $incoming['settings']['tailnetNetworkProfile'] ?? '', ...array_column($dnsLists, 'profile'),
+        foreach ([$incoming['settings']['networkProfile'], $incoming['settings']['defaultProfile'] ?? '',
+            $incoming['settings']['tailnetNetworkProfile'] ?? '', ...array_column($dnsLists, 'profile'),
             ...array_column($combined, 'profile')] as $id) {
             if ($id !== '' && $id !== SmartRouting::BYPASS && !SmartRouting::canResolve($live[$id])) {
                 throw new DomainException('A saved network or Multi-Path exit needs working IPv4 DNS.');
@@ -238,6 +241,8 @@ final class RoutingBackup
     private static function snapshot(BlankVpn $model, bool $requireComplete = true): array
     {
         $settings = array_intersect_key(Policy::fields($model->settings), array_flip([...self::SETTINGS, ...self::TAILNET_SETTINGS]));
+        $settings += ['defaultMode' => 'disabled', 'defaultProfile' => '',
+            'defaultBackupProfile' => '', 'defaultKillSwitch' => '0'];
         $settings['tailnetEnabled'] = Policy::settings($model)['tailnetEnabled'] ? '1' : '0';
         $mullvadCatalog = array_intersect_key(Policy::fields($model->mullvadCatalog), array_flip(self::CATALOG));
         $reservationIndex = null;
@@ -361,7 +366,8 @@ final class RoutingBackup
             if (!array_key_exists('groups', $document)) {
                 unset($legacy['groups']);
             }
-            foreach (['networkBackupProfile', 'tailnetNetworkBackupProfile', 'devicePins'] as $field) {
+            foreach (['networkBackupProfile', 'tailnetNetworkBackupProfile', 'devicePins',
+                'defaultMode', 'defaultProfile', 'defaultBackupProfile', 'defaultKillSwitch'] as $field) {
                 if (!array_key_exists($field, $document['settings'] ?? [])) {
                     unset($legacy['settings'][$field]);
                 }
@@ -404,7 +410,8 @@ final class RoutingBackup
         }
         self::keys($settings, [...self::SETTINGS, ...self::TAILNET_SETTINGS]);
         $hasTailnetSettings = array_intersect(self::TAILNET_SETTINGS, array_keys($settings)) !== [];
-        $settings += ['networkBackupProfile' => '', 'devicePins' => ''];
+        $settings += ['networkBackupProfile' => '', 'devicePins' => '', 'defaultMode' => 'disabled',
+            'defaultProfile' => '', 'defaultBackupProfile' => '', 'defaultKillSwitch' => '0'];
         if ($hasTailnetSettings) {
             $settings += ['tailnetNetworkBackupProfile' => ''];
         }
@@ -428,6 +435,23 @@ final class RoutingBackup
         self::oneOf($settings['smartAssignedOnly'], ['0', '1']);
         self::validateCoverage($settings['enabled'], $settings['coverage'], $settings['networkMode'],
             $settings['networkProfile'], $settings['networkKillSwitch'], $groupMap);
+        self::oneOf($settings['defaultMode'], ['disabled', 'full', 'multi', 'full_multi', 'blocked']);
+        self::oneOf($settings['defaultKillSwitch'], ['0', '1']);
+        if (($settings['defaultProfile'] !== '' || $settings['defaultBackupProfile'] !== '') &&
+            !Policy::usesBase($settings['defaultMode'])) {
+            throw new DomainException('The backup has an invalid Default Connection server.');
+        }
+        if (Policy::usesBase($settings['defaultMode']) &&
+            ($settings['defaultProfile'] === '' ||
+                !self::validDestination($settings['defaultProfile'], $groupMap) ||
+                ($settings['defaultBackupProfile'] !== '' &&
+                    ($settings['defaultBackupProfile'] === $settings['defaultProfile'] ||
+                        !self::validDestination($settings['defaultBackupProfile'], $groupMap))))) {
+            throw new DomainException('The backup has an invalid Default Connection server.');
+        }
+        if ($settings['defaultMode'] === 'multi' && $settings['defaultKillSwitch'] === '1') {
+            throw new DomainException('A Multi-Path Default Connection needs a base server for Kill Switch.');
+        }
         if ($settings['networkBackupProfile'] !== '' &&
             (!($settings['coverage'] === 'network' && Policy::usesBase($settings['networkMode'])) ||
                 $settings['networkBackupProfile'] === $settings['networkProfile'] ||
@@ -576,6 +600,7 @@ final class RoutingBackup
     private static function references(array $settings, array $assignments, array $services, array $groups = []): array
     {
         $choices = [$settings['networkProfile'] ?? '', $settings['networkBackupProfile'] ?? '',
+            $settings['defaultProfile'] ?? '', $settings['defaultBackupProfile'] ?? '',
             $settings['tailnetNetworkProfile'] ?? '', $settings['tailnetNetworkBackupProfile'] ?? '',
             ...array_column($assignments, 'profile'), ...array_column($assignments, 'backup'),
             ...array_column($services, 'profile')];

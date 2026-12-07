@@ -155,6 +155,7 @@
             deviceRefreshRunning: false,
             deviceRulesRendered: false,
             settingsDirty: false,
+            defaultConnectionDirty: false,
             tailnetRoutingDirty: false,
             catalogLoaded: false,
             signingIn: false,
@@ -1178,6 +1179,8 @@
                 const reserved = tailnet ? Boolean(ip && (nativeTailnet || ipv6.length)) : device?.stable === true;
                 const reserveIp = !tailnet && !reserved && Boolean(device?.leaseProvider);
                 const canUseInterface = tailnet ? nativeTailnet || transit.length > 0 : managed.includes(interfaceId) && !transit.includes(interfaceId);
+                const defaultApplies = !tailnet && !assignment && canUseInterface && policy?.enabled &&
+                    policy.coverage === 'device' && policy.defaultMode && policy.defaultMode !== 'disabled';
                 const blocked = assignment?.killSwitchActive === true;
                 const paused = assignment?.paused === true;
                 const bypass = assignment?.networkBypass === true;
@@ -1214,6 +1217,8 @@
                     status = 'No VPN or Proxy · local ISP';
                 } else if (!tailnet && device?.addressConflict) {
                     status = 'DHCP address conflict';
+                } else if (defaultApplies) {
+                    status = 'Default Connection';
                 } else if (macBindingSupported && reserved) {
                     status = 'Ready to follow MAC';
                 } else if (!reserved && !reserveIp) {
@@ -1296,10 +1301,11 @@
                 const bypassActive = networkRule && !tailnet && bypassApplies && assignment?.networkBypassStatus === 'direct' && !savedKillSwitch;
                 const rule = networkRule ? (bypassActive ? 'Bypass VPN' : (modes[policy.networkMode] || 'Whole-Network coverage'))
                     : networkDraft ? (assignment && assignment.mode !== 'default' ? 'Individual rule saved' : 'No rule')
-                        : assignment ? modes[assignment.mode] || 'No rule' : 'No rule';
+                        : assignment ? modes[assignment.mode] || 'No rule'
+                            : defaultApplies ? modes[policy.defaultMode] || 'Default Connection' : 'No rule';
                 const ruleNote = networkRule && !bypassActive && usesBaseServer(policy.networkMode)
                     ? 'Configured server · ' + profileName(policy.networkProfile)
-                    : networkDraft ? '' : ruleDetail.filter(Boolean).join(' · ');
+                    : networkDraft ? '' : defaultApplies ? 'Default Connection' : ruleDetail.filter(Boolean).join(' · ');
                 const serverCell = cell(row, '', 'Server');
                 serverCell.replaceChildren();
                 const server = document.createElement('select');
@@ -1309,6 +1315,8 @@
                     : policy?.networkMode === 'blocked' ? blockServer : noRouteServer)
                     : assignment && usesBaseServer(assignment.mode) ? assignment.profile
                         : assignment?.mode === 'blocked' ? blockServer
+                            : defaultApplies && usesBaseServer(policy.defaultMode) ? policy.defaultProfile
+                                : defaultApplies && policy.defaultMode === 'blocked' ? blockServer
                             : noRouteServer;
                 const choices = [{value: noRouteServer, label: 'Local ISP (No VPN or Proxy)'},
                     {value: blockServer, label: 'Block internet'}, ...routeChoices];
@@ -1983,11 +1991,46 @@
             }
             const showingTailnet = byId('routing-scope').value === 'tailscale';
             byId('local-routing').hidden = showingTailnet || !state.canManage;
+            byId('default-connection').hidden = showingTailnet || !state.canManage;
             byId('tailnet-coverage-panel').hidden = !showingTailnet || !state.canManage;
+            renderDefaultConnection();
             updateCoverage();
             if (!state.deviceRulesRendered || state.section === 'network' || state.section === 'tailscale') {
                 renderDeviceRules();
             }
+        }
+
+        function renderDefaultConnection() {
+            const saved = state.settings || {};
+            const dirty = state.defaultConnectionDirty;
+            const mode = byId('default-mode');
+            const profile = byId('default-profile');
+            const backup = byId('default-backup');
+            const selected = dirty ? profile.value : (saved.defaultProfile || '');
+            const backupSelected = dirty ? backup.value : (saved.defaultBackupProfile || '');
+            const choices = routableExits().map(exitChoice);
+            if (selected && !choices.some((choice) => choice.value === selected)) {
+                choices.push({value: selected, label: 'Unavailable server'});
+            }
+            options(profile, choices, 'Choose a server', selected);
+            options(backup, choices, 'No backup server', backupSelected);
+            if (!dirty) {
+                mode.value = saved.defaultMode || 'disabled';
+                byId('default-kill').checked = saved.defaultKillSwitch === true;
+            }
+            const base = usesBaseServer(mode.value);
+            byId('default-profile-field').hidden = !base;
+            byId('default-backup-field').hidden = !base;
+            byId('default-kill-field').hidden = !base;
+            profile.required = base;
+            const available = saved.coverage === 'device';
+            byId('default-save').disabled = !available;
+            byId('default-connection-note').textContent = !available
+                ? 'Select Only Devices I choose in Local routing to use a default connection.'
+                : mode.value === 'disabled' ? 'Unassigned devices use the local ISP. Existing interface Multi-Path rules may still apply.'
+                : mode.value === 'multi' ? 'Matching destinations use Multi-Path; other traffic uses the local ISP.'
+                : mode.value === 'blocked' ? 'Unassigned devices keep local access, with public internet blocked.'
+                : 'Unassigned devices use the selected base server.';
         }
 
         function routableExits() {
@@ -4864,6 +4907,22 @@
                 }
                 renderDeviceRules();
             }
+        });
+        byId('default-connection-form').addEventListener('input', () => {
+            state.defaultConnectionDirty = true;
+            renderDefaultConnection();
+        });
+        byId('default-connection-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            const mode = byId('default-mode').value;
+            const payload = {
+                mode,
+                profile: usesBaseServer(mode) ? byId('default-profile').value : '',
+                backup: usesBaseServer(mode) ? byId('default-backup').value : '',
+                killSwitch: usesBaseServer(mode) && byId('default-kill').checked
+            };
+            void mutate(event.submitter, () => api('defaultConnection', payload),
+                'Default connection saved.', () => { state.defaultConnectionDirty = false; });
         });
         byId('settings-form').addEventListener('submit', (event) => {
             event.preventDefault();

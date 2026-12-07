@@ -783,6 +783,22 @@ namespace {
     checkRouting($networkPass['gateway'] === 'VPN' && $networkPass['priority'] < $networkBlock['priority'] &&
         $networkBlock['from'] === 'any' && $networkBlock['to_not'] && $whole->nat[0]['from'] === 'lan',
         'Whole-Network coverage needs a gateway pass, LAN-scoped NAT and an internet guard.');
+    $default = new Plugin();
+    $exclude = 'blankvpn_df_' . str_repeat('a', 19);
+    $network->invoke(null, $default, $networkSettings, $interfaces, $profiles, [], [], false,
+        ['lan' => $exclude], 'default');
+    $defaultPass = $default->rules[Policy::marker('device', 'default:lan')];
+    $defaultGuard = $default->rules[Policy::marker('kill', 'default:lan')];
+    checkRouting($defaultPass['from'] === '<' . $exclude . '>' && $defaultPass['from_not'] &&
+        $defaultGuard['from'] === '<' . $exclude . '>' && $defaultGuard['from_not'] &&
+        $default->dns[0]['from'] === 'any' && $default->dns[0]['priority'] === 70,
+        'Default Connection excludes saved device addresses and runs DNS redirection after individual rules.');
+    $defaultBlocked = new Plugin();
+    $network->invoke(null, $defaultBlocked, array_replace($networkSettings, ['networkMode' => 'blocked']),
+        $interfaces, $profiles, [], [], false, ['lan' => $exclude], 'default');
+    checkRouting(($defaultBlocked->rules[Policy::marker('blocked_tailnet', 'default:lan:inet')]['from_not'] ?? false) &&
+        ($defaultBlocked->rules[Policy::marker('kill', 'default:lan')]['from_not'] ?? false),
+        'Default Block Internet guards exclude explicit device rules.');
     $wholeBackup = new Plugin();
     $networkBackupSettings = array_replace($networkSettings, ['networkBackupProfile' => 'us']);
     $backupProfiles = $profiles + ['us' => array_replace($profiles['jp'], [
@@ -1287,6 +1303,18 @@ namespace {
     ]);
     $localMultiScope = Policy::scope($sharedMultiSettings, 'local', $sharedMultiRows);
     $tailnetMultiScope = Policy::scope($sharedMultiSettings, 'tailscale', $sharedMultiRows);
+    $defaultMultiScope = Policy::scope(array_replace($sharedMultiSettings, [
+        'defaultMode' => 'multi', 'defaultProfile' => '', 'defaultKillSwitch' => false
+    ]), 'local', $sharedMultiRows);
+    checkRouting(in_array('lan', $defaultMultiScope['smartInterfaces'], true) &&
+        $defaultMultiScope['defaultMultiInterfaces'] === ['lan'],
+        'A default Multi-Path connection activates classification on managed Local interfaces only.');
+    $defaultCombinedScope = Policy::scope(array_replace($sharedMultiSettings, [
+        'defaultMode' => 'full_multi', 'defaultProfile' => 'jp',
+        'defaultBackupProfile' => '', 'defaultKillSwitch' => true
+    ]), 'local', $sharedMultiRows);
+    checkRouting(isset(Policy::combinedProfiles($defaultCombinedScope, $sharedMultiRows)['jp']),
+        'A default base with Multi-Path prepares its protected DNS listener.');
     $multiInterfaces = $interfaces + $tailnetInterfaces;
     $localMultiPlan = new Plugin();
     $tailnetMultiPlan = new Plugin();

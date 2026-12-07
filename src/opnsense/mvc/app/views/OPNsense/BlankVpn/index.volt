@@ -697,6 +697,34 @@
                 </div>
             </form>
         </section>
+        <section class="bv-panel" id="bv-default-connection" aria-labelledby="bv-default-connection-title" data-manage-only>
+            <div class="bv-heading"><h2 id="bv-default-connection-title">Default Connection</h2></div>
+            <p class="text-muted">New and other unassigned Local devices use this connection. Saved device rules take priority.</p>
+            <form id="bv-default-connection-form">
+                <div class="bv-fields">
+                    <label>Connection
+                        <select id="bv-default-mode" class="form-control">
+                            <option value="disabled">Local ISP (No VPN or Proxy)</option>
+                            <option value="blocked">Block internet</option>
+                            <option value="full">One VPN or proxy</option>
+                            <option value="multi">Multi-Path, Local ISP base</option>
+                            <option value="full_multi">Multi-Path with VPN or proxy base</option>
+                        </select>
+                    </label>
+                    <label id="bv-default-profile-field" hidden>Base server
+                        <select id="bv-default-profile" class="form-control"></select>
+                    </label>
+                    <label id="bv-default-backup-field" hidden>Backup server (optional)
+                        <select id="bv-default-backup" class="form-control"></select>
+                    </label>
+                </div>
+                <label id="bv-default-kill-field" class="bv-check" hidden>
+                    <input type="checkbox" id="bv-default-kill"> Kill Switch
+                </label>
+                <p id="bv-default-connection-note" class="text-muted" role="status"></p>
+                <div class="bv-actions"><button type="submit" id="bv-default-save" class="btn btn-primary">Save</button></div>
+            </form>
+        </section>
         <section class="bv-panel" id="bv-tailnet-coverage-panel" aria-labelledby="bv-tailnet-coverage-title" data-manage-only hidden>
             <div class="bv-heading">
                 <h2 id="bv-tailnet-coverage-title">Tailscale routing</h2>

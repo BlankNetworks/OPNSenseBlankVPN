@@ -2,6 +2,10 @@
 
 The [2026-11-28 release readiness audit](docs/RELEASE_READINESS.md) records current evidence and the checks still needed before a 1.0 release.
 
+## Default Connection and saved-route reset, pending hardware test
+
+The OPNsense PHP policy, signed-backup, and four-width dashboard fixtures pass for the new Local fallback rule. Source syntax checks passed on the R86S without installing the new package. The iStoreOS port passes its Python routing and control fixtures. Both implementations reset affected connection states after a saved route change and signal their verified managed DNS listeners to clear caches. This does not clear client-side app or encrypted-DNS caches. The installed R86S is still on 0.8.147; live onboarding, fallback priority, and Bypass tests remain open. The owner requested that Bypass testing wait until after implementation.
+
 ## Exit Node Settings, 2026-12-06
 
 Release 0.8.146 moves the existing Tor public exit hosting controls from TOR Login to Exit Node Settings without changing the Tor service API or saved configuration. The four-width browser fixture verified tab order, exclusive panel placement, existing host save/disable behavior, and independence from Tor client routing. SSH installer and pinned release checks passed locally; PHP and FreeBSD checks run in CI. No public exit relay was enabled on the R86S, so live port reachability and hosting remain unverified. Mysterium, Nym and URnetwork public exit hosting have no router controls because their node runtimes and provisioning are not implemented or tested on OPNsense.

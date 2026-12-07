@@ -157,6 +157,28 @@ final class Firewall
                 self::registerAssignments(
                     $firewall, $scope, $interfaces, $assignments, $profiles, $health, $diagnostics, $bypassDomains, $wan
                 );
+                if (($scope['scope'] ?? '') === 'local' && $scope['defaultMode'] !== 'disabled') {
+                    $excluded = [];
+                    foreach ($scope['interfaces'] as $interface) {
+                        $sources = [];
+                        foreach ($assignments as $row) {
+                            if ($row['interface'] === $interface) {
+                                array_push($sources, ...array_filter([$row['ip'], $row['ipv6'] ?? '']));
+                            }
+                        }
+                        if ($sources !== []) {
+                            $excluded[$interface] = self::registerSmartSources($firewall, $interface, 'df', $sources);
+                        }
+                    }
+                    $default = array_replace($scope, [
+                        'networkMode' => $scope['defaultMode'],
+                        'networkProfile' => $scope['defaultProfile'],
+                        'networkBackupProfile' => $scope['defaultBackupProfile'],
+                        'networkKillSwitch' => $scope['defaultKillSwitch']
+                    ]);
+                    self::registerNetworkPolicy($firewall, $default, $interfaces, $profiles, $health, $wan,
+                        $bypassDomains, $excluded, 'default');
+                }
             }
             if ($services !== [] || $bypassDomains) {
                 self::registerSmartRoutes(
@@ -259,7 +281,9 @@ final class Firewall
         array $profiles,
         array $health,
         array $wan = [],
-        bool $bypassDomains = false
+        bool $bypassDomains = false,
+        array $excluded = [],
+        string $idPrefix = 'network'
     ): void {
         $mode = $settings['networkMode'];
         $killSwitch = $settings['networkKillSwitch'] ?? Policy::usesBase($mode);
@@ -273,37 +297,43 @@ final class Firewall
             if (empty($interfaces[$interface]['if'])) {
                 continue;
             }
-            $id = 'network:' . $interface;
+            $id = $idPrefix . ':' . $interface;
             $tailnet = self::isTailnetIngress($settings, $interface);
             $sources = $tailnet ? ['inet' => Policy::TAILSCALE_V4, 'inet6' => Policy::TAILSCALE_V6] :
                 ['inet' => 'any', 'inet6' => 'any'];
+            $sourceNot = isset($excluded[$interface]);
+            if ($sourceNot) {
+                $sources = ['inet' => '<' . $excluded[$interface] . '>',
+                    'inet6' => '<' . $excluded[$interface] . '>'];
+            }
             $fallback = !$killSwitch && $profile === null ? $wan : [];
             if ($mode === 'full_multi') {
                 self::registerCombinedPolicy($firewall, $id, $interface, $sources['inet'], $sources['inet6'],
-                    $base, $profile, $fallback, $killSwitch, $tailnet);
+                    $base, $profile, $fallback, $killSwitch, $tailnet, $sourceNot);
                 continue;
             }
             if ($mode === 'multi') {
                 if ($killSwitch) {
                     self::registerProtectedPolicy($firewall, $id, $interface, $sources['inet'], $sources['inet6'],
-                        false, Resolver::PROTECTED_MULTI_PORT);
+                        false, Resolver::PROTECTED_MULTI_PORT, $sourceNot);
                 } elseif ($tailnet) {
                     self::registerTailnetInternet($firewall, $id, $interface, $sources, $wan);
                 }
                 continue;
             }
             if ($mode === 'full' && $killSwitch && $profile === null) {
-                self::registerProtectedPolicy($firewall, $id, $interface, $sources['inet'], $sources['inet6'], true);
+                self::registerProtectedPolicy($firewall, $id, $interface, $sources['inet'], $sources['inet6'], true,
+                    Resolver::LOCAL_PORT, $sourceNot);
                 continue;
             }
             $local = $killSwitch || $mode === 'blocked' || $tailnet ? Policy::COMBINED_LOCAL_TABLE : Policy::LOCAL_TABLE;
             if ($mode === 'blocked') {
-                self::registerBlockedProxyGuards($firewall, $id, $interface, $sources['inet'], $sources['inet6']);
+                self::registerBlockedProxyGuards($firewall, $id, $interface, $sources['inet'], $sources['inet6'], $sourceNot);
             }
             if ($profile !== null) {
                 $firewall->registerFilterRule(Policy::PRIORITY + 10, self::stateOptions($profile, $tailnet) + [
                     'type' => 'pass', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => 'inet',
-                    'from' => $sources['inet'],
+                    'from' => $sources['inet'], 'from_not' => $sourceNot,
                     'to' => '<' . $local . '>', 'to_not' => true, 'quick' => true, 'disablereplyto' => true,
                     'statetype' => 'keep', 'gateway' => $profile['gateway'], 'skip_rules_gw_down' => true,
                     'label' => Policy::marker('device', $id), 'descr' => 'Blank VPN & Proxy Whole-Network coverage'
@@ -315,14 +345,15 @@ final class Firewall
             foreach ($sources as $family => $source) {
                 if ($mode === 'full' && isset($fallback[$family])) {
                     self::registerWanFallback($firewall, $id, $interface, $family, $fallback[$family],
-                        Policy::PRIORITY + 10, $local, $source, $tailnet);
+                        Policy::PRIORITY + 10, $local, $source, $tailnet, $sourceNot);
                 }
                 if (isset($fallback['inet'])) {
-                    self::redirectDns($firewall, $interface, $source, Resolver::FALLBACK_PORT, $id, 57, false, $family);
+                    self::redirectDns($firewall, $interface, $source, Resolver::FALLBACK_PORT, $id, 57, false, $family, $sourceNot);
                 } elseif (($profile !== null && ($family === 'inet' || $killSwitch)) || (!$killSwitch && $bypassDomains)) {
-                    self::redirectDns($firewall, $interface, $source, $basePort, $id, 58, false, $family);
+                    self::redirectDns($firewall, $interface, $source, $basePort, $id, 58, false, $family, $sourceNot);
                 }
-                self::registerGuard($firewall, $id, $interface, $source, $family, local: $local);
+                self::registerGuard($firewall, $id, $interface, $source, $family,
+                    scope: $sourceNot ? ['from_not' => true] : [], local: $local);
             }
         }
     }
@@ -452,7 +483,10 @@ final class Firewall
                 continue;
             }
             $strict = in_array($interface, $settings['strictInterfaces'], true);
-            $all = $network || (!$strict && !self::isTailnetIngress($settings, $interface) &&
+            $defaultBlocksBypass = ($settings['scope'] ?? '') === 'local' &&
+                ($settings['defaultMode'] ?? 'disabled') !== 'disabled' &&
+                (($settings['defaultMode'] ?? '') === 'blocked' || !empty($settings['defaultKillSwitch']));
+            $all = $network || (!$defaultBlocksBypass && !$strict && !self::isTailnetIngress($settings, $interface) &&
                 empty($settings['smartAssignedOnly']) &&
                 in_array($interface, $settings['smartInterfaces'], true) &&
                 !in_array($interface, $settings['deviceMultiInterfaces'] ?? [], true));
@@ -528,11 +562,13 @@ final class Firewall
         int $priority,
         string $local,
         string $source,
-        bool $tailnet
+        bool $tailnet,
+        bool $sourceNot = false
     ): void {
         $firewall->registerFilterRule($priority, [
             'type' => 'pass', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => $family,
-            'from' => $source, 'to' => '<' . $local . '>', 'to_not' => true,
+            'from' => $source, 'from_not' => $sourceNot,
+            'to' => '<' . $local . '>', 'to_not' => true,
             'quick' => true, 'disablereplyto' => true, 'statetype' => 'keep',
             'gateway' => $gateway['gateway'], 'skip_rules_gw_down' => true,
             'label' => Policy::marker('wan_fallback', $id . ':' . $family)
@@ -608,7 +644,9 @@ final class Firewall
                 }
                 continue;
             }
-            if ($mode === 'disabled' && in_array($interface, $settings['smartInterfaces'], true)) {
+            if (in_array($mode, ['disabled', 'default'], true) &&
+                (in_array($interface, $settings['smartInterfaces'], true) ||
+                    ($settings['defaultMode'] ?? 'disabled') !== 'disabled')) {
                 self::bypassSmartDns($firewall, $interface, $ip, 'inet');
                 if ($ipv6 !== '') {
                     self::bypassSmartDns($firewall, $interface, $ipv6, 'inet6');
@@ -710,17 +748,19 @@ final class Firewall
         ?array $profile,
         array $fallback = [],
         bool $protected = false,
-        bool $tailnet = false
+        bool $tailnet = false,
+        bool $sourceNot = false
     ): void {
         if ($profile !== null) {
             $firewall->registerFilterRule(self::COMBINED_BASE, self::stateOptions($profile, $tailnet) + [
                 'type' => 'pass', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => 'inet',
-                'from' => $ip, 'to' => '<' . Policy::COMBINED_LOCAL_TABLE . '>', 'to_not' => true,
+                'from' => $ip, 'from_not' => $sourceNot,
+                'to' => '<' . Policy::COMBINED_LOCAL_TABLE . '>', 'to_not' => true,
                 'quick' => true, 'disablereplyto' => true, 'statetype' => 'keep',
                 'gateway' => $profile['gateway'], 'skip_rules_gw_down' => true,
                 'label' => Policy::marker('device', $id), 'descr' => 'Blank VPN & Proxy base tunnel with Multi-Path'
             ]);
-            self::registerClientNat($firewall, $profile, $ip === 'any' ? $interface : $ip, 'any', 60);
+            self::registerClientNat($firewall, $profile, $sourceNot || $ip === 'any' ? $interface : $ip, 'any', 60);
         }
         // Keep DNS classification available for healthy overrides even when the base tunnel is down.
         $port = $protected ? Resolver::protectedCombinedPort($base) : Resolver::combinedPort($base);
@@ -728,17 +768,19 @@ final class Firewall
             if ($source !== '') {
                 if (isset($fallback[$family])) {
                     self::registerWanFallback($firewall, $id, $interface, $family, $fallback[$family],
-                        self::COMBINED_BASE + 1, Policy::COMBINED_LOCAL_TABLE, $source, $tailnet);
+                        self::COMBINED_BASE + 1, Policy::COMBINED_LOCAL_TABLE, $source, $tailnet, $sourceNot);
                 }
                 if (isset($fallback['inet'])) {
-                    self::redirectDns($firewall, $interface, $source, Resolver::COMBINED_FALLBACK_PORT, $id, 57, false, $family);
+                    self::redirectDns($firewall, $interface, $source, Resolver::COMBINED_FALLBACK_PORT, $id, 57, false, $family, $sourceNot);
                 } elseif ($port === 0) {
                     self::bypassSmartDns($firewall, $interface, $source, $family);
                 } else {
-                    self::redirectDns($firewall, $interface, $source, $port, $id, 57, false, $family);
+                    self::redirectDns($firewall, $interface, $source, $port, $id, 57, false, $family, $sourceNot);
                 }
                 self::registerGuard(
-                    $firewall, $id, $interface, $source, $family, [], self::COMBINED_BASE + 2, Policy::COMBINED_LOCAL_TABLE
+                    $firewall, $id, $interface, $source, $family,
+                    $sourceNot ? ['from_not' => true] : [], self::COMBINED_BASE + 2,
+                    Policy::COMBINED_LOCAL_TABLE
                 );
             }
         }
@@ -822,20 +864,23 @@ final class Firewall
         string $ip,
         string $ipv6,
         bool $outage,
-        int $dnsPort = Resolver::LOCAL_PORT
+        int $dnsPort = Resolver::LOCAL_PORT,
+        bool $sourceNot = false
     ): void {
         foreach (['inet' => $ip, 'inet6' => $ipv6] as $family => $source) {
             if ($source === '') {
                 continue;
             }
             $port = $outage || $dnsPort === 0 ? Resolver::LOCAL_PORT : $dnsPort;
-            self::redirectDns($firewall, $interface, $source, $port, $id, 56, false, $family);
+            self::redirectDns($firewall, $interface, $source, $port, $id, 56, false, $family, $sourceNot);
             self::registerGuard($firewall, $id, $interface, $source, $family,
+                scope: $sourceNot ? ['from_not' => true] : [],
                 priority: self::COMBINED_BASE + 2, local: Policy::COMBINED_LOCAL_TABLE);
             if ($outage) {
                 $firewall->registerFilterRule(Policy::PRIORITY + 7, [
                     'type' => 'block', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => $family,
-                    'from' => $source, 'to' => '<' . Policy::COMBINED_LOCAL_TABLE . '>',
+                    'from' => $source, 'from_not' => $sourceNot,
+                    'to' => '<' . Policy::COMBINED_LOCAL_TABLE . '>',
                     'to_not' => true, 'quick' => true, 'label' => Policy::marker('kill_outage', $id . ':' . $family)
                 ]);
             }
@@ -847,7 +892,8 @@ final class Firewall
         string $id,
         string $interface,
         string $ip,
-        string $ipv6
+        string $ipv6,
+        bool $sourceNot = false
     ): void {
         $torPort = self::torSocksPort();
         foreach (['inet' => $ip, 'inet6' => $ipv6] as $family => $source) {
@@ -856,7 +902,7 @@ final class Firewall
             }
             $rule = [
                 'type' => 'block', 'direction' => 'in', 'interface' => $interface,
-                'ipprotocol' => $family, 'from' => $source, 'quick' => true
+                'ipprotocol' => $family, 'from' => $source, 'from_not' => $sourceNot, 'quick' => true
             ];
             $firewall->registerFilterRule(Policy::PRIORITY + 6, [
                 'to' => $family === 'inet' ? Policy::TAILSCALE_V4 : Policy::TAILSCALE_V6,
@@ -981,11 +1027,15 @@ final class Firewall
             }
             $tag = Policy::marker('smart', $interface);
             $tailnet = self::isTailnetIngress($settings, $interface);
-            $assignedOnly = $strict || !empty($settings['smartAssignedOnly']) ||
-                in_array($interface, $settings['deviceMultiInterfaces'] ?? [], true);
+            $defaultMulti = in_array($interface, $settings['defaultMultiInterfaces'] ?? [], true);
+            $defaultCombined = $defaultMulti && $settings['defaultMode'] === 'full_multi';
+            $defaultBaseOnly = ($settings['scope'] ?? '') === 'local' &&
+                in_array($settings['defaultMode'] ?? '', ['full', 'blocked'], true);
+            $assignedOnly = !$defaultMulti && ($strict || !empty($settings['smartAssignedOnly']) ||
+                in_array($interface, $settings['deviceMultiInterfaces'] ?? [], true) || $defaultBaseOnly);
             $sources = [];
             $connectedOnlySources = [];
-            if ($hasDomains && !$assignedOnly && !$connectedOnlyNetwork) {
+            if ($hasDomains && !$assignedOnly && !$connectedOnlyNetwork && !$defaultCombined) {
                 foreach (['inet', 'inet6'] as $family) {
                     self::redirectDns($firewall, $interface, $tailnet ? self::tailnetSource($family) : 'any',
                         SmartRouting::PORT, $interface, 64, true, $family);
@@ -1000,7 +1050,8 @@ final class Firewall
                     $row['ip'] !== '' && $diagnostics !== null &&
                     self::hasAssignmentIdentity($settings, $row, $diagnostics);
                 $connectedOnly = $mode === 'full_multi' || ($mode === 'multi' && Policy::killSwitch($row));
-                if (!$connectedOnly && ($assignedOnly ? !$included : ($included || $mode === 'default'))) {
+                if (!$connectedOnly && ($assignedOnly ? !$included :
+                    ($included || ($mode === 'default' && !$defaultMulti)))) {
                     continue;
                 }
                 foreach (['inet' => $row['ip'], 'inet6' => $row['ipv6'] ?? ''] as $family => $source) {
@@ -1018,7 +1069,7 @@ final class Firewall
                     } else {
                         $sources[] = $source;
                     }
-                    if ($hasDomains && !$connectedOnly && $assignedOnly && $mode === 'multi') {
+                    if ($hasDomains && !$connectedOnly && ($assignedOnly || $defaultCombined) && $mode === 'multi') {
                         self::redirectDns($firewall, $interface, $source, SmartRouting::PORT, $id, 64, false, $family);
                     } elseif (Policy::assignmentPaused($row) || ($row['ip'] === '' && $mode === 'disabled')) {
                         self::bypassSmartDns($firewall, $interface, $source, $family);
@@ -1027,7 +1078,7 @@ final class Firewall
             }
             if ($routes !== [] && !$connectedOnlyNetwork && (!$assignedOnly || $sources !== [])) {
                 self::registerSmartScope($firewall, $interface, $tag,
-                    $tailnet ? Policy::COMBINED_LOCAL_TABLE : Policy::LOCAL_TABLE,
+                    $tailnet || $defaultCombined ? Policy::COMBINED_LOCAL_TABLE : Policy::LOCAL_TABLE,
                     $tailnet && $network ? [Policy::TAILSCALE_V4, Policy::TAILSCALE_V6] : $sources, !$assignedOnly && !$tailnet,
                     false);
             }
@@ -1252,7 +1303,8 @@ final class Firewall
         string $id,
         int $priority,
         bool $default = false,
-        string $family = 'inet'
+        string $family = 'inet',
+        bool $sourceNot = false
     ): void {
         $tailnet = $interface === Policy::TAILSCALE_DEVICE ||
             in_array($interface, explode(',', (string)(
@@ -1264,14 +1316,18 @@ final class Firewall
         }
         $tag = Policy::marker('dns', $id . ':' . $family);
         $target = $family === 'inet6' ? '::1' : '127.0.0.1';
-        self::registerDestinationNatRule($firewall, $priority, [
+        self::registerDestinationNatRule($firewall, $sourceNot ? 70 : $priority, [
             'interface' => $interface, 'ipprotocol' => $family, 'protocol' => 'tcp/udp',
-            'from' => $ip, 'to' => 'any', 'to_port' => '53', 'target' => $target, 'local-port' => (string)$port,
+            // OPNsense DNAT does not support from_not. Explicit device redirects
+            // and no-redirect rules use lower priorities; this fallback runs last.
+            'from' => $sourceNot ? 'any' : $ip,
+            'to' => 'any', 'to_port' => '53', 'target' => $target, 'local-port' => (string)$port,
             'tag' => $tag, 'natreflection' => 'disable', 'descr' => 'Blank VPN & Proxy DNS redirection'
         ]);
         $firewall->registerFilterRule(Policy::PRIORITY + ($default ? 6 : 5), [
             'type' => 'pass', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => $family,
-            'from' => $ip, 'to' => $target, 'to_port' => (string)$port, 'protocol' => 'tcp/udp',
+            'from' => $ip, 'from_not' => $sourceNot,
+            'to' => $target, 'to_port' => (string)$port, 'protocol' => 'tcp/udp',
             'tagged' => $tag, 'quick' => true, 'statetype' => 'keep', 'disablereplyto' => true,
             'label' => $tag
         ] + ($tailnet ? ['state-policy' => 'floating'] : []));
@@ -1596,6 +1652,23 @@ final class Firewall
     private static function verifyScope(BlankVpn $model, array $settings, array $loaded): void
     {
         $network = $settings['coverage'] === 'network';
+        if (($settings['scope'] ?? '') === 'local' && !$network &&
+            ($settings['defaultMode'] ?? 'disabled') !== 'disabled') {
+            foreach ($settings['interfaces'] as $interface) {
+                $id = 'default:' . $interface;
+                $mode = $settings['defaultMode'];
+                if (Policy::usesBase($mode) || $mode === 'blocked') {
+                    self::verifyInternetGuard($loaded, $id, 'inet');
+                    self::verifyInternetGuard($loaded, $id, 'inet6');
+                }
+                if (Policy::usesBase($mode) && !empty($settings['defaultKillSwitch'])) {
+                    self::verifyTunnelPass($loaded, Policy::marker('device', $id));
+                }
+                if ($mode === 'blocked') {
+                    self::verifyBlockedProxyGuards($loaded, $id, '', '');
+                }
+            }
+        }
         $networkMode = $settings['networkMode'];
         $networkProtected = $network && $settings['networkKillSwitch'] &&
             (Policy::usesBase($networkMode) || $networkMode === 'multi');

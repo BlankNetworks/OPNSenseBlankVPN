@@ -90,6 +90,13 @@ final class ProxyRuntime
                     $selected[] = $scope['networkBackupProfile'];
                 }
             }
+            if (($scope['scope'] ?? '') === 'local' && $scope['coverage'] === 'device' &&
+                Policy::usesBase($scope['defaultMode'] ?? '')) {
+                $selected[] = $scope['defaultProfile'];
+                if (($scope['defaultBackupProfile'] ?? '') !== '') {
+                    $selected[] = $scope['defaultBackupProfile'];
+                }
+            }
         }
         $routes = self::routes($model);
         $aliases = RouteGroups::aliases($model, Policy::routes($model, false), Firewall::health());

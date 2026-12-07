@@ -215,6 +215,13 @@ window.jQuery.ajax = async (request) => {
         reply.dashboard.groups = reply.dashboard.groups.filter(group => group.id !== data.id);
         return {ok:true};
     }
+    if (action === 'defaultConnection') {
+        Object.assign(reply.dashboard.settings, {
+            defaultMode:data.mode, defaultProfile:data.profile,
+            defaultBackupProfile:data.backup, defaultKillSwitch:data.killSwitch
+        });
+        return {ok:true, message:'Default connection saved.'};
+    }
     if (action === 'updateChinaRules') {
         reply.dashboard.chinaRules = {available:true, domains:12000, ipv4:5000, ipv6:700, geoDomains:8000,
             geoNetworks:900, unsupportedGeoRules:12, exactGeoDomains:4, regexSuffixDomains:8, matcherMode:'shadow',
@@ -517,6 +524,23 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('dashboard-retry').click();
     await wait();
     requests.length = 0;
+    sectionButton('network').click();
+    assert(!bv('default-connection').hidden && bv('default-mode').value === 'disabled',
+        'Local Network must show the saved Default Connection before device rules.');
+    bv('default-mode').value = 'full';
+    bv('default-mode').dispatchEvent(new Event('input', {bubbles:true}));
+    bv('default-profile').value = 'vpn1';
+    bv('default-kill').checked = true;
+    bv('default-connection-form').requestSubmit();
+    await wait();
+    assert(requests.some(row => row.action === 'defaultConnection' && row.data.mode === 'full' &&
+        row.data.profile === 'vpn1' && row.data.killSwitch === true),
+        'Default Connection must save its selected base server and Kill Switch.');
+    bv('default-mode').value = 'disabled';
+    bv('default-mode').dispatchEvent(new Event('input', {bubbles:true}));
+    bv('default-connection-form').requestSubmit();
+    await wait();
+    sectionButton('vpns').click();
     assert(bv('system-page').contains(bv('appearance')) &&
         !document.querySelector('.bv-hero').contains(bv('appearance')) && bv('system-page').hidden,
         'Appearance must be located in System Settings.');

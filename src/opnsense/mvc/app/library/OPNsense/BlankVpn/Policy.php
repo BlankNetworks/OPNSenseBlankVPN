@@ -46,6 +46,11 @@ final class Policy
         $result['networkBackupProfile'] = $stored['networkBackupProfile'] ?? '';
         $killSwitch = $stored['networkKillSwitch'] ?? '';
         $result['networkKillSwitch'] = $killSwitch === '1' || ($killSwitch === '' && $result['networkMode'] !== 'multi');
+        $defaultMode = $stored['defaultMode'] ?? 'disabled';
+        $result['defaultMode'] = self::validNetworkMode($defaultMode) ? $defaultMode : 'disabled';
+        $result['defaultProfile'] = $stored['defaultProfile'] ?? '';
+        $result['defaultBackupProfile'] = $stored['defaultBackupProfile'] ?? '';
+        $result['defaultKillSwitch'] = ($stored['defaultKillSwitch'] ?? '0') === '1';
         $tailnetMode = $stored['tailnetNetworkMode'] ?? 'disabled';
         $tailnetEnabled = $stored['tailnetEnabled'] ?? '';
         $legacyPeers = $tailnetEnabled === '' && $result['enabled'] && $result['coverage'] === 'device';
@@ -148,6 +153,15 @@ final class Policy
         }
         $settings['deviceMultiInterfaces'] = array_keys($deviceOnly);
         $settings['smartInterfaces'] = [...$settings['smartInterfaces'], ...$settings['deviceMultiInterfaces']];
+        if ($scope === 'local' && $settings['coverage'] === 'device' &&
+            self::usesMultiPath($settings['defaultMode'] ?? 'disabled')) {
+            $settings['defaultMultiInterfaces'] = $settings['interfaces'];
+            $settings['smartInterfaces'] = array_values(array_unique([
+                ...$settings['smartInterfaces'], ...$settings['interfaces']
+            ]));
+        } else {
+            $settings['defaultMultiInterfaces'] = [];
+        }
         return $settings;
     }
 
@@ -234,6 +248,14 @@ final class Policy
             return $profiles;
         }
         $profiles = [];
+        if (($settings['scope'] ?? '') === 'local' && ($settings['defaultMode'] ?? '') === 'full_multi' &&
+            ($settings['defaultProfile'] ?? '') !== '') {
+            $protected = !empty($settings['defaultKillSwitch']);
+            $profiles[$settings['defaultProfile']][(int)$protected] = $protected;
+            if (($settings['defaultBackupProfile'] ?? '') !== '') {
+                $profiles[$settings['defaultBackupProfile']][(int)$protected] = $protected;
+            }
+        }
         foreach ($assignments as $row) {
             if (!self::assignmentPaused($row) && self::mode($row) === 'full_multi' && $row['profile'] !== '' &&
                 in_array($row['interface'], $settings['interfaces'], true)) {

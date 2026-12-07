@@ -417,6 +417,14 @@ final class Operations
                 }
             }
         } else {
+            if (($settings['scope'] ?? '') === 'local' && !empty($settings['defaultKillSwitch']) &&
+                Policy::usesBase($settings['defaultMode'] ?? '')) {
+                $exits[] = $settings['defaultProfile'];
+                if (($settings['defaultBackupProfile'] ?? '') !== '') {
+                    $exits[] = $settings['defaultBackupProfile'];
+                }
+                $watchServices = Policy::usesMultiPath($settings['defaultMode']);
+            }
             foreach ($assignments as $row) {
                 if (Policy::assignmentPaused($row) || !in_array($row['interface'], $settings['interfaces'], true) ||
                     !Policy::killSwitch($row)) {
@@ -454,6 +462,12 @@ final class Operations
                 }
             }
         } else {
+            if (($settings['scope'] ?? '') === 'local' && Policy::usesBase($settings['defaultMode'] ?? '')) {
+                $selected[] = $settings['defaultProfile'];
+                if (($settings['defaultBackupProfile'] ?? '') !== '') {
+                    $selected[] = $settings['defaultBackupProfile'];
+                }
+            }
             foreach ($assignments as $row) {
                 if (($row['ip'] ?? '') !== '' && !Policy::assignmentPaused($row) &&
                     in_array($row['interface'], $settings['interfaces'], true) &&
@@ -497,7 +511,7 @@ final class Operations
 
     private static function tableCacheName(string $name): bool
     {
-        return preg_match('/^(?:bv[ix]_[a-f0-9]{24}|blankvpn_(?:(?:cs|bi|be)_[a-f0-9]{19}|src_[a-f0-9]{18}))$/D', $name) === 1;
+        return preg_match('/^(?:bv[ix]_[a-f0-9]{24}|blankvpn_(?:(?:cs|bi|be|df)_[a-f0-9]{19}|src_[a-f0-9]{18}))$/D', $name) === 1;
     }
 
     public static function reloadRoutingPaths(
@@ -547,6 +561,9 @@ final class Operations
         // Protected DNS verifies the newly installed PF pins before bringing listeners online.
         if (trim((new Backend())->configdRun('blankvpn resolver', false, 45)) !== 'ok') {
             throw new \RuntimeException('The Blank VPN & Proxy DNS listeners could not be reconciled.');
+        }
+        if ($scopes !== []) {
+            Resolver::flushManagedCaches();
         }
         if (!unlink($path)) {
             throw new \RuntimeException('The routing paths changed, but the pending connection reset could not be cleared.');
@@ -657,6 +674,17 @@ final class Operations
                 }
                 continue;
             }
+            if (($settings['scope'] ?? '') === 'local') {
+                $defaultMode = $settings['defaultMode'] ?? 'disabled';
+                $defaultOutage = $legacyReset || (Policy::usesBase($defaultMode) && (
+                    RouteGroups::failedChoice($settings['routeGroups'] ?? [], $settings['defaultProfile'] ?? '', $failedExits) ||
+                    RouteGroups::failedChoice($settings['routeGroups'] ?? [], $settings['defaultBackupProfile'] ?? '', $failedExits))) ||
+                    (Policy::usesMultiPath($defaultMode) && $serviceOutage);
+                if (self::routingPathChanged('default:' . $interface, $before, $after, $defaultOutage) ||
+                    (Policy::usesMultiPath($defaultMode) && ($serviceChanged || $serviceOutage))) {
+                    $segments[] = $interface;
+                }
+            }
             if (($settings['scope'] ?? '') === 'tailscale') {
                 foreach (['inet', 'inet6'] as $family) {
                     $marker = Policy::marker('tailnet_internet', 'network:' . $interface . ':' . $family);
@@ -724,6 +752,9 @@ final class Operations
             return Policy::usesMultiPath($settings['networkMode']) ? Policy::routingSources($settings, $settings['interfaces']) : [];
         }
         $scopes = [];
+        if (($settings['scope'] ?? '') === 'local' && Policy::usesMultiPath($settings['defaultMode'] ?? '')) {
+            array_push($scopes, ...Policy::routingSources($settings, $settings['interfaces']));
+        }
         foreach ($assignments as $row) {
             if (Policy::usesMultiPath(Policy::mode($row)) &&
                 !Policy::assignmentPaused($row) && in_array($row['interface'], $settings['interfaces'], true)) {

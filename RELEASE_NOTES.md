@@ -1,3 +1,8 @@
+## 0.8.148
+
+- Add Local Network Default Connection for new and unassigned devices, with explicit device rules taking priority. Support local ISP, block internet, VPN/proxy, Multi-Path, a base exit, optional backup, and Kill Switch where applicable.
+- Reset affected connection states on saved route and Multi-Path changes, then clear Blank VPN's managed DNS caches. Client and application caches remain outside the router's control.
+
 ## 0.8.147
 
 - Put public Tor exit hosting back on TOR Login and remove the separate Exit Node Settings tab. Tor client routing, SOCKS5 access, updates and independent hosting controls now share one page without changing saved relay settings.
