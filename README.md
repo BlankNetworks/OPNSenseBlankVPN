@@ -75,7 +75,7 @@ To pin this release instead, use the following command. It also checks the insta
 Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.157** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.157.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.157/scripts/install.sh && sha256 -c cb1343d7794764df0370ed1be8db4d70adc8e7ee726da56b813959973782c7a3 /tmp/blankvpn-install-0.8.157.sh && sh /tmp/blankvpn-install-0.8.157.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.157.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.157/scripts/install.sh && sha256 -c 447e786eadbd45a2b2b7f6b683d8a8cd551c62f7ffcb5b5d1f720cdaacdfbde4 /tmp/blankvpn-install-0.8.157.sh && sh /tmp/blankvpn-install-0.8.157.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
