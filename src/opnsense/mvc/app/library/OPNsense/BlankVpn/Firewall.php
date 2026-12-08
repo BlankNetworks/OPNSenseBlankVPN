@@ -882,7 +882,7 @@ final class Firewall
                 scope: $sourceNot ? ['from_not' => true] : [],
                 priority: self::COMBINED_BASE + 2, local: Policy::COMBINED_LOCAL_TABLE);
             if ($outage) {
-                $firewall->registerFilterRule(Policy::PRIORITY + 7, [
+                $firewall->registerFilterRule(Policy::PRIORITY + 9, [
                     'type' => 'block', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => $family,
                     'from' => $source, 'from_not' => $sourceNot,
                     'to' => '<' . Policy::COMBINED_LOCAL_TABLE . '>',
