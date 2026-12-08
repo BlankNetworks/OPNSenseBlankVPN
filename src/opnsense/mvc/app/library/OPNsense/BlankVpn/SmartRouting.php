@@ -99,8 +99,7 @@ final class SmartRouting
     {
         return !empty($settings['enabled']) && !empty($settings['interfaces']) &&
             (($settings['coverage'] ?? '') !== 'network' ||
-            (empty($settings['networkKillSwitch']) &&
-                in_array($settings['networkMode'] ?? '', ['full', 'full_multi', 'multi'], true)));
+                in_array($settings['networkMode'] ?? '', ['full', 'full_multi', 'multi'], true));
     }
 
     public static function activeServices(array $settings, array $services): array
@@ -164,7 +163,9 @@ final class SmartRouting
             }
             array_push($domains, ...self::domainEntries($service['domains']));
         }
-        return self::tableName('bvb_', $domains, [...$managed, ...$excluded]);
+        // DNS listeners only know the Bypass services. The firewall also knows
+        // managed VPN exclusions; those must change table contents, not its name.
+        return self::tableName('bvb_', $domains, $managed);
     }
 
     public static function managedForwardExclusions(array $services): array

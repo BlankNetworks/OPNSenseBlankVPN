@@ -1903,7 +1903,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('mode').dispatchEvent(new Event('change'));
     assert(bv('profile').required && bv('profile-label').textContent === 'Base server' &&
         bv('device-kill').checked && !bv('device-kill').disabled && bv('failure-field').hidden &&
-        bv('route-note').textContent.includes('Bypass is unavailable while the Kill Switch is on.'),
+        bv('route-note').textContent.includes('Explicit Bypass destinations use direct internet'),
         'Combined Tailscale rules offer an enabled Kill Switch with a base server.');
     bv('device-kill').click();
     assert(!bv('device-kill').checked && bv('route-note').textContent.includes('default traffic uses direct internet'),
@@ -2028,8 +2028,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('device-guide').textContent.includes('Only Devices I choose'),
         'Whole-Network coverage must let users edit discovered devices and explain individual assignments.');
     assert(!bv('device-list').querySelector('[aria-label^="Bypass VPN"]') &&
-        bv('coverage-note').textContent.includes('Bypass is unavailable while the Kill Switch is on.'),
-        'Checked Whole-Network Kill Switch must prevent bypass selection and explain it.');
+        bv('coverage-note').textContent.includes('Explicit Bypass destinations still use direct internet.'),
+        'Checked Whole-Network Kill Switch keeps device-wide exceptions separate from destination Bypass.');
     bv('network-kill').click();
     bv('settings-form').requestSubmit(bv('save-routing'));
     await wait();
@@ -2296,12 +2296,12 @@ document.addEventListener('DOMContentLoaded', async () => {
     delete reply.dashboard.settings.networkRouting;
     reply.dashboard.services = reply.dashboard.services.filter(service => !['youtube-demo', 'unavailable-demo'].includes(service.id));
     reply.dashboard.services.push({id:'bypass-demo', name:'Direct test', domains:['example.net'], profile:'bypass', scope:'local',
-        routing:{}});
+        routing:{lan:{bypass:true}}});
     bv('refresh').click();
     await wait();
     const directServiceRow = () => [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('Direct test'));
-    assert(directServiceRow().cells[2].textContent.includes('Bypass paused by Kill Switch'),
-        'A saved Bypass row must show the Kill Switch is preventing direct internet.');
+    assert(directServiceRow().cells[2].textContent.includes('Direct internet'),
+        'An explicit Bypass destination stays direct while the Kill Switch is enabled.');
     reply.dashboard.settings.networkKillSwitch = false;
     reply.dashboard.services.at(-1).routing = {lan:{bypass:true}, opt1:{bypass:false, guard:true}};
     bv('refresh').click();

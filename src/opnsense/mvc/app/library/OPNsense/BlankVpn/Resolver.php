@@ -324,7 +324,8 @@ final class Resolver
         $localPort = $portFor(self::LOCAL_PORT);
         $protectedMultiPort = $portFor(self::PROTECTED_MULTI_PORT);
         $servicePort = $portFor(self::SERVICE_PORT);
-        $wanted = [$localPort => self::configuration($localPort, $hostname, $host, [], true, true)];
+        $wanted = [$localPort => self::configuration($localPort, $hostname, $host,
+            $bypassDirectives, true, true)];
 
         // HTTPS and SVCB address hints do not enter PF's learned-IP tables.
         $available = self::liveDnsServices($settings, $routed, $profiles, $loaded);
@@ -346,7 +347,7 @@ final class Resolver
         }
         $protectedDirectives = [];
         if ($protectedMulti) {
-            $protectedDirectives = SmartRouting::dnsDirectives($routed, $profiles,
+            $protectedDirectives = SmartRouting::dnsDirectives($publicLists, $profiles, $wanUpstreams,
                 forwardPort: $protectedMultiPort, availableServices: $available);
             $protectedForward = SmartRouting::dnsDirectives($routed, $profiles, forwardOnly: true,
                 availableServices: $available, dnsPortFor: $portFor);
@@ -365,7 +366,7 @@ final class Resolver
                 continue;
             }
             $upstreams = self::profileUpstreams($profile);
-            $extra = $protected ? [] : $bypassDirectives;
+            $extra = $bypassDirectives;
             $port = $portFor($port);
             $wanted[$port] = self::configuration($port, $hostname, $host,
                 [...$upstreams, ...$extra], $extra !== [], true, $protected);
@@ -460,7 +461,9 @@ final class Resolver
                     $direct = array_map(static fn (string $server): string => 'server=' . $server, $wanUpstreams);
                     $wanted[$upstreamPort] = self::configuration($upstreamPort, $hostname, $host, $direct, true, true);
                 }
-                $table = SmartRouting::bypassTable([$service], SmartRouting::managedForwardExclusions($services));
+                $bypassServices = array_filter($services, static fn (array $entry): bool =>
+                    ($entry['profile'] ?? '') === SmartRouting::BYPASS);
+                $table = SmartRouting::bypassTable($bypassServices);
             } else {
                 $profile = $profiles[$service['profile']] ?? [];
                 $dnsPort = (int)($profile['dnsPort'] ?? 0);

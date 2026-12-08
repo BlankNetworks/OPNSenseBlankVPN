@@ -1001,10 +1001,11 @@ namespace {
     $network->invoke(null, $withBypassDown, $withKill, $interfaces, $profiles,
         ['jp' => ['reachable' => false]], $wan, true);
     $compileBypass->invoke(null, $withBypassDown, $withKill, $interfaces, $bypassList, [], $wan, [], new Diagnostics());
-    checkRouting(!isset($withBypassDown->rules[$directMarker]) &&
+    checkRouting(isset($withBypassDown->rules[$directMarker]) &&
         isset($withBypassDown->rules[$networkOutage], $withBypassDown->rules[$networkOutage6]) &&
+        $withBypassDown->rules[$directMarker]['priority'] < $withBypassDown->rules[$networkOutage]['priority'] &&
         array_column($withBypassDown->dns, 'local-port') === array_fill(0, 2, (string)Resolver::LOCAL_PORT),
-        'The checked Kill Switch disables Bypass rules and provides only local DNS during a network outage.');
+        'An explicit Bypass rule precedes the outage guard while other traffic remains blocked.');
     $mixedBypass = ['china' => array_replace($bypassList['china'], ['domains' => ['.cn', '198.51.100.0/24']])];
     $withMixedBypass = new Plugin();
     $compileBypass->invoke(null, $withMixedBypass, $withoutKill, $interfaces, $mixedBypass,
@@ -1028,6 +1029,7 @@ namespace {
     $managedBypassTable = SmartRouting::bypassTable($bypassList, $managedExclusions);
     $managedBypassData = $GLOBALS['policyFiles'][$managedBypassTable] ?? '';
     checkRouting($managedExclusions === ['198.51.100.0/24', '203.0.113.0/24'] &&
+        $managedBypassTable === SmartRouting::bypassTable($bypassList) &&
         isset($withManagedBypass->tables[$managedBypassTable]) &&
         str_contains($managedBypassData, "!198.51.100.0/24\n") &&
         str_contains($managedBypassData, "!203.0.113.0/24\n"),
@@ -1207,11 +1209,11 @@ namespace {
         'unmanaged' => array_replace($assignment, ['mode' => 'full', 'interface' => 'opt2'])
     ], $diag);
     checkRouting($deviceScopes === ['lan' => [
-        'inet' => ['all' => true, 'sources' => ['192.0.2.27'],
+        'inet' => ['all' => true, 'sources' => ['192.0.2.23', '192.0.2.27'],
             'excluded' => ['192.0.2.23', '192.0.2.24', '192.0.2.25', '192.0.2.27']],
-        'inet6' => ['all' => true, 'sources' => [], 'excluded' => ['2001:db8::23']]
+        'inet6' => ['all' => true, 'sources' => ['2001:db8::23'], 'excluded' => ['2001:db8::23']]
     ]] && Firewall::bypassScopes(array_replace($networkSettings, ['networkMode' => 'blocked']), [], $diag) === [],
-        'Direct Bypass excludes protected, Blocked, and Off devices while remaining available to eligible unchecked scopes.');
+        'Explicit Bypass includes protected devices but excludes Blocked and Off devices.');
     $combinedDeviceSettings = $settings + ['smartAssignedOnly' => true];
     $combinedDevice = new Plugin();
     $combinedAssignments = [

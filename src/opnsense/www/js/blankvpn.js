@@ -2219,7 +2219,7 @@
                 full: exit.value
                     ? 'Default traffic uses ' + profileName(exit.value) + (field('network-backup-profile').value
                         ? ', then ' + profileName(field('network-backup-profile').value) + ' if the first server fails.' : '.')
-                        + (killSwitch ? ' The Kill Switch blocks internet if the server goes offline. Bypass is unavailable while the Kill Switch is on.'
+                        + (killSwitch ? ' The Kill Switch blocks other internet traffic if the server goes offline. Explicit Bypass destinations still use direct internet.'
                             : ' Traffic uses direct internet if the server goes offline.')
                     : 'Add a VPN or proxy server, then select it here.',
                 multi: 'Matching destinations use your Multi-Path servers. Other traffic uses regular internet. Choose a base server to enable Kill Switch.',
@@ -2227,7 +2227,7 @@
                     ? 'Default traffic uses ' + profileName(exit.value) + (field('network-backup-profile').value
                         ? ', then ' + profileName(field('network-backup-profile').value) + ' if the first server fails.' : '.')
                         + ' Matching destinations use their Multi-Path servers. '
-                        + (killSwitch ? 'If a Multi-Path server goes offline, only its destinations are blocked. If the base server goes offline, only default traffic is blocked. Bypass is unavailable while the Kill Switch is on.'
+                        + (killSwitch ? 'If a Multi-Path server goes offline, only its destinations are blocked. If the base server goes offline, only default traffic is blocked. Explicit Bypass destinations still use direct internet.'
                             : 'Traffic assigned to the base server uses direct internet if it goes offline. Bypass uses direct internet.')
                     : 'Choose a base server for default traffic. Set destination overrides in Multi-Path.',
                 blocked: tailnet ? 'Internet and router Tor proxy access are blocked for clients using the exit node. Local network access remains available.'
@@ -2523,13 +2523,11 @@
                                     : 'Inactive'))];
                     const applicable = [coverageSettings(false), coverageSettings(true)]
                         .filter((policy) => policy?.enabled);
-                    const bypassPaused = isBypass && applicable.some((policy) => policy.coverage === 'network' &&
-                        supportsNetworkDeviceBypass(policy.networkMode) && policy.networkKillSwitch);
                     const blockedPolicies = isBypass ? applicable.filter((policy) =>
                         policy.coverage === 'network' && policy.networkMode === 'blocked') : [];
                     const inactive = blockedPolicies.length && blockedPolicies.length === applicable.length
                         ? 'Internet blocked' : blockedPolicies.length ? 'Internet blocked for some devices'
-                            : bypassPaused ? 'Bypass paused by Kill Switch' : 'Inactive';
+                            : 'Inactive';
                     cell(row, 'Local / Tailscale · ' + (service.pendingRefresh ? 'Saved · checking routing'
                         : saved ? (status.join(' / ') || inactive) : 'Unassigned'),
                         'Routing', Number.isInteger(service.learned) ? service.learned + ' learned addresses' : '');
@@ -3197,7 +3195,7 @@
                 notes.push(combined ? 'An offline Multi-Path server blocks only its matching destinations. An offline base server blocks default traffic; healthy Multi-Path routes continue.'
                     : full ? 'The Kill Switch blocks internet for this device if its server goes offline.'
                         : 'If a Multi-Path server goes offline, its matching destinations are blocked.');
-                notes.push('Bypass is unavailable while the Kill Switch is on.');
+                notes.push('Explicit Bypass destinations use direct internet even while the Kill Switch protects other traffic.');
             } else if (supportsKillSwitch) {
                 notes.push(combined
                     ? 'If the base server goes offline, default traffic uses direct internet. An offline Multi-Path server still blocks its matching destinations.'
