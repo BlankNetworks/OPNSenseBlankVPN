@@ -478,8 +478,7 @@ final class Firewall
 
     public static function bypassScopes(array $settings, array $assignments, Diagnostics $diagnostics): array
     {
-        if (!SmartRouting::usesBypass($settings) ||
-            (($settings['coverage'] ?? '') === 'network' && !empty($settings['networkKillSwitch']))) {
+        if (!SmartRouting::usesBypass($settings)) {
             return [];
         }
         $network = $settings['coverage'] === 'network';
@@ -491,7 +490,7 @@ final class Firewall
             $strict = in_array($interface, $settings['strictInterfaces'], true);
             $defaultBlocksBypass = ($settings['scope'] ?? '') === 'local' &&
                 ($settings['defaultMode'] ?? 'disabled') !== 'disabled' &&
-                (($settings['defaultMode'] ?? '') === 'blocked' || !empty($settings['defaultKillSwitch']));
+                ($settings['defaultMode'] ?? '') === 'blocked';
             $all = $network || (!$defaultBlocksBypass && !$strict && !self::isTailnetIngress($settings, $interface) &&
                 empty($settings['smartAssignedOnly']) &&
                 in_array($interface, $settings['smartInterfaces'], true) &&
@@ -509,7 +508,7 @@ final class Firewall
                         continue;
                     }
                     $excluded[] = $source;
-                    if (!Policy::killSwitch($row) && ($mode !== 'multi' || !$strict) &&
+                    if (($mode !== 'multi' || !$strict) &&
                         in_array($mode, ['full', 'full_multi', 'multi'], true) &&
                         filter_var($row['ip'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) &&
                         self::hasAssignmentIdentity($settings, $row, $diagnostics)) {
@@ -883,7 +882,7 @@ final class Firewall
                 scope: $sourceNot ? ['from_not' => true] : [],
                 priority: self::COMBINED_BASE + 2, local: Policy::COMBINED_LOCAL_TABLE);
             if ($outage) {
-                $firewall->registerFilterRule(Policy::PRIORITY + 7, [
+                $firewall->registerFilterRule(Policy::PRIORITY + 9, [
                     'type' => 'block', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => $family,
                     'from' => $source, 'from_not' => $sourceNot,
                     'to' => '<' . Policy::COMBINED_LOCAL_TABLE . '>',

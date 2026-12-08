@@ -36,7 +36,7 @@ checkDnsPlan($firstEnd < $secondStart && $firstStart >= 1024 && $secondEnd < 530
 $proxy = ProxyRuntime::route('video', 0, str_repeat('a', 64), 'Video', 'mihomo', 'socks5');
 $profiles = ['base' => $base, 'video' => $proxy];
 $routed = ['id' => 'video', 'profile' => 'video', 'domains' => ['video.example.net']];
-$bypass = ['id' => 'direct', 'profile' => SmartRouting::BYPASS, 'domains' => ['example.net']];
+$bypass = ['id' => 'direct', 'profile' => SmartRouting::BYPASS, 'domains' => ['direct.example.org']];
 $lists = ['video' => $routed, 'direct' => $bypass];
 $wan = ['9.9.9.9@192.0.2.9'];
 $serviceRoute = Policy::marker('service', 'video:lan');
@@ -71,9 +71,10 @@ checkDnsPlan(str_contains($wholeCombined[$combinedPort], "\nmin-port={$firstStar
 checkDnsPlan(!isset($wholeCombined[Resolver::FALLBACK_PORT]) && !isset($wholeCombined[Resolver::SERVICE_PORT]) &&
     str_contains($wholeCombined[$combinedPort], "\nserver=10.64.0.1@10.64.0.9\n") &&
     str_contains($wholeCombined[$combinedPort], "\nserver=/video.example.net/127.0.0.1#{$protectedMulti}\n") &&
-    !str_contains(implode('', $wholeCombined), '9.9.9.9') &&
+    str_contains($wholeCombined[$combinedPort], "\nserver=/direct.example.org/9.9.9.9@192.0.2.9\n") &&
+    !str_contains($wholeCombined[$combinedPort], "\nserver=9.9.9.9@192.0.2.9\n") &&
     !str_contains(implode('', $wholeCombined), '127.0.0.1#53'),
-    'Protected combined coverage only resolves over the base tunnel or service listener.');
+    'Protected combined coverage sends only explicit Bypass names to WAN DNS.');
 checkDnsPlan(str_contains($wholeCombined[$protectedMulti],
     "\nipset=/video.example.net/" . SmartRouting::table($routed) . "\n") &&
     str_contains($wholeCombined[$protectedMulti], "\nserver=/video.example.net/127.0.0.1#{$proxy['dnsPort']}\n") &&
@@ -82,8 +83,9 @@ checkDnsPlan(str_contains($wholeCombined[$protectedMulti],
     'Protected Multi-Path learns the routed suffix through its dedicated exit DNS listener.');
 checkDnsPlan(str_contains($wholeCombined[Resolver::LOCAL_PORT], "\nlisten-address=127.0.0.1,::1\n") &&
     str_contains($wholeCombined[Resolver::LOCAL_PORT], "\nlog-async=16\n") &&
-    !str_contains($wholeCombined[Resolver::LOCAL_PORT], "\nserver="),
-    'The local-only resolver accepts both address families without a public upstream.');
+    str_contains($wholeCombined[Resolver::LOCAL_PORT], "\nserver=/direct.example.org/9.9.9.9@192.0.2.9\n") &&
+    !str_contains($wholeCombined[Resolver::LOCAL_PORT], "\nserver=9.9.9.9@192.0.2.9\n"),
+    'The outage resolver answers explicit Bypass names without a general public upstream.');
 
 $downList = ['id' => 'down', 'profile' => 'stopped', 'domains' => ['stopped.example.org', '198.18.0.2/32']];
 $downLists = $lists + ['down' => $downList];
@@ -124,8 +126,9 @@ checkDnsPlan(str_contains($mixedPlan[$combinedPort], "\nserver=/video.example.ne
 
 $wholeMulti = $makePlan(array_replace($settings, ['networkMode' => 'multi']));
 checkDnsPlan(isset($wholeMulti[$protectedMulti]) && !isset($wholeMulti[SmartRouting::PORT]) &&
-    !str_contains(implode('', $wholeMulti), '9.9.9.9'),
-    'Protected Whole-Network Multi-Path cannot use general WAN DNS.');
+    str_contains($wholeMulti[Resolver::LOCAL_PORT], "\nserver=/direct.example.org/9.9.9.9@192.0.2.9\n") &&
+    !str_contains($wholeMulti[Resolver::LOCAL_PORT], "\nserver=9.9.9.9@192.0.2.9\n"),
+    'Protected Whole-Network Multi-Path uses WAN DNS only for explicit Bypass names.');
 
 $nativeService = ['id' => 'native', 'profile' => 'native', 'domains' => ['channel4.example.net']];
 $nativeTable = SmartRouting::table($nativeService);
@@ -176,13 +179,13 @@ checkDnsPlan(isset($tailNative[$tailServicePort], $tailNative[$tailNativePort]) 
 $wholeFull = $makePlan(array_replace($settings, ['networkMode' => 'full']));
 checkDnsPlan(str_contains($wholeFull[$protectedPort], "\nlisten-address=127.0.0.1,::1\n") &&
     str_contains($wholeFull[$protectedPort], "\nserver=10.64.0.1@10.64.0.9\n") &&
-    !str_contains(implode('', $wholeFull), '9.9.9.9'),
-    'Protected single-tunnel DNS never receives Bypass upstreams.');
+    str_contains($wholeFull[$protectedPort], "\nserver=/direct.example.org/9.9.9.9@192.0.2.9\n"),
+    'Protected single-tunnel DNS resolves explicit Bypass names over the WAN.');
 $wholeProxy = $makePlan(array_replace($settings, ['networkMode' => 'full', 'networkProfile' => 'video']));
 checkDnsPlan(str_contains($wholeProxy[Resolver::protectedPort($proxy)],
     "\nserver=127.0.0.1#{$proxy['proxyDns']}\n") &&
-    !str_contains(implode('', $wholeProxy), '9.9.9.9'),
-    'A protected proxy base uses only that proxy’s DNS listener.');
+    str_contains($wholeProxy[Resolver::protectedPort($proxy)], "\nserver=/direct.example.org/9.9.9.9@192.0.2.9\n"),
+    'A protected proxy base uses its proxy DNS except for explicit Bypass names.');
 
 $verifyProfiles = new ReflectionMethod(Resolver::class, 'verifiedDnsProfiles');
 $dnsMarker = Policy::marker('dns_out', 'base10.64.0.1');
@@ -223,11 +226,13 @@ $assignments = [
     ['interface' => 'lan', 'profile' => '', 'mode' => 'multi', 'killSwitch' => '1', 'failure' => 'block'],
 ];
 $devices = $makePlan($deviceSettings, $assignments);
-checkDnsPlan(str_contains($devices[$base['dnsPort']], 'server=/example.net/9.9.9.9@192.0.2.9') &&
+checkDnsPlan(str_contains($devices[$base['dnsPort']], 'server=/direct.example.org/9.9.9.9@192.0.2.9') &&
     str_contains($devices[SmartRouting::PORT], "\nserver=127.0.0.1#53\n") &&
-    !str_contains($devices[$protectedPort] . $devices[$combinedPort] . $devices[$protectedMulti], '9.9.9.9') &&
+    str_contains($devices[$protectedPort], 'server=/direct.example.org/9.9.9.9@192.0.2.9') &&
+    str_contains($devices[$combinedPort], 'server=/direct.example.org/9.9.9.9@192.0.2.9') &&
+    !str_contains($devices[$protectedMulti], "\nserver=9.9.9.9@192.0.2.9\n") &&
     str_contains($devices[$protectedMulti], 'server=/video.example.net/'),
-    'Protected and unprotected devices on the same profile keep separate DNS paths, including overlapping lists.');
+    'Protected and unprotected devices keep separate DNS paths with the same explicit Bypass exception.');
 
 $uncheckedDevice = ['interface' => 'lan', 'profile' => 'base', 'mode' => 'full_multi',
     'killSwitch' => '0', 'failure' => 'wan'];

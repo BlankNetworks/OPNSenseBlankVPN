@@ -1,3 +1,8 @@
+## 0.8.157
+
+- Keep explicit destination Bypass active with Kill Switch enabled. Only matching destinations use the ISP; other public traffic remains on the selected route or is blocked when it fails.
+- Use the same learned Bypass table for DNS and firewall rules, including managed streaming exclusions and China Rules matching. This restores domain Bypass for protected devices.
+
 ## 0.8.156
 
 - Device route saves show success as soon as OPNsense finishes the protected apply; the full dashboard refresh continues in the background.
