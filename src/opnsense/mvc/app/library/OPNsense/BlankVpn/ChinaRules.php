@@ -23,7 +23,6 @@ final class ChinaRules
     private const FEEDS = [
         'domains' => [
             'https://cdn.jsdelivr.net/gh/felixonmars/dnsmasq-china-list/accelerated-domains.china.conf',
-            'https://cdn.jsdelivr.net/gh/felixonmars/dnsmasq-china-list/apple.china.conf',
         ],
         'ipv4' => [
             'https://cdn.jsdelivr.net/gh/gaoyifan/china-operator-ip@ip-lists/china.txt',
@@ -33,6 +32,15 @@ final class ChinaRules
         ],
         'geosite' => ['https://cdn.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat'],
         'geoip' => ['https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/geoip.dat'],
+    ];
+    // Apple uses global domains even for China-specific CDN hosts. Leave those
+    // names to a separate Apple Multi-Path list; retain actual .cn domains.
+    private const GENERIC_APPLE_DOMAINS = [
+        'aaplimg.com', 'apple-cloudkit.com', 'apple-dns.net', 'apple-livephotoskit.com',
+        'apple-mapkit.com', 'apple.co', 'apple.com', 'apple.news', 'appstore.com',
+        'appletvapp.apple', 'apzones.com', 'cdn-apple.com', 'icloud-content.com',
+        'icloud.com', 'itunes.com', 'itunes-apple.com', 'ls-apple.com', 'me.com',
+        'mzstatic.com', 'origin-apple.com', 'push-apple.com',
     ];
 
     public static function status(): array
@@ -349,6 +357,16 @@ final class ChinaRules
                 $geoDomainCount < 50_000 || $geoNetworkCount < 1_000) {
                 throw new DomainException('A China rule source was unexpectedly small. Existing rules were kept.');
             }
+            foreach (array_keys($domains) as $name) {
+                if (self::isGenericAppleDomain($name)) {
+                    unset($domains[$name]);
+                }
+            }
+            $unsupportedGeoRules = array_values(array_filter(
+                $unsupportedGeoRules,
+                static fn (string $rule): bool => !str_starts_with($rule, 'full:') ||
+                    !self::isGenericAppleDomain(substr($rule, 5))
+            ));
             ksort($domains, SORT_STRING);
             ksort($networks, SORT_STRING);
             $unsupportedGeoRules = array_values(array_unique($unsupportedGeoRules));
@@ -400,6 +418,25 @@ final class ChinaRules
             }
             throw $error;
         }
+    }
+
+    private static function isGenericAppleDomain(string $name): bool
+    {
+        if ($name === 'apple-support.akadns.net' || str_ends_with($name, '.apple-support.akadns.net')) {
+            return true;
+        }
+        foreach (self::GENERIC_APPLE_DOMAINS as $root) {
+            if ($name === $root || str_ends_with($name, '.' . $root)) {
+                return true;
+            }
+            // Upstream also lists Apple hosts under third-party CDN aliases.
+            if (str_contains($name, '.' . $root . '.') &&
+                (str_ends_with($name, '.akadns.net') || str_ends_with($name, '.edgekey.net') ||
+                 str_ends_with($name, '.edgesuite.net'))) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static function writeSnapshotState(string $name, string $contents, ?string $directory): string
