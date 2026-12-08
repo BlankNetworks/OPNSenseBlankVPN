@@ -21,11 +21,6 @@
             "sha256": "d1f6b9b2e798af88b675c588d00e5e10f4add0a30e9429eabfd23a8544aa0cc0"
         },
         {
-            "url": "https://cdn.jsdelivr.net/gh/felixonmars/dnsmasq-china-list/apple.china.conf",
-            "entries": 165,
-            "sha256": "5b85e3febd8067233d86483299f257806428b5d520c65e3da3c0ce9465568f64"
-        },
-        {
             "url": "https://cdn.jsdelivr.net/gh/gaoyifan/china-operator-ip@ip-lists/china.txt",
             "entries": 4149,
             "sha256": "9d777ee5588b54afef077c4ef3de9f7a8d22ea39cfab93f13e78079fb4daf3bb"
