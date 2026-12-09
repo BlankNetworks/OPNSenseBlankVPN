@@ -2,8 +2,8 @@
     "format": 1,
     "available": true,
     "matcherMode": "shadow",
-    "updated": 1796754977,
-    "domains": 109351,
+    "updated": 1796782933,
+    "domains": 109354,
     "ipv4": 4156,
     "ipv6": 1287,
     "geoDomains": 109489,
@@ -11,9 +11,9 @@
     "unsupportedGeoRules": 330,
     "exactGeoDomains": 562,
     "regexSuffixDomains": 1,
-    "bytes": 489479,
-    "sha256": "0869018465901661b35ca1d685e22388bc05e1a6753fc4ad5435f0ff92aa1347",
-    "artifactSha256": "815b4a01988501532911af80a02842a562fba8166dc59100ee96240ff63e87e8",
+    "bytes": 489491,
+    "sha256": "a19cc8ba5712f996a6a1a2dd30bfbb56798c240c68234255a815fb7d8fe24646",
+    "artifactSha256": "1268e23b8ccb85c7d27c5a83ca3e41441f91b2ec9d83543959b2767daeae05c5",
     "sources": [
         {
             "url": "https://cdn.jsdelivr.net/gh/felixonmars/dnsmasq-china-list/accelerated-domains.china.conf",

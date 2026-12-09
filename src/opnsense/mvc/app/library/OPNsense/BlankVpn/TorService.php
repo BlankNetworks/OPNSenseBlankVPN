@@ -95,6 +95,7 @@ final class TorService
             'bandwidth' => (int)(string)$relay->bandwithrate,
             'bootstrapProgress' => $control['bootstrapProgress'] ?? null,
             'orReachable' => $control['orReachable'] ?? null,
+            'circuitEstablished' => $control['circuitEstablished'] ?? null,
             'exitCountry' => $exitCountry,
             'exitCountryApplied' => $running ? self::activeExitCountry($general) === $exitCountry : false,
             'lanSocksConfigured' => $lanConfigured,
@@ -278,7 +279,7 @@ final class TorService
             if (!str_starts_with((string)fgets($socket), '250 ')) {
                 return [];
             }
-            fwrite($socket, "GETINFO status/bootstrap-phase status/reachability-succeeded/or\r\n");
+            fwrite($socket, "GETINFO status/bootstrap-phase status/reachability-succeeded/or status/circuit-established\r\n");
             $result = [];
             for ($lineNumber = 0; $lineNumber < 8; $lineNumber++) {
                 $line = fgets($socket, 4096);
@@ -291,6 +292,9 @@ final class TorService
                 }
                 if (preg_match('/^250-status\/reachability-succeeded\/or=([01])\r?\n$/', $line, $match) === 1) {
                     $result['orReachable'] = $match[1] === '1';
+                }
+                if (preg_match('/^250-status\/circuit-established=([01])\r?\n$/', $line, $match) === 1) {
+                    $result['circuitEstablished'] = $match[1] === '1';
                 }
             }
             return $result;
@@ -402,33 +406,65 @@ final class TorService
         if (!self::clientEnabled()) {
             throw new DomainException('Enable Tor routing before checking its connection.');
         }
-        $port = (int)(string)(new General())->socks_listen_port;
-        $curl = curl_init('https://check.torproject.org/api/ip');
-        if ($curl === false || !curl_setopt_array($curl, [
-            CURLOPT_PROXY => 'socks5h://127.0.0.1:' . $port,
-            CURLOPT_NOPROXY => '', CURLOPT_RETURNTRANSFER => true,
-            CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_FOLLOWLOCATION => false,
-            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
-            CURLOPT_CONNECTTIMEOUT_MS => 12000, CURLOPT_TIMEOUT_MS => 25000
-        ])) {
-            throw new RuntimeException('Could not start the Tor connection check.');
+        $general = new General();
+        $running = str_contains((new Backend())->configdRun('tor status', false, 8), 'is running');
+        if (!$running) {
+            return ['connected' => false, 'message' => 'The Tor service is stopped. Refresh Tor status; maintenance will try to start it.'];
         }
-        try {
-            $body = curl_exec($curl);
-            $code = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
-        } finally {
-            curl_close($curl);
+        $control = self::controlStatus($general);
+        if (isset($control['bootstrapProgress']) && $control['bootstrapProgress'] < 100) {
+            return ['connected' => false, 'message' => 'Tor is bootstrapping (' . $control['bootstrapProgress'] . '%). Try again when it reaches 100%.'];
         }
-        $result = is_string($body) && strlen($body) <= 4096 && $code === 200 ? json_decode($body, true) : null;
-        if (!is_array($result) || ($result['IsTor'] ?? null) !== true ||
-            !filter_var($result['IP'] ?? '', FILTER_VALIDATE_IP)) {
-            return ['connected' => false, 'message' => 'The Tor Project did not confirm a Tor exit. Check bootstrap status and try again.'];
+        // A fresh SOCKS identity asks Tor for a separate circuit if its first
+        // path or the check site stalls. Tor itself replaces failed circuits.
+        $result = self::torProjectCheck((int)(string)$general->socks_listen_port, false);
+        if ($result === null) {
+            $result = self::torProjectCheck((int)(string)$general->socks_listen_port, true);
+        }
+        if ($result === null) {
+            return ['connected' => false, 'message' => !empty($control['circuitEstablished'])
+                ? 'Tor has a circuit, but the Tor Project exit check did not confirm an exit. Retry or test a Tor-only site.'
+                : 'Tor has not established a working circuit yet. Check its bootstrap status and service log.'];
         }
         $country = self::exitIpCountry((string)$result['IP']);
         $preferred = self::exitCountry();
         return ['connected' => true, 'exitIp' => $result['IP'], 'exitCountry' => $country,
             'matchesPreference' => $preferred === '' || $country === '' ? null : $country === $preferred,
             'message' => 'Tor connection confirmed.'];
+    }
+
+    private static function torProjectCheck(int $port, bool $isolated): ?array
+    {
+        if ($port < 1 || $port > 65535) {
+            return null;
+        }
+        $curl = curl_init('https://check.torproject.org/api/ip');
+        if ($curl === false) {
+            return null;
+        }
+        $options = [
+            CURLOPT_PROXY => 'socks5h://127.0.0.1:' . $port,
+            CURLOPT_NOPROXY => '', CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_FRESH_CONNECT => true,
+            CURLOPT_CONNECTTIMEOUT_MS => 8000, CURLOPT_TIMEOUT_MS => 19000,
+        ];
+        if ($isolated) {
+            $options[CURLOPT_PROXYUSERPWD] = 'blankvpn-check-' . bin2hex(random_bytes(8)) . ':unused';
+        }
+        try {
+            if (!curl_setopt_array($curl, $options)) {
+                return null;
+            }
+            $body = curl_exec($curl);
+            $code = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        } finally {
+            curl_close($curl);
+        }
+        $result = is_string($body) && strlen($body) <= 4096 && $code === 200 ? json_decode($body, true) : null;
+        return is_array($result) && ($result['IsTor'] ?? null) === true &&
+            filter_var($result['IP'] ?? '', FILTER_VALIDATE_IP) ? $result : null;
     }
 
     private static function routeInUse(): bool
@@ -577,6 +613,17 @@ final class TorService
         }
         $general = new General();
         $enabled = self::clientEnabled();
+        $restartFile = Policy::STATE_DIR . '/tor-last-restart-at';
+        $lastRestart = (int)@file_get_contents($restartFile, false, null, 0, 32);
+        if (($enabled || self::hostConfig()['enabled']) && time() - $lastRestart >= 300 &&
+            !str_contains((new Backend())->configdRun('tor status', false, 8), 'is running')) {
+            Policy::writeState('tor-last-restart-at', (string)time());
+            $backend = new Backend();
+            $backend->configdRun('tor start', false, 20);
+            if (!str_contains($backend->configdRun('tor status', false, 8), 'is running')) {
+                syslog(LOG_WARNING, 'Blank VPN could not restart the enabled Tor service.');
+            }
+        }
         $model = new BlankVpn();
         $lan = self::lanEndpoint();
         $configured = self::lanConfigured($general);

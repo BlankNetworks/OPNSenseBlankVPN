@@ -42,6 +42,7 @@ final class ChinaRules
         'icloud.com', 'itunes.com', 'itunes-apple.com', 'ls-apple.com', 'me.com',
         'mzstatic.com', 'origin-apple.com', 'push-apple.com',
     ];
+    private const CHINA_APPLE_DOMAINS = ['apple.cn', 'apple.com.cn', 'icloud.com.cn'];
 
     public static function status(): array
     {
@@ -361,6 +362,9 @@ final class ChinaRules
                 if (self::isGenericAppleDomain($name)) {
                     unset($domains[$name]);
                 }
+            }
+            foreach (self::CHINA_APPLE_DOMAINS as $name) {
+                $domains[$name] = true;
             }
             $unsupportedGeoRules = array_values(array_filter(
                 $unsupportedGeoRules,

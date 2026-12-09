@@ -85,16 +85,24 @@ final class RoutingBackup
             $domains = $row['id'] === NetflixRules::ID && $row['domains'] === [NetflixRules::MARKER]
                 ? SmartRouting::effectiveManagedDestinations(NetflixRules::ID,
                     $row['include'] ?? [], $row['exclude'] ?? []) : $row['domains'];
-            $node->domains = $row['id'] === ChinaRules::ID && $domains === [ChinaRules::MARKER]
-                ? ChinaRules::MARKER : ($row['id'] === YouTubeRules::ID && $domains === [YouTubeRules::MARKER]
-                    ? YouTubeRules::MARKER : SmartRouting::storeDestinations($domains));
+            $managedMarker = match ($row['id']) {
+                ChinaRules::ID => ChinaRules::MARKER,
+                YouTubeRules::ID => YouTubeRules::MARKER,
+                AppleRules::ID => AppleRules::MARKER,
+                GoogleRules::ID => GoogleRules::MARKER,
+                default => null,
+            };
+            $node->domains = $managedMarker !== null && $domains === [$managedMarker]
+                ? $managedMarker : SmartRouting::storeDestinations($domains);
             $node->profile = $row['profile'];
             $node->scope = 'both';
-            if (in_array($row['id'], [ChinaRules::ID, YouTubeRules::ID], true)) {
+            if (in_array($row['id'], [ChinaRules::ID, YouTubeRules::ID, AppleRules::ID, GoogleRules::ID], true)) {
                 $node->include = implode(',', $row['include'] ?? []);
                 $node->exclude = implode(',', $row['exclude'] ?? []);
             }
         }
+        AppleRules::ensureList($model);
+        GoogleRules::ensureList($model);
         foreach (array_keys(RouteGroups::all($model)) as $id) {
             $model->groups->group->del(substr($id, strlen('group-')));
         }
@@ -271,6 +279,8 @@ final class RoutingBackup
             if (!empty($service['managed'])) {
                 $service['domains'] = [match ($service['id']) {
                     YouTubeRules::ID => YouTubeRules::MARKER,
+                    AppleRules::ID => AppleRules::MARKER,
+                    GoogleRules::ID => GoogleRules::MARKER,
                     NetflixRules::ID => NetflixRules::MARKER,
                     default => ChinaRules::MARKER,
                 }];
@@ -572,8 +582,10 @@ final class RoutingBackup
             }
             $managedChina = ($row['id'] ?? '') === ChinaRules::ID && $domains === [ChinaRules::MARKER];
             $managedYouTube = ($row['id'] ?? '') === YouTubeRules::ID && $domains === [YouTubeRules::MARKER];
+            $managedApple = ($row['id'] ?? '') === AppleRules::ID && $domains === [AppleRules::MARKER];
+            $managedGoogle = ($row['id'] ?? '') === GoogleRules::ID && $domains === [GoogleRules::MARKER];
             $managedNetflix = ($row['id'] ?? '') === NetflixRules::ID && $domains === [NetflixRules::MARKER];
-            $managed = $managedChina || $managedYouTube || $managedNetflix;
+            $managed = $managedChina || $managedYouTube || $managedApple || $managedGoogle || $managedNetflix;
             $include = $row['include'] ?? [];
             $exclude = $row['exclude'] ?? [];
             if ($managed) {
@@ -590,18 +602,24 @@ final class RoutingBackup
                 $domains = SmartRouting::effectiveManagedDestinations(ChinaRules::ID, $include, $exclude);
             } elseif ($managedYouTube && !empty(YouTubeRules::status()['available'])) {
                 $domains = SmartRouting::effectiveManagedDestinations(YouTubeRules::ID, $include, $exclude);
+            } elseif ($managedApple) {
+                $domains = SmartRouting::effectiveManagedDestinations(AppleRules::ID, $include, $exclude);
+            } elseif ($managedGoogle) {
+                $domains = SmartRouting::effectiveManagedDestinations(GoogleRules::ID, $include, $exclude);
             } elseif ($managedNetflix && !empty(NetflixRules::status()['available'])) {
                 $domains = SmartRouting::effectiveManagedDestinations(NetflixRules::ID, $include, $exclude);
             }
             foreach ($domains as $domain) {
                 self::text($domain, 254);
             }
-            if (!$managedChina && !$managedYouTube && !$managedNetflix &&
+            if (!$managedChina && !$managedYouTube && !$managedApple && !$managedGoogle && !$managedNetflix &&
                 SmartRouting::destinations(implode(',', $domains)) !== $domains) {
                 throw new DomainException('The backup contains an improperly formatted Multi-Path domain list.');
             }
             if ($profile !== '' && (!$managedChina || $domains !== [ChinaRules::MARKER]) &&
                 (!$managedYouTube || $domains !== [YouTubeRules::MARKER]) &&
+                (!$managedApple || $domains !== [AppleRules::MARKER]) &&
+                (!$managedGoogle || $domains !== [GoogleRules::MARKER]) &&
                 (!$managedNetflix || $domains !== [NetflixRules::MARKER])) {
                 $sameMode = $profile === SmartRouting::BYPASS ? $bypass : $forward;
                 SmartRouting::checkOverlap($sameMode, '', $domains);

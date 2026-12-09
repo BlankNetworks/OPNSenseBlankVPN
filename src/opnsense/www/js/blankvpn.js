@@ -103,6 +103,8 @@
             pendingService: null,
             chinaRules: {available: false},
             youtubeRules: {available: false},
+            appleRules: {available: false},
+            googleRules: {available: false},
             netflixRules: {available: false},
             serviceTests: new Map(),
             groupTests: new Map(),
@@ -860,6 +862,7 @@
             byId('tor-status').textContent = !status.installed ? status.message :
                 !status.running ? 'Tor service is stopped or still starting.' :
                 status.clientEnabled && status.exitCountryApplied === false ? 'Tor is running, but its saved exit country preference is not applied yet. Refresh status or save again.' :
+                status.clientEnabled && status.circuitEstablished === false ? 'Tor is building a circuit. It will retry failed paths automatically.' :
                 status.bootstrapProgress === 100 ? 'Tor is ready (100% bootstrapped). Check Connection to confirm the current exit IP.' :
                 Number.isInteger(status.bootstrapProgress) ? 'Tor is connecting (' + status.bootstrapProgress + '% bootstrapped).' :
                 'Tor service is running. Bootstrap status is unavailable.';
@@ -2312,13 +2315,15 @@
                 body.replaceChildren();
                 const managedLists = {
                     '030a8fd7-4a18-4a2b-9b82-a4e67c397102': {order: 0, name: 'China Rules'},
-                    'b8d4493f-1cf5-486d-92c5-c365ea3c7b13': {order: 1, name: 'Youtube + (TV & Music)'}
+                    'b8d4493f-1cf5-486d-92c5-c365ea3c7b13': {order: 1, name: 'Youtube + (TV & Music)'},
+                    'fc9bf87f-ea37-4864-94ce-68e45752b660': {order: 2, name: 'Apple'},
+                    'e02b2e11-2bb6-4bbc-b30e-3df0f6d5c7c3': {order: 3, name: 'Google'}
                 };
-                const managedOrder = (service) => managedLists[service.id]?.order ?? 3;
+                const managedOrder = (service) => managedLists[service.id]?.order ?? 4;
                 const orderedServices = [...state.services].sort((left, right) =>
                     managedOrder(left) - managedOrder(right));
-                if (pending) orderedServices.splice(orderedServices.findIndex((item) => managedOrder(item) === 3) < 0
-                    ? orderedServices.length : orderedServices.findIndex((item) => managedOrder(item) === 3), 0, pending);
+                if (pending) orderedServices.splice(orderedServices.findIndex((item) => managedOrder(item) === 4) < 0
+                    ? orderedServices.length : orderedServices.findIndex((item) => managedOrder(item) === 4), 0, pending);
                 for (const service of orderedServices) {
                     if (service === pending) {
                         const row = body.insertRow();
@@ -2342,9 +2347,13 @@
                     const pingSignature = pingTargets.join('\0');
                     const serviceName = managedLists[service.id]?.name || service.name;
                     const isYoutube = service.id === 'b8d4493f-1cf5-486d-92c5-c365ea3c7b13';
+                    const isApple = service.id === 'fc9bf87f-ea37-4864-94ce-68e45752b660';
+                    const isGoogle = service.id === 'e02b2e11-2bb6-4bbc-b30e-3df0f6d5c7c3';
                     const isNetflix = service.id === 'c86dbf82-a3ed-431d-a166-7c61f5dfa451';
                     const china = isYoutube ? (state.youtubeRules || {available: false})
-                        : isNetflix ? (state.netflixRules || {available: false})
+                        : isApple ? (state.appleRules || {available: false})
+                            : isGoogle ? (state.googleRules || {available: false})
+                                : isNetflix ? (state.netflixRules || {available: false})
                             : (state.chinaRules || {available: false});
                     const chinaTotal = Number(china.domains || 0) + Number(china.ipv4 || 0) + Number(china.ipv6 || 0);
                     const managedDetail = service.managed
@@ -2382,7 +2391,8 @@
                     }
                     if (service.managed) {
                         const detailsId = isYoutube ? 'bv-youtube-rules-details'
-                            : isNetflix ? 'bv-netflix-rules-details' : 'bv-china-rules-details';
+                            : isApple ? 'bv-apple-rules-details' : isGoogle ? 'bv-google-rules-details'
+                                : isNetflix ? 'bv-netflix-rules-details' : 'bv-china-rules-details';
                         const details = document.createElement('div');
                         details.id = detailsId;
                         details.className = 'bv-china-details';
@@ -2391,7 +2401,12 @@
                             try { return new URL(source.url).hostname + ' · ' + Number(source.entries || 0).toLocaleString() + ' entries'; }
                             catch (_) { return Number(source.entries || 0).toLocaleString() + ' entries'; }
                         });
-                        details.textContent = isYoutube || isNetflix
+                        details.textContent = isApple || isGoogle
+                            ? 'Built into Blank VPN & Proxy. Entries: ' + Number(china.domains || 0).toLocaleString()
+                                + ' domains · ' + Number(china.ipv4 || 0).toLocaleString() + ' IPv4 · '
+                                + Number(china.ipv6 || 0).toLocaleString() + ' IPv6. '
+                                + 'Use Edit to add or exclude entries; package updates refresh the base list.'
+                            : isYoutube || isNetflix
                             ? (china.available
                                 ? 'Entries: ' + Number(china.domains || 0).toLocaleString() + ' domains · '
                                     + Number(china.ipv4 || 0).toLocaleString() + ' IPv4 · '
@@ -2423,7 +2438,7 @@
                             details.textContent += ' Saved edits: ' + includeCount.toLocaleString() + ' added, '
                                 + excludeCount.toLocaleString() + ' excluded. Download shows the effective list.';
                         }
-                        if (!isYoutube && !isNetflix && state.canManage && saved && china.available && Number(china.unsupportedGeoRules || 0) > 0) {
+                        if (!isYoutube && !isApple && !isGoogle && !isNetflix && state.canManage && saved && china.available && Number(china.unsupportedGeoRules || 0) > 0) {
                             const enableMatcher = china.matcherMode !== 'route';
                             const matcher = document.createElement('a');
                             matcher.href = '#';
@@ -2557,7 +2572,7 @@
                         actions.append(button('Edit', () => service.managed
                             ? editManagedService(service) : editService(service), 'Edit ' + serviceName));
                     }
-                    if (service.managed && state.canManage) {
+                    if (service.managed && !isApple && !isGoogle && state.canManage) {
                         actions.append(button(china.available ? 'Update' : 'Get Rules', (event) => {
                             void mutate(event.currentTarget, () => api(isYoutube ? 'updateYouTubeRules'
                                 : isNetflix ? 'updateNetflixRules' : 'updateChinaRules', {}),
@@ -3003,6 +3018,8 @@
                 state.services = array(data.services);
                 state.chinaRules = data.chinaRules || {available: false};
                 state.youtubeRules = data.youtubeRules || {available: false};
+                state.appleRules = data.appleRules || {available: false};
+                state.googleRules = data.googleRules || {available: false};
                 state.netflixRules = data.netflixRules || {available: false};
                 const serviceIds = new Set(state.services.map((service) => service.id));
                 for (const id of state.serviceTests.keys()) {

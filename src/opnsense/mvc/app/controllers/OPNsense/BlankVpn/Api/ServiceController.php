@@ -10,6 +10,8 @@ use OPNsense\BlankVpn\BlankVpn;
 use OPNsense\BlankVpn\DeviceIdentity;
 use OPNsense\BlankVpn\ChinaRules;
 use OPNsense\BlankVpn\YouTubeRules;
+use OPNsense\BlankVpn\AppleRules;
+use OPNsense\BlankVpn\GoogleRules;
 use OPNsense\BlankVpn\NetflixRules;
 use OPNsense\BlankVpn\Diagnostics;
 use OPNsense\BlankVpn\Firewall;
@@ -409,6 +411,8 @@ class ServiceController extends ApiControllerBase
             $savedProviders['ivpn'] = !empty($ivpnAuth['saved']);
             $chinaStatus = ChinaRules::status();
             $youtubeStatus = YouTubeRules::status();
+            $appleStatus = AppleRules::status();
+            $googleStatus = GoogleRules::status();
             $netflixStatus = NetflixRules::status();
             $publicServices = array_map(static function (array $service): array {
                 if (!empty($service['managed'])) {
@@ -447,6 +451,8 @@ class ServiceController extends ApiControllerBase
                 'servicePresets' => SmartRouting::PRESETS,
                 'chinaRules' => $chinaStatus,
                 'youtubeRules' => $youtubeStatus,
+                'appleRules' => $appleStatus,
+                'googleRules' => $googleStatus,
                 'netflixRules' => $netflixStatus,
                 'canManage' => $canManage
             ];
@@ -2654,7 +2660,7 @@ class ServiceController extends ApiControllerBase
     {
         return $this->respond(function () {
             $id = $this->input('id', 64);
-            if (!in_array($id, [ChinaRules::ID, YouTubeRules::ID], true)) {
+            if (!in_array($id, [ChinaRules::ID, YouTubeRules::ID, AppleRules::ID, GoogleRules::ID], true)) {
                 throw new \DomainException('Choose a built-in Multi-Path list.');
             }
             $include = SmartRouting::managedEdits($this->input('include', 131072));
@@ -2671,6 +2677,8 @@ class ServiceController extends ApiControllerBase
                     $node->name = $previous['name'];
                     $node->domains = match ($id) {
                         YouTubeRules::ID => YouTubeRules::MARKER,
+                        AppleRules::ID => AppleRules::MARKER,
+                        GoogleRules::ID => GoogleRules::MARKER,
                         default => ChinaRules::MARKER,
                     };
                     $node->scope = 'both';
@@ -3037,6 +3045,16 @@ class ServiceController extends ApiControllerBase
                 $node = $model->services->service->add($id);
                 $node->name = YouTubeRules::NAME;
                 $node->domains = YouTubeRules::MARKER;
+            }
+            if ($node === null && !empty($previous['managed']) && $id === AppleRules::ID) {
+                $node = $model->services->service->add($id);
+                $node->name = AppleRules::NAME;
+                $node->domains = AppleRules::MARKER;
+            }
+            if ($node === null && !empty($previous['managed']) && $id === GoogleRules::ID) {
+                $node = $model->services->service->add($id);
+                $node->name = GoogleRules::NAME;
+                $node->domains = GoogleRules::MARKER;
             }
             if ($name !== null) {
                 $node->name = $name;

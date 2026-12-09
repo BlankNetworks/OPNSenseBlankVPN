@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.157" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.157" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.158" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.158" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -536,7 +536,7 @@
                 <button id="bv-tor-refresh" type="button" class="btn btn-default">Refresh status</button>
             </div>
             <p id="bv-tor-check-status" role="status" aria-live="polite"></p>
-            <p class="text-muted">Automatic lets Tor choose each circuit. A country narrows exit selection for new connections; Tor may have no suitable exit there, and selecting a country can reduce anonymity and reliability. This choice applies to all Blank VPN Tor routes. Check Connection confirms the current router exit IP. Tor routes TCP only; UDP is blocked.</p>
+            <p class="text-muted">Automatic lets Tor choose each circuit. Tor replaces failed circuits; Check Connection retries once through a separate circuit when needed. A country narrows exit selection for new connections and may reduce reliability and anonymity. This choice applies to all Blank VPN Tor routes. Check Connection confirms the current router exit IP when the Tor Project responds. Tor routes TCP only; UDP is blocked.</p>
             <p class="text-muted">Tor's IP check confirms an ordinary website exits through Tor. To test an onion site, select one of the SOCKS5 profiles below in a browser that supports onion addresses.</p>
         </section>
         <section class="bv-panel" aria-labelledby="bv-tor-browser-title">

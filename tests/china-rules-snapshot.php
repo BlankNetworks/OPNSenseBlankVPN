@@ -51,6 +51,11 @@ foreach ($snapshot['domains'] as $name) {
         throw new RuntimeException('The published China Rules snapshot includes a generic Apple domain: ' . $name);
     }
 }
+foreach (['apple.cn', 'apple.com.cn', 'icloud.com.cn'] as $name) {
+    if (!in_array($name, $snapshot['domains'], true)) {
+        throw new RuntimeException('The China Rules snapshot is missing the China Apple domain: ' . $name);
+    }
+}
 foreach ($snapshot['unsupportedGeoRules'] as $rule) {
     if (str_starts_with($rule, 'full:') && $appleFilter->invoke(null, substr($rule, 5))) {
         throw new RuntimeException('The published China Rules snapshot includes a generic Apple exact match: ' . $rule);

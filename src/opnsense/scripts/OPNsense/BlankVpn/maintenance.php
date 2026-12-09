@@ -109,6 +109,8 @@ try {
                 Operations::change(static function (BlankVpn $model): array {
                     ChinaRules::ensureList($model);
                     YouTubeRules::ensureList($model);
+                    AppleRules::ensureList($model);
+                    GoogleRules::ensureList($model);
                     NetflixRules::detachList($model);
                     SmartRouting::normalizeScopes($model);
                     return [];

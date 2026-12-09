@@ -19,7 +19,7 @@ final class SmartRouting
 {
     public const BYPASS = 'bypass';
     public const PORT = Resolver::LOCAL_PORT + 6;
-    public const MAX_SERVICES = 19;
+    public const MAX_SERVICES = 20;
     public const MAX_CUSTOM_SERVICES = 16;
     public const MAX_DOMAINS = 50000;
     public const MAX_DOMAIN_BYTES = 8388608;
@@ -56,6 +56,14 @@ final class SmartRouting
                 $services[$id] = self::withManagedEdits(YouTubeRules::service($row), $row);
                 continue;
             }
+            if ($id === AppleRules::ID && ($row['domains'] ?? '') === AppleRules::MARKER) {
+                $services[$id] = self::withManagedEdits(AppleRules::service($row), $row);
+                continue;
+            }
+            if ($id === GoogleRules::ID && ($row['domains'] ?? '') === GoogleRules::MARKER) {
+                $services[$id] = self::withManagedEdits(GoogleRules::service($row), $row);
+                continue;
+            }
             $services[$id] = [
                 'id' => $id, 'name' => $row['name'], 'profile' => $row['profile'] ?? '',
                 'domains' => self::storedDestinations($row['domains']), 'scope' => 'both',
@@ -68,6 +76,12 @@ final class SmartRouting
         }
         if (!isset($services[YouTubeRules::ID])) {
             $services[YouTubeRules::ID] = YouTubeRules::service(['profile' => '', 'scope' => 'both']);
+        }
+        if (!isset($services[AppleRules::ID])) {
+            $services[AppleRules::ID] = AppleRules::service(['profile' => '', 'scope' => 'both']);
+        }
+        if (!isset($services[GoogleRules::ID])) {
+            $services[GoogleRules::ID] = GoogleRules::service(['profile' => '', 'scope' => 'both']);
         }
         return $services;
     }
@@ -171,7 +185,7 @@ final class SmartRouting
     public static function managedForwardExclusions(array $services): array
     {
         $excluded = [];
-        foreach ([YouTubeRules::ID, NetflixRules::ID] as $id) {
+        foreach ([YouTubeRules::ID, AppleRules::ID, GoogleRules::ID, NetflixRules::ID] as $id) {
             $service = $services[$id] ?? null;
             if ($service !== null && ($service['profile'] ?? '') !== '' && $service['profile'] !== self::BYPASS) {
                 array_push($excluded, ...self::addressEntries($service['domains']));
@@ -207,6 +221,8 @@ final class SmartRouting
     {
         $base = match ($id) {
             YouTubeRules::ID => YouTubeRules::destinations(),
+            AppleRules::ID => AppleRules::destinations(),
+            GoogleRules::ID => GoogleRules::destinations(),
             NetflixRules::ID => NetflixRules::destinations(),
             ChinaRules::ID => ChinaRules::destinations(),
             default => throw new DomainException('Choose a built-in Multi-Path list.'),
@@ -285,7 +301,7 @@ final class SmartRouting
         $bytes = 0;
         foreach ($services as $service) {
             if (!empty($service['managed']) || in_array($service['id'] ?? '',
-                [ChinaRules::ID, YouTubeRules::ID], true)) {
+                [ChinaRules::ID, YouTubeRules::ID, AppleRules::ID, GoogleRules::ID], true)) {
                 continue;
             }
             $total += count($service['domains']);
@@ -505,6 +521,8 @@ final class SmartRouting
     {
         $base = match ($service['id'] ?? '') {
             YouTubeRules::ID => YouTubeRules::digest(),
+            AppleRules::ID => AppleRules::digest(),
+            GoogleRules::ID => GoogleRules::digest(),
             NetflixRules::ID => NetflixRules::digest(),
             default => ChinaRules::digest(),
         };

@@ -218,7 +218,7 @@ namespace {
     use OPNsense\BlankVpn\ListOverlap;
     use OPNsense\Firewall\Plugin;
 
-    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'YouTubeRules', 'NetflixRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
+    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'YouTubeRules', 'AppleRules', 'GoogleRules', 'NetflixRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
         require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/' . $file . '.php';
     }
 
@@ -228,6 +228,17 @@ namespace {
             throw new RuntimeException($message);
         }
     }
+
+    $appleDefaults = \OPNsense\BlankVpn\AppleRules::destinations();
+    foreach (['aaplimg.com', 'apple-mapkit.com', 'apple.com', 'cdn-apple.com', 'mzstatic.com',
+        '2403:300::/32', '2620:149::/32', '2a01:b740::/32'] as $entry) {
+        checkRouting(in_array($entry, $appleDefaults, true), 'The built-in Apple list is missing ' . $entry);
+    }
+    checkRouting(!in_array('apple.cn', $appleDefaults, true),
+        'China-specific Apple domains belong in China Rules, not the Apple default.');
+    checkRouting(count(\OPNsense\BlankVpn\GoogleRules::destinations()) >= 1000 &&
+        !in_array('youtube.com', \OPNsense\BlankVpn\GoogleRules::destinations(), true),
+        'The Google default must load separately from YouTube.');
 
     function rejectRouting(callable $operation): void
     {
