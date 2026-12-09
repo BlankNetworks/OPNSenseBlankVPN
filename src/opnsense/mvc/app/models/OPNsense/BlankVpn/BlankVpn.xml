@@ -86,6 +86,7 @@
                 <profile type="TextField"/>
                 <backup type="TextField"/>
                 <killSwitch type="TextField"/>
+                <torrentMode type="BooleanField"><Default>0</Default></torrentMode>
                 <onDemand type="BooleanField"><Default>1</Default></onDemand>
                 <bindMac type="BooleanField"><Default>0</Default></bindMac>
                 <networkBypass type="BooleanField"><Default>0</Default></networkBypass>

@@ -289,6 +289,7 @@ class ServiceController extends ApiControllerBase
                     };
                 $row['mode'] = $mode;
                 $row['killSwitch'] = Policy::killSwitch($row);
+                $row['torrentMode'] = Policy::torrentMode($row);
                 $row['onDemand'] = Policy::onDemand($row);
                 $row['bindMac'] = Policy::bindsMac($row);
                 $row['effectiveIp'] = $effectiveAssignments[$id]['ip'];
@@ -2255,8 +2256,17 @@ class ServiceController extends ApiControllerBase
                 throw new \DomainException('Choose a valid routing mode. Select an exit if you use one VPN or proxy.');
             }
             $profile = Policy::usesBase($mode) ? $profile : '';
+            $saved = $assignmentId === '' ? null : (Policy::assignments(new BlankVpn())[$assignmentId] ?? null);
+            $torrentMode = $this->request->hasPost('torrentMode')
+                ? $this->flag('torrentMode') : ($saved['torrentMode'] ?? '0') === '1';
+            if ($torrentMode && $mode !== 'full') {
+                throw new \DomainException('Torrent Mode requires All traffic to one selected server or group.');
+            }
             $killSwitch = $this->request->hasPost('killSwitch')
                 ? ($this->flag('killSwitch') ? '1' : '0') : null;
+            if ($torrentMode) {
+                $killSwitch = '1';
+            }
             if ($mode === 'multi') {
                 if ($killSwitch === '1') {
                     throw new \DomainException('Choose a base server before enabling the Kill Switch for Multi-Path.');
@@ -2286,7 +2296,6 @@ class ServiceController extends ApiControllerBase
                 throw new \DomainException($nativeTailnet ? 'Enter the iPad or other device’s Tailscale IPv4 address.'
                     : 'Enter both the Tailscale IPv4 and IPv6 addresses for this peer.');
             }
-            $saved = $assignmentId === '' ? null : (Policy::assignments(new BlankVpn())[$assignmentId] ?? null);
             if ($assignmentId !== '' && ($saved === null || ($saved['kind'] ?? 'lan') !== $kind ||
                 $saved['interface'] !== $interface || ($kind === 'lan' ? $saved['mac'] !== $mac : $saved['ip'] !== $ip))) {
                 throw new \DomainException('This device rule changed. Refresh and open it again.');
@@ -2364,7 +2373,7 @@ class ServiceController extends ApiControllerBase
             }
             $result = Operations::change(function (BlankVpn $model) use (
                 $assignmentId, $saved, $ip, $ipv6, $mac, $alternateMac, $kind, $mode, $interface, $label, $profile, $backup, $failure,
-                $killSwitch, $provider, $reserveMac, $nativeTailnet, $bindMac, $onDemand, $pendingMac
+                $killSwitch, $torrentMode, $provider, $reserveMac, $nativeTailnet, $bindMac, $onDemand, $pendingMac
             ) {
                 $settings = Policy::settings($model);
                 if (!$nativeTailnet && !in_array($interface, $settings['interfaces'], true)) {
@@ -2439,6 +2448,7 @@ class ServiceController extends ApiControllerBase
                 $node->profile = $profile;
                 $node->backup = $failure === 'backup' ? $backup : '';
                 $node->failure = $failure;
+                $node->torrentMode = $torrentMode ? '1' : '0';
                 $node->bindMac = $kind === 'lan' ? $bindMac ?? ($prior['bindMac'] ?? '0') : '0';
                 $node->onDemand = $onDemand ?? ($prior['onDemand'] ?? '1');
                 // Older clients express the one-exit policy through failure instead of a checkbox.
@@ -2449,6 +2459,7 @@ class ServiceController extends ApiControllerBase
                     ($prior['backup'] ?? '') !== ($failure === 'backup' ? $backup : '') ||
                     ($prior['failure'] ?? '') !== $failure ||
                     Policy::killSwitch($prior) !== Policy::killSwitch(Policy::fields($node)) ||
+                    Policy::torrentMode($prior) !== Policy::torrentMode(Policy::fields($node)) ||
                     Policy::bindsMac($prior) !== Policy::bindsMac(Policy::fields($node));
                 $policy = Policy::scope($settings, Policy::assignmentScope(['kind' => $kind]));
                 $live = $policy['enabled'] && $policy['coverage'] === 'device' && !Policy::assignmentPaused($prior);

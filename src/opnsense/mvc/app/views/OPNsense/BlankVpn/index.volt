@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.160" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.160" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.161" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.161" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -794,6 +794,7 @@
                             <th scope="col" role="columnheader">Server</th>
                             <th scope="col" role="columnheader">Routing</th>
                             <th scope="col" role="columnheader">Kill Switch</th>
+                            <th scope="col" role="columnheader">Torrent Mode</th>
                             <th scope="col" role="columnheader"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -809,7 +810,7 @@
                 <div class="bv-scroll">
                     <table class="table bv-table bv-devices" role="table">
                         <thead><tr><th scope="col"><button type="button" class="bv-sort-heading" data-bv-device-sort="name">Device</button></th><th scope="col" aria-sort="ascending"><button type="button" class="bv-sort-heading" data-bv-device-sort="address">Address ↑</button></th><th scope="col">Availability</th>
-                            <th scope="col">Server</th><th scope="col">Routing</th><th scope="col">Kill Switch</th>
+                            <th scope="col">Server</th><th scope="col">Routing</th><th scope="col">Kill Switch</th><th scope="col">Torrent Mode</th>
                             <th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                         <tbody id="bv-tailnet-device-list" role="rowgroup"></tbody>
                     </table>
@@ -890,6 +891,9 @@
                 <p id="bv-device-on-demand-note" class="text-muted">Automatically uses this rule when the device connects.</p>
                 <label class="bv-check" id="bv-device-kill-field">
                     <input type="checkbox" id="bv-device-kill" aria-describedby="bv-route-note" checked> Kill Switch
+                </label>
+                <label class="bv-check" id="bv-device-torrent-field">
+                    <input type="checkbox" id="bv-device-torrent" aria-describedby="bv-route-note"> Torrent Mode
                 </label>
                 <p id="bv-identity" class="text-muted"></p>
                 <p id="bv-route-note" class="text-muted"></p>

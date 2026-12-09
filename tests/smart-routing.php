@@ -1225,6 +1225,13 @@ namespace {
         'inet6' => ['all' => true, 'sources' => ['2001:db8::23'], 'excluded' => ['2001:db8::23']]
     ]] && Firewall::bypassScopes(array_replace($networkSettings, ['networkMode' => 'blocked']), [], $diag) === [],
         'Explicit Bypass includes protected devices but excludes Blocked and Off devices.');
+    $torrentScopes = Firewall::bypassScopes($settings + ['coverage' => 'device'], [
+        'nas' => $assignment + ['mode' => 'full', 'torrentMode' => '1']
+    ], $diag);
+    checkRouting(Policy::killSwitch($assignment + ['mode' => 'full', 'killSwitch' => '0', 'torrentMode' => '1']) &&
+        !in_array('192.0.2.23', $torrentScopes['lan']['inet']['sources'] ?? [], true) &&
+        in_array('192.0.2.23', $torrentScopes['lan']['inet']['excluded'] ?? [], true),
+        'Torrent Mode enforces Kill Switch and removes the device from every Bypass source.');
     $combinedDeviceSettings = $settings + ['smartAssignedOnly' => true];
     $combinedDevice = new Plugin();
     $combinedAssignments = [

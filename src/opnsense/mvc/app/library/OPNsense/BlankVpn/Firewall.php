@@ -508,7 +508,7 @@ final class Firewall
                         continue;
                     }
                     $excluded[] = $source;
-                    if (($mode !== 'multi' || !$strict) &&
+                    if (!Policy::torrentMode($row) && ($mode !== 'multi' || !$strict) &&
                         in_array($mode, ['full', 'full_multi', 'multi'], true) &&
                         filter_var($row['ip'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) &&
                         self::hasAssignmentIdentity($settings, $row, $diagnostics)) {
@@ -697,7 +697,8 @@ final class Firewall
                 self::registerClientNat($firewall, $selected, $ip, 'any', 60);
                 if ($killSwitch) {
                     self::registerProtectedPolicy($firewall, $id, $interface, $ip, $ipv6, false,
-                        Resolver::protectedPort($selected));
+                        Policy::torrentMode($row)
+                            ? Resolver::torrentPort($selected) : Resolver::protectedPort($selected));
                     continue;
                 }
                 self::redirectDns($firewall, $interface, $ip, (int)$selected['dnsPort'], $id, 58);

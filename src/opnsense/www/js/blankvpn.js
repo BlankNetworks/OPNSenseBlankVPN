@@ -82,6 +82,7 @@
             assignments: [],
             deviceServerDrafts: new Map(),
             deviceKillDrafts: new Map(),
+            deviceTorrentDrafts: new Map(),
             devicePins: new Set(savedDevicePins),
             pinBusy: false,
             deviceSortBy: 'address',
@@ -988,13 +989,15 @@
             return status + (count > 0 ? ' · ' + count + ' Multi-Path ' + (count === 1 ? 'list blocked' : 'lists blocked') : '');
         }
 
-        function deviceServerPayload(assignment, discovered, kind, server, requestedKillSwitch) {
+        function deviceServerPayload(assignment, discovered, kind, server, requestedKillSwitch, requestedTorrentMode) {
             const noRoute = server === noRouteServer;
             const blocked = server === blockServer;
             const multipath = ['multi', 'full_multi'].includes(assignment?.mode);
             const mode = blocked ? 'blocked' : multipath ? noRoute ? 'multi' : 'full_multi'
                 : noRoute ? 'disabled' : 'full';
-            const killSwitch = (mode === 'full_multi' || mode === 'full') &&
+            const torrentMode = mode === 'full' && (typeof requestedTorrentMode === 'boolean'
+                ? requestedTorrentMode : assignment?.torrentMode === true);
+            const killSwitch = torrentMode || (mode === 'full_multi' || mode === 'full') &&
                 (typeof requestedKillSwitch === 'boolean' ? requestedKillSwitch
                     : assignment ? (assignment.killSwitch ?? (assignment.failure === 'block')) === true
                         : true);
@@ -1013,7 +1016,7 @@
                 ipv6: assignment?.ipv6 || discovered?.ipv6 || '',
                 kind, mode, label: assignment?.label || discovered?.label || '',
                 profile: noRoute || blocked ? '' : server, backup: failure === 'backup' ? backup : '',
-                killSwitch, failure,
+                killSwitch, torrentMode, failure,
                 onDemand: assignment?.onDemand !== false,
                 ...(kind === 'lan' ? {bindMac: assignment ? assignment.bindMac === true
                     : discovered?.macBindingSupported === true} : {}),
@@ -1028,7 +1031,7 @@
                     : row.kind !== 'tailnet' && row.interface === payload.interface && row.mac === payload.mac);
             if (!saved || saved.mode !== payload.mode || (saved.profile || '') !== (payload.profile || '') ||
                 (saved.alternateMac || '') !== (payload.alternateMac || '') ||
-                saved.killSwitch !== payload.killSwitch) {
+                saved.killSwitch !== payload.killSwitch || saved.torrentMode !== payload.torrentMode) {
                 return false;
             }
             onSuccess?.({recovered: true});
@@ -1387,12 +1390,28 @@
                     : assignment?.killSwitch === true;
                 const killDraft = state.deviceKillDrafts.get(row.dataset.deviceKey);
                 kill.checked = typeof killDraft === 'boolean' ? killDraft : savedKill;
+                const torrentCell = row.insertCell();
+                torrentCell.setAttribute('role', 'cell');
+                torrentCell.dataset.label = 'Torrent Mode';
+                const torrent = document.createElement('input');
+                torrent.type = 'checkbox';
+                torrent.setAttribute('aria-label', 'Torrent Mode for ' + name);
+                const savedTorrent = !networkRule && assignment?.torrentMode === true;
+                const torrentDraft = state.deviceTorrentDrafts.get(row.dataset.deviceKey);
+                torrent.checked = typeof torrentDraft === 'boolean' ? torrentDraft : savedTorrent;
                 const updateKillAvailability = () => {
                     const selectedMode = server.value === blockServer ? 'blocked'
                         : server.value === noRouteServer ? (['multi', 'full_multi'].includes(assignment?.mode) ? 'multi' : 'disabled')
                             : ['multi', 'full_multi'].includes(assignment?.mode) ? 'full_multi' : 'full';
                     const available = selectedMode === 'full' || selectedMode === 'full_multi';
                     kill.disabled = !serverEditable || !available;
+                    torrent.disabled = !serverEditable || selectedMode !== 'full';
+                    if (torrent.disabled) torrent.checked = false;
+                    else if (typeof state.deviceTorrentDrafts.get(row.dataset.deviceKey) === 'boolean') {
+                        torrent.checked = state.deviceTorrentDrafts.get(row.dataset.deviceKey);
+                    } else {
+                        torrent.checked = savedTorrent;
+                    }
                     if (!available) kill.checked = selectedMode === 'multi' &&
                         assignment?.mode === 'multi' && savedKill && server.value === currentServer;
                     else if (typeof state.deviceKillDrafts.get(row.dataset.deviceKey) === 'boolean') {
@@ -1402,9 +1421,14 @@
                     } else {
                         kill.checked = savedKill;
                     }
+                    if (torrent.checked) {
+                        kill.checked = true;
+                        kill.disabled = true;
+                    }
                 };
                 updateKillAvailability();
                 killCell.append(kill);
+                torrentCell.append(torrent);
                 const actionsCell = row.insertCell();
                 actionsCell.setAttribute('role', 'cell');
                 actionsCell.dataset.label = 'Actions';
@@ -1426,16 +1450,19 @@
                     };
                     const save = button('Save', (event) => {
                         const selected = server.value;
-                        if (!selected || (selected === currentServer && kill.checked === savedKill)) {
+                        if (!selected || (selected === currentServer && kill.checked === savedKill &&
+                            torrent.checked === savedTorrent)) {
                             return;
                         }
-                        const payload = deviceServerPayload(assignment, discovered, tailnet ? 'tailnet' : 'lan', selected, kill.checked);
+                        const payload = deviceServerPayload(assignment, discovered, tailnet ? 'tailnet' : 'lan',
+                            selected, kill.checked, torrent.checked);
                         if (payload.reserveIp && !window.confirm('Reserve this IP address and save the rule? OPNsense will reload the DHCP service.')) {
                             return;
                         }
                         const savedDraft = () => {
                             state.deviceServerDrafts.delete(row.dataset.deviceKey);
                             state.deviceKillDrafts.delete(row.dataset.deviceKey);
+                            state.deviceTorrentDrafts.delete(row.dataset.deviceKey);
                             if (assignment) {
                                 state.tests.delete('device:' + assignment.id);
                             }
@@ -1451,6 +1478,7 @@
                     const cancel = button('Cancel', () => {
                         state.deviceServerDrafts.delete(row.dataset.deviceKey);
                         state.deviceKillDrafts.delete(row.dataset.deviceKey);
+                        state.deviceTorrentDrafts.delete(row.dataset.deviceKey);
                         server.value = currentServer;
                         updateKillAvailability();
                         save.disabled = true;
@@ -1461,6 +1489,7 @@
                         updateKillAvailability();
                         const serverChanged = serverEditable && server.value !== '' && server.value !== currentServer;
                         const killChanged = serverEditable && kill.checked !== savedKill;
+                        const torrentChanged = serverEditable && torrent.checked !== savedTorrent;
                         if (serverChanged) {
                             state.deviceServerDrafts.set(row.dataset.deviceKey, server.value);
                         } else {
@@ -1468,12 +1497,18 @@
                         }
                         if (killChanged) state.deviceKillDrafts.set(row.dataset.deviceKey, kill.checked);
                         else state.deviceKillDrafts.delete(row.dataset.deviceKey);
-                        save.disabled = !serverChanged && !killChanged;
-                        cancel.disabled = !serverChanged && !killChanged;
+                        if (torrentChanged) state.deviceTorrentDrafts.set(row.dataset.deviceKey, torrent.checked);
+                        else state.deviceTorrentDrafts.delete(row.dataset.deviceKey);
+                        save.disabled = !serverChanged && !killChanged && !torrentChanged;
+                        cancel.disabled = !serverChanged && !killChanged && !torrentChanged;
                     };
                     server.addEventListener('change', updateDraft);
                     kill.addEventListener('change', () => {
                         state.deviceKillDrafts.set(row.dataset.deviceKey, kill.checked);
+                        updateDraft();
+                    });
+                    torrent.addEventListener('change', () => {
+                        state.deviceTorrentDrafts.set(row.dataset.deviceKey, torrent.checked);
                         updateDraft();
                     });
                     updateDraft();
@@ -1528,13 +1563,13 @@
                 }
             }
             if (!body.rows.length) {
-                empty(body, 'No LAN devices or DHCP leases found. Press Refresh.', 7);
+                empty(body, 'No LAN devices or DHCP leases found. Press Refresh.', 8);
             }
             byId('add-tailnet-peer').hidden = wholeTailnet || (!nativeTailnet && !transit.length);
             if (!tailnetBody.rows.length) {
                 empty(tailnetBody, nativeTailnet && !wholeTailnet
                     ? 'No Tailscale peers listed. Add a device by its Tailscale IP.'
-                    : 'No Tailscale peers listed.', 7);
+                    : 'No Tailscale peers listed.', 8);
             }
             updateAvailabilityDivider(body);
             updateAvailabilityDivider(tailnetBody);
@@ -3191,9 +3226,16 @@
             byId('profile-field').hidden = !baseServer;
             byId('profile').required = baseServer;
             const kill = byId('device-kill');
+            const torrent = byId('device-torrent');
+            torrent.disabled = !full;
+            if (!full) torrent.checked = false;
             const supportsKillSwitch = baseServer;
             byId('device-kill-field').hidden = !(supportsKillSwitch || mode === 'multi');
             limitKillSwitchToBase(kill, supportsKillSwitch);
+            if (torrent.checked) {
+                kill.checked = true;
+                kill.disabled = true;
+            }
             const allowOnDemand = full && !tailnet;
             byId('device-on-demand-field').hidden = !allowOnDemand;
             byId('device-on-demand-note').hidden = !supportsKillSwitch;
@@ -3238,7 +3280,9 @@
                 notes.push(combined ? 'An offline Multi-Path server blocks only its matching destinations. An offline base server blocks default traffic; healthy Multi-Path routes continue.'
                     : full ? 'The Kill Switch blocks internet for this device if its server goes offline.'
                         : 'If a Multi-Path server goes offline, its matching destinations are blocked.');
-                notes.push('Explicit Bypass destinations use direct internet even while the Kill Switch protects other traffic.');
+                notes.push(torrent.checked
+                    ? 'Torrent Mode sends all public traffic and DNS through the selected tunnel. Bypass lists are ignored; if the tunnel fails, internet stops.'
+                    : 'Explicit Bypass destinations use direct internet even while the Kill Switch protects other traffic.');
             } else if (supportsKillSwitch) {
                 notes.push(combined
                     ? 'If the base server goes offline, default traffic uses direct internet. An offline Multi-Path server still blocks its matching destinations.'
@@ -3409,6 +3453,7 @@
             requireKillSwitch(byId('device-kill'), false);
             byId('device-kill').checked = (usesBaseServer(assignment?.mode) || assignment?.mode === 'multi')
                 ? (assignment.killSwitch ?? assignment.failure === 'block') : true;
+            byId('device-torrent').checked = assignment?.torrentMode === true;
             byId('device-on-demand').checked = assignment?.onDemand !== false;
             byId('device-bind-mac').checked = assignment ? assignment.bindMac === true
                 : discovered?.macBindingSupported === true;
@@ -4018,6 +4063,7 @@
         byId('profile').addEventListener('change', updateFailure);
         byId('failure').addEventListener('change', updateFailure);
         byId('device-kill').addEventListener('change', updateFailure);
+        byId('device-torrent').addEventListener('change', updateFailure);
         byId('device-on-demand').addEventListener('change', updateFailure);
         byId('device-bind-mac').addEventListener('change', updateDeviceIdentity);
         byId('alternate-mac').addEventListener('input', () => { updateDeviceIdentity(); updateFailure(); });
@@ -4045,7 +4091,9 @@
                 label: byId('device-label').value.trim(),
                 profile: byId('profile').value,
                 backup: byId('backup').required ? byId('backup').value : '',
-                killSwitch: !byId('device-kill').disabled && byId('device-kill').checked,
+                killSwitch: byId('device-torrent').checked ||
+                    (!byId('device-kill').disabled && byId('device-kill').checked),
+                torrentMode: byId('mode').value === 'full' && byId('device-torrent').checked,
                 onDemand: !byId('device-on-demand').disabled && byId('device-on-demand').checked,
                 failure: byId('device-kill').checked || !usesBaseServer(mode) ? 'block'
                     : mode === 'full_multi' ? 'wan' : byId('failure').value

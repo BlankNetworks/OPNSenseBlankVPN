@@ -23,10 +23,10 @@ final class RoutingBackup
         'tailnetEnabled', 'tailnetCoverage', 'tailnetNetworkMode', 'tailnetNetworkProfile', 'tailnetNetworkBackupProfile', 'tailnetNetworkKillSwitch',
     ];
     private const ASSIGNMENT = [
-        'ip', 'interface', 'mac', 'alternateMac', 'ipv6', 'paused', 'kind', 'mode', 'label', 'profile', 'backup', 'killSwitch',
+        'ip', 'interface', 'mac', 'alternateMac', 'ipv6', 'paused', 'kind', 'mode', 'label', 'profile', 'backup', 'killSwitch', 'torrentMode',
         'failure', 'onDemand', 'bindMac', 'networkBypass', 'networkBypassIpv6',
     ];
-    private const BYPASS_DEFAULTS = ['networkBypass' => '0', 'networkBypassIpv6' => ''];
+    private const BYPASS_DEFAULTS = ['networkBypass' => '0', 'networkBypassIpv6' => '', 'torrentMode' => '0'];
     private const CATALOG = ['worldwide', 'countries', 'cities'];
 
     public static function export(BlankVpn $model): array
@@ -527,8 +527,12 @@ final class RoutingBackup
             self::oneOf($row['mode'], ['full', 'multi', 'full_multi', 'disabled', 'blocked', 'default']);
             self::oneOf($row['failure'], ['block', 'backup', 'wan']);
             self::oneOf($row['killSwitch'], ['', '0', '1']);
-            foreach (['paused', 'onDemand', 'bindMac', 'networkBypass'] as $flag) {
+            foreach (['paused', 'onDemand', 'bindMac', 'networkBypass', 'torrentMode'] as $flag) {
                 self::oneOf($row[$flag], ['0', '1']);
+            }
+            if ($row['torrentMode'] === '1' &&
+                ($row['mode'] !== 'full' || $row['killSwitch'] !== '1' || $row['failure'] !== 'block')) {
+                throw new DomainException('Torrent Mode requires All traffic and Kill Switch.');
             }
             self::text($row['label'], 400, '/^[^\p{C}<>]{0,100}$/uD');
             $nativeTailnet = $row['kind'] === 'tailnet' && $row['interface'] === Policy::TAILSCALE_DEVICE;

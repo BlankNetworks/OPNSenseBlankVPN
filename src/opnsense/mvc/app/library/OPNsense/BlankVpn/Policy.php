@@ -440,6 +440,9 @@ final class Policy
 
     public static function killSwitch(array $assignment): bool
     {
+        if (self::torrentMode($assignment)) {
+            return true;
+        }
         $mode = self::mode($assignment);
         if (!in_array($mode, ['full', 'multi', 'full_multi'], true)) {
             return false;
@@ -449,6 +452,11 @@ final class Policy
             '0' => false,
             default => self::usesBase($mode) && ($assignment['failure'] ?? 'block') === 'block'
         };
+    }
+
+    public static function torrentMode(array $assignment): bool
+    {
+        return self::mode($assignment) === 'full' && ($assignment['torrentMode'] ?? '0') === '1';
     }
 
     public static function tailnetAddress(string $address, bool $ipv6 = false): bool

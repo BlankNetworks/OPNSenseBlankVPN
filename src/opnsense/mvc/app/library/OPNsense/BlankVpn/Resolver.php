@@ -23,6 +23,7 @@ final class Resolver
     private const TAILNET_PORT_OFFSET = 2000;
     private const COMBINED_PORT_OFFSET = 200;
     private const PROTECTED_PORT_OFFSET = 400;
+    private const TORRENT_PORT_OFFSET = 600;
     private const PROTECTED_COMBINED_PORT_OFFSET = 800;
     private const DNS_SOURCE_PORT_START = 20000;
     private const DNS_SOURCE_PORTS_PER_LISTENER = 128;
@@ -58,8 +59,9 @@ final class Resolver
     private static function listenerSourcePorts(int $port): ?array
     {
         foreach (self::vpnPorts() as $slot => $base) {
-            foreach ([0, self::COMBINED_PORT_OFFSET, self::PROTECTED_PORT_OFFSET,
-                self::PROTECTED_COMBINED_PORT_OFFSET] as $variant => $offset) {
+            foreach ([0 => 0, self::COMBINED_PORT_OFFSET => 1,
+                self::PROTECTED_PORT_OFFSET => 2, self::TORRENT_PORT_OFFSET => 2,
+                self::PROTECTED_COMBINED_PORT_OFFSET => 3] as $offset => $variant) {
                 foreach ([0, self::TAILNET_PORT_OFFSET] as $tailnet) {
                     if ($port === $base + $offset + $tailnet) {
                         $index = $variant + ($tailnet === 0 ? 0 : 4);
@@ -91,6 +93,11 @@ final class Resolver
         return self::profilePort($profile, self::PROTECTED_PORT_OFFSET);
     }
 
+    public static function torrentPort(array $profile): int
+    {
+        return self::profilePort($profile, self::TORRENT_PORT_OFFSET);
+    }
+
     public static function protectedCombinedPort(array $profile): int
     {
         return self::profilePort($profile, self::PROTECTED_COMBINED_PORT_OFFSET);
@@ -114,6 +121,7 @@ final class Resolver
         ], true) ||
             in_array($port, $profilePorts, true) ||
             in_array($port - self::PROTECTED_PORT_OFFSET, $profilePorts, true) ||
+            in_array($port - self::TORRENT_PORT_OFFSET, $profilePorts, true) ||
             in_array($port - self::PROTECTED_COMBINED_PORT_OFFSET, $profilePorts, true) ||
             in_array($port - self::COMBINED_PORT_OFFSET, $profilePorts, true);
     }
@@ -370,6 +378,23 @@ final class Resolver
             $port = $portFor($port);
             $wanted[$port] = self::configuration($port, $hostname, $host,
                 [...$upstreams, ...$extra], $extra !== [], true, $protected);
+        }
+        // A Torrent Mode device gets a separate protected listener. Its
+        // upstream is the selected tunnel's DNS, with no direct-WAN Bypass
+        // domain directives. Native VPNs reuse the profile's guarded DNS
+        // source-port range; listeners are free to allocate distinct sockets.
+        foreach ($assignments as $row) {
+            if (!Policy::torrentMode($row) || ($row['profile'] ?? '') === '') {
+                continue;
+            }
+            $profile = $profiles[$row['profile']] ?? [];
+            $port = self::torrentPort($profile);
+            if ($port === 0) {
+                continue;
+            }
+            $port = $portFor($port);
+            $wanted[$port] = self::configuration($port, $hostname, $host,
+                self::profileUpstreams($profile), true, true, true);
         }
         // Multi-Path DNS must pass through the exit's dedicated listener. Native
         // tunnels use its reserved source-port range in PF; forwarding directly

@@ -783,7 +783,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert([...bv('device-list').querySelector('[aria-label="Edit <b>Device rule</b>"]').closest('tr').querySelector('.bv-device-server').options]
         .some(option => option.value === savedGroup.id),
         'A saved group must be selectable for a local device routing rule.');
-    const expectedDeviceColumns = 'Device,Address,Availability,Server,Routing,Kill Switch,Actions';
+    const expectedDeviceColumns = 'Device,Address,Availability,Server,Routing,Kill Switch,Torrent Mode,Actions';
     for (const table of [bv('device-list'), bv('tailnet-device-list')]) {
         assert([...table.closest('table').tHead.rows[0].cells].map(column => column.textContent.trim().replace(/ [↑↓]$/, '')).join(',') ===
             expectedDeviceColumns, 'Local and Tailscale device tables must share the requested columns.');
@@ -798,7 +798,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     }
     assert(initialRule.cells[3].querySelector('select[aria-label="Server for <b>Device rule</b>"]') &&
         initialRule.cells[5].querySelector('input[type="checkbox"][aria-label="Kill Switch for <b>Device rule</b>"]') &&
-        [...initialRule.cells[6].querySelectorAll('button')].slice(0, 3).map(control => control.textContent).join(',') ===
+        initialRule.cells[6].querySelector('input[type="checkbox"][aria-label="Torrent Mode for <b>Device rule</b>"]') &&
+        [...initialRule.cells[7].querySelectorAll('button')].slice(0, 3).map(control => control.textContent).join(',') ===
             'Save,Edit,Cancel' && !bv('device-list').textContent.includes('Select'),
         'Device rows need an inline server selector and compact Save, Edit, Cancel actions.');
     initialRule.querySelector('[aria-label="Pin <b>Device rule</b>"]').click();
@@ -2950,19 +2951,19 @@ document.addEventListener('DOMContentLoaded', async () => {
         inlineServer.getBoundingClientRect().right <= window.innerWidth,
         'The inline device selector and actions must fit the mobile page.');
     const inlineRequestCount = requests.filter(request => request.action === 'assign').length;
-    assert(inlineServer.value === 'vpn1' && inlineLocal.cells[6].querySelector('[aria-label^="Save routing"]').disabled,
+    assert(inlineServer.value === 'vpn1' && inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').disabled,
         'The local inline selector must show the saved server without offering a no-op Save.');
     inlineServer.value = 'inline-vpn';
     inlineServer.dispatchEvent(new Event('change'));
-    assert(!inlineLocal.cells[6].querySelector('[aria-label^="Save routing"]').disabled &&
-        inlineLocal.cells[6].querySelector('[aria-label^="Save routing"]').classList.contains('btn-primary') &&
+    assert(!inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').disabled &&
+        inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').classList.contains('btn-primary') &&
         requests.filter(request => request.action === 'assign').length === inlineRequestCount,
         'Selecting a local server must stay a draft until Save.');
-    inlineLocal.cells[6].querySelector('[aria-label^="Edit "]').click();
+    inlineLocal.cells[7].querySelector('[aria-label^="Edit "]').click();
     assert(!bv('assignment').hidden && bv('profile').value === 'inline-vpn',
         'Edit must carry an unsaved inline server choice into the advanced rule form.');
     bv('close-assignment').click();
-    inlineLocal.cells[6].querySelector('[aria-label^="Cancel routing change"]').click();
+    inlineLocal.cells[7].querySelector('[aria-label^="Cancel routing change"]').click();
     assert(inlineServer.value === 'vpn1' && localSaved.profile === 'vpn1' &&
         requests.filter(request => request.action === 'assign').length === inlineRequestCount,
         'Cancel must restore the local server without changing the saved rule.');
@@ -2974,13 +2975,13 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(inlineLocal.querySelector('.bv-device-server').value === 'inline-vpn',
         'A dashboard refresh must keep an unsaved local server draft.');
     inlineAssignError = true;
-    inlineLocal.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     assert(localSaved.profile === 'vpn1' && inlineLocal.querySelector('.bv-device-server').value === 'inline-vpn' &&
-        !inlineLocal.cells[6].querySelector('[aria-label^="Save routing"]').disabled &&
+        !inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').disabled &&
         bv('message-detail').textContent.includes('could not be applied'),
         'A rejected inline Save must retain the draft and the original device rule for retry.');
-    inlineLocal.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     assert(localSaved.profile === 'inline-vpn' && requests.some(request => request.action === 'assign' &&
         request.data.id === 'device1' && request.data.profile === 'inline-vpn' && request.data.mode === 'full' &&
@@ -2990,21 +2991,35 @@ document.addEventListener('DOMContentLoaded', async () => {
         'Save must apply an existing local server without opening Edit or changing its routing protections.');
     inlineLocal = rowFor(bv('device-list'), 'lan/02:00:00:00:00:20');
     const localKill = inlineLocal.cells[5].querySelector('input[type="checkbox"]');
-    assert(localKill.checked && !localKill.disabled && inlineLocal.cells[6].querySelector('[aria-label^="Save routing"]').disabled,
+    assert(localKill.checked && !localKill.disabled && inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').disabled,
         'An editable local Kill Switch must show the saved state.');
     localKill.click();
-    assert(!inlineLocal.cells[6].querySelector('[aria-label^="Save routing"]').disabled,
+    assert(!inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').disabled,
         'Changing only a local Kill Switch must enable Save.');
-    inlineLocal.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     assert(localSaved.killSwitch === false && requests.some(request => request.action === 'assign' &&
         request.data.id === 'device1' && request.data.profile === 'inline-vpn' && request.data.killSwitch === false),
         'Saving a local Kill Switch change must retain the selected server.');
+    inlineLocal = rowFor(bv('device-list'), 'lan/02:00:00:00:00:20');
+    const localTorrent = inlineLocal.cells[6].querySelector('input[type="checkbox"]');
+    assert(!localTorrent.disabled && !localTorrent.checked,
+        'Torrent Mode must be available for a device with All traffic assigned to one server.');
+    localTorrent.click();
+    assert(inlineLocal.cells[5].querySelector('input').checked &&
+        inlineLocal.cells[5].querySelector('input').disabled,
+        'Torrent Mode must force the Kill Switch on before Save.');
+    inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').click();
+    await wait();
+    assert(localSaved.torrentMode === true && localSaved.killSwitch === true &&
+        requests.some(request => request.action === 'assign' && request.data.id === 'device1' &&
+            request.data.torrentMode === true && request.data.killSwitch === true && request.data.failure === 'block'),
+        'Saving Torrent Mode must enforce a fail-closed route.');
     const boundRow = rowFor(bv('device-list'), 'lan/02:00:00:00:00:31');
     const boundSelect = boundRow.querySelector('.bv-device-server');
     boundSelect.value = 'inline-vpn';
     boundSelect.dispatchEvent(new Event('change'));
-    boundRow.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    boundRow.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     assert(boundSaved.profile === 'inline-vpn' && requests.some(request => request.action === 'assign' &&
         request.data.id === 'mac-device' && request.data.profile === 'inline-vpn' &&
@@ -3015,7 +3030,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const newServer = newLocal.querySelector('.bv-device-server');
     newServer.value = 'inline-vpn';
     newServer.dispatchEvent(new Event('change'));
-    newLocal.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    newLocal.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     assert(requests.some(request => request.action === 'assign' && request.data.ip === '10.0.0.81' &&
         request.data.profile === 'inline-vpn' && request.data.mode === 'full' && !request.data.id) &&
@@ -3032,15 +3047,15 @@ document.addEventListener('DOMContentLoaded', async () => {
             inlinePeer.cells[2].textContent + '/' + inlinePeer.cells[5].querySelector('input[type="checkbox"]').checked +
             '/' + inlinePeer.cells[5].querySelector('input[type="checkbox"]').disabled);
     assert(peerServer.value === 'vpn1' && !peerServer.disabled &&
-        [...inlinePeer.cells[6].querySelectorAll('button')].map(control => control.textContent).includes('Cancel') &&
-        [...inlinePeer.cells[6].querySelectorAll('.bv-device-test-slot > button')]
+        [...inlinePeer.cells[7].querySelectorAll('button')].map(control => control.textContent).includes('Cancel') &&
+        [...inlinePeer.cells[7].querySelectorAll('.bv-device-test-slot > button')]
             .map(control => control.textContent).join(',') === 'Test' &&
-        [...inlinePeer.cells[6].querySelectorAll('.bv-device-edit-actions > button')].slice(-3)
+        [...inlinePeer.cells[7].querySelectorAll('.bv-device-edit-actions > button')].slice(-3)
             .map(control => control.textContent).join(',') === 'Save,Edit,Cancel',
         'A saved Tailscale peer must expose its current base server inline with Test on the left.');
     peerServer.value = 'inline-vpn';
     peerServer.dispatchEvent(new Event('change'));
-    inlinePeer.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    inlinePeer.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     inlinePeer = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104');
     assert(peerSaved.profile === 'inline-vpn' && requests.some(request => request.action === 'assign' &&
@@ -3049,7 +3064,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         inlinePeer.querySelector('.bv-device-server').value === 'inline-vpn',
         'Tailscale Save must switch the base server while retaining Base VPN + Multi-Path and its Kill Switch.');
     inlinePeer.cells[5].querySelector('input[type="checkbox"]').click();
-    inlinePeer.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    inlinePeer.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     inlinePeer = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104');
     assert(peerSaved.killSwitch === false && peerSaved.failure === 'wan' &&
@@ -3058,13 +3073,13 @@ document.addEventListener('DOMContentLoaded', async () => {
             request.data.mode === 'full_multi' && request.data.killSwitch === false && request.data.failure === 'wan'),
         'An inline Tailscale combined rule saves Kill Switch off and keeps the base server.');
     inlinePeer.cells[5].querySelector('input[type="checkbox"]').click();
-    inlinePeer.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    inlinePeer.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     const newPeer = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.105');
     const newPeerServer = newPeer.querySelector('.bv-device-server');
     newPeerServer.value = 'inline-vpn';
     newPeerServer.dispatchEvent(new Event('change'));
-    newPeer.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    newPeer.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     assert(requests.some(request => request.action === 'assign' && request.data.kind === 'tailnet' &&
         request.data.ip === '100.101.102.105' && request.data.interface === 'tailscale0' &&
@@ -3075,7 +3090,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const localNoRouteSelect = localNoRoute.querySelector('.bv-device-server');
     localNoRouteSelect.value = '__blankvpn_no_route__';
     localNoRouteSelect.dispatchEvent(new Event('change'));
-    localNoRoute.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    localNoRoute.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     assert(localSaved.mode === 'disabled' && localSaved.profile === '' && localSaved.killSwitch === false &&
         requests.some(request => request.action === 'assign' && request.data.id === 'device1' &&
@@ -3086,7 +3101,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     const peerNoRouteSelect = peerNoRoute.querySelector('.bv-device-server');
     peerNoRouteSelect.value = '__blankvpn_no_route__';
     peerNoRouteSelect.dispatchEvent(new Event('change'));
-    peerNoRoute.cells[6].querySelector('[aria-label^="Save routing"]').click();
+    peerNoRoute.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     assert(peerSaved.mode === 'multi' && peerSaved.profile === '' && peerSaved.killSwitch === false &&
         requests.some(request => request.action === 'assign' && request.data.id === 'tailnet1' &&
@@ -3099,6 +3114,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         .cells[5].querySelector('input[type="checkbox"]');
     assert(peerNoBaseKill.disabled && !peerNoBaseKill.checked,
         'A Tailscale Multi-Path device without a base server must disable Kill Switch inline.');
+    assert(rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104').cells[6]
+        .querySelector('input[type="checkbox"]').disabled,
+        'Multi-Path must gray out Torrent Mode on Tailscale as well as Local Network.');
     peerSaved.killSwitch = true;
     bv('refresh').click();
     await wait();

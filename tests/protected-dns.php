@@ -56,12 +56,27 @@ $makePlan = static fn (
 
 $combinedPort = Resolver::protectedCombinedPort($base);
 $protectedPort = Resolver::protectedPort($base);
+$torrentPort = Resolver::torrentPort($base);
 $protectedMulti = Resolver::PROTECTED_MULTI_PORT;
-$ports = [$base['dnsPort'], Resolver::combinedPort($base), $combinedPort, $protectedPort, $protectedMulti, $proxy['proxyDns']];
+$ports = [$base['dnsPort'], Resolver::combinedPort($base), $combinedPort, $protectedPort,
+    $torrentPort, $protectedMulti, $proxy['proxyDns']];
 checkDnsPlan(count(array_unique($ports)) === count($ports) &&
-    Resolver::allowedPort($combinedPort) && Resolver::allowedPort($protectedPort) && Resolver::allowedPort($protectedMulti) &&
+    Resolver::allowedPort($combinedPort) && Resolver::allowedPort($protectedPort) &&
+    Resolver::allowedPort($torrentPort) && Resolver::allowedPort($protectedMulti) &&
     Resolver::protectedPort([]) === 0 && Resolver::protectedCombinedPort([]) === 0,
     'Protected DNS listeners must use distinct valid ports.');
+
+$torrentSettings = array_replace($settings, ['coverage' => 'device']);
+$torrentAssignment = ['interface' => 'lan', 'ip' => '192.0.2.206', 'mode' => 'full',
+    'profile' => 'base', 'failure' => 'block', 'killSwitch' => '1', 'torrentMode' => '1'];
+$torrentPlan = $makePlan($torrentSettings, ['nas' => $torrentAssignment]);
+checkDnsPlan(isset($torrentPlan[$torrentPort]) &&
+    str_contains($torrentPlan[$torrentPort], "\nserver=10.64.0.1@10.64.0.9\n") &&
+    !str_contains($torrentPlan[$torrentPort], 'direct.example.org') &&
+    !str_contains($torrentPlan[$torrentPort], '9.9.9.9@192.0.2.9') &&
+    preg_match('/^min-port=([0-9]+)$/m', $torrentPlan[$torrentPort]) === 1 &&
+    str_contains($torrentPlan[$protectedPort], 'direct.example.org'),
+    'Torrent Mode has a dedicated protected DNS listener with no WAN Bypass upstream.');
 
 $wholeCombined = $makePlan($settings);
 checkDnsPlan(str_contains($wholeCombined[$combinedPort], "\nmin-port={$firstStart}\n") === false &&
