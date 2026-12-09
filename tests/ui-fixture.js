@@ -553,10 +553,30 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(requests.some(row => row.action === 'defaultConnection' && row.data.mode === 'full' &&
         row.data.profile === 'vpn1' && row.data.killSwitch === true),
         'Default Connection must save its selected base server and Kill Switch.');
+    bv('default-mode').value = 'multi';
+    bv('default-mode').dispatchEvent(new Event('input', {bubbles:true}));
+    bv('default-connection-form').requestSubmit();
+    await wait();
+    assert(reply.dashboard.settings.defaultMode === 'multi' && bv('default-mode').value === 'multi',
+        'A saved Multi-Path Default Connection must survive the router response.');
     bv('default-mode').value = 'disabled';
     bv('default-mode').dispatchEvent(new Event('input', {bubbles:true}));
     bv('default-connection-form').requestSubmit();
     await wait();
+    sectionButton('vpns').click();
+    bv('vpn-page-title').querySelector('[data-bv-choose-routing]').click();
+    assert(!bv('network-page').hidden, 'VPN Choose routing must open Local Network.');
+    sectionButton('proxies').click();
+    bv('proxies').querySelector('[data-bv-choose-routing]').click();
+    assert(!bv('network-page').hidden, 'Proxy Choose routing must open Local Network.');
+    bv('device-list').closest('table').querySelector('[data-bv-mode-help="torrent"]').click();
+    assert(bv('mode-help-dialog').open && bv('mode-help-detail').textContent.includes('Bypass and Multi-Path lists are ignored'),
+        'Torrent Mode help must explain that only the selected tunnel handles public traffic.');
+    bv('close-mode-help').click();
+    bv('device-list').closest('table').querySelector('[data-bv-mode-help="kill"]').click();
+    assert(bv('mode-help-dialog').open && bv('mode-help-detail').textContent.includes('cannot fall back'),
+        'Kill Switch help must explain its fail-closed behavior.');
+    bv('close-mode-help').click();
     sectionButton('vpns').click();
     assert(bv('system-page').contains(bv('appearance')) &&
         !document.querySelector('.bv-hero').contains(bv('appearance')) && bv('system-page').hidden,
@@ -574,7 +594,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'light', 'day theme did not apply');
     assert(!bv('tunnels').hidden && !bv('login-form').hidden && bv('register-form').hidden, 'login is not the starting page');
     assert(document.querySelector('[data-bv-section="vpns"]').textContent === 'VPN Login' &&
-        bv('vpn-page-title').textContent === 'VPN Service' &&
+        bv('vpn-page-title').textContent.trim() === 'VPN Service (Choose routing)' &&
         bv('provider').labels[0].classList.contains('sr-only') &&
         bv('vpn-page-title').closest('section').contains(bv('register-form')) &&
         bv('vpn-page-title').closest('section').contains(bv('provider-server-form')) &&
@@ -783,7 +803,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert([...bv('device-list').querySelector('[aria-label="Edit <b>Device rule</b>"]').closest('tr').querySelector('.bv-device-server').options]
         .some(option => option.value === savedGroup.id),
         'A saved group must be selectable for a local device routing rule.');
-    const expectedDeviceColumns = 'Device,Address,Availability,Server,Routing,Torrent Mode,Kill Switch,Actions';
+    const expectedDeviceColumns = 'Device,Address,Availability,Server,Routing,Torrent Mode,Kill Switch,Settings';
     for (const table of [bv('device-list'), bv('tailnet-device-list')]) {
         assert([...table.closest('table').tHead.rows[0].cells].map(column => column.textContent.trim().replace(/ [↑↓]$/, '')).join(',') ===
             expectedDeviceColumns, 'Local and Tailscale device tables must share the requested columns.');
@@ -802,7 +822,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             table.rows[0].cells[6].dataset.label === 'Kill Switch',
         'Local and Tailscale device columns must align with their settings.');
         if (window.innerWidth >= 768) {
-            for (const column of [5, 6]) {
+            for (const column of [2, 5, 6]) {
                 assert(getComputedStyle(table.closest('table').tHead.rows[0].cells[column]).textAlign === 'center' &&
                     getComputedStyle(table.rows[0].cells[column]).textAlign === 'center',
                 'Local and Tailscale checkbox headings must sit over their controls.');
@@ -1874,7 +1894,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         'A missing peer must be looked up by IPv4 when saving the chosen server.');
     const tailnetTable = bv('tailnet-device-list');
     const peerPing = tailnetTable.querySelector('[data-test-result="device:tailnet1"]').closest('td');
-    assert(peerPing.dataset.label === 'Actions' && peerPing.querySelector('[role="status"]').textContent === '' &&
+    assert(peerPing.dataset.label === 'Settings' && peerPing.querySelector('[role="status"]').textContent === '' &&
         [...peerPing.querySelectorAll('.bv-device-test-slot > button')].map(control => control.textContent).join(',') ===
             'Test' &&
         [...peerPing.querySelectorAll('.bv-device-edit-actions > button')].slice(-3).map(control => control.textContent).join(',') ===

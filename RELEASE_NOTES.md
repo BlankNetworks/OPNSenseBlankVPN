@@ -1,3 +1,10 @@
+## 0.8.163
+
+- Align Local and Tailscale device tables, center Availability over Online/Offline, and label the row controls **Settings**. Click the underlined **Torrent Mode** or **Kill Switch** heading for the routing behavior and bypass rules.
+- Add **Choose routing** beside VPN Service and Proxies to open Local Network directly.
+- On a fresh installation, preselect LAN while routing, Tor, and Tailscale routing remain off. Mullvad is the initial VPN service; China Rules, Youtube + (TV & Music), Apple, and Google remain the built-in Multi-Path lists. Saved Default Connection choices, including Multi-Path, are retained on upgrades and in signed backups.
+- UI behavior passed the four browser fixture widths. The new release has not yet had a router reboot or power-loss test.
+
 ## 0.8.162
 
 - Leave Test result cells empty until a VPN, proxy, or device test runs. The Test button remains visible without a dash beside it.

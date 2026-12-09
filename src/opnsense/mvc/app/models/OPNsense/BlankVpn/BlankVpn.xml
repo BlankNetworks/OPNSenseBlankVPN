@@ -10,7 +10,7 @@
         </tor>
         <settings>
             <enabled type="BooleanField"><Default>0</Default></enabled>
-            <interfaces type="TextField"/>
+            <interfaces type="TextField"><Default>lan</Default></interfaces>
             <coverage type="TextField"><Default>device</Default></coverage>
             <networkMode type="TextField"><Default>disabled</Default></networkMode>
             <networkProfile type="TextField"/>

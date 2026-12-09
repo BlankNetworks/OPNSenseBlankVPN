@@ -78,6 +78,10 @@ $withDefault['settings']['defaultProfile'] = $exit;
 $withDefault['settings']['defaultKillSwitch'] = '1';
 check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($withDefault, $key), JSON_THROW_ON_ERROR), $key)
     === $withDefault, 'Default Connection and its Kill Switch must survive a signed routing backup.');
+$withMultiDefault = $policy;
+$withMultiDefault['settings']['defaultMode'] = 'multi';
+check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($withMultiDefault, $key), JSON_THROW_ON_ERROR), $key)
+    === $withMultiDefault, 'Multi-Path Default Connection must survive a signed routing backup.');
 $withManagedEdits = $policy;
 $withManagedEdits['services'][] = [
     'id' => \OPNsense\BlankVpn\YouTubeRules::ID, 'name' => \OPNsense\BlankVpn\YouTubeRules::NAME,

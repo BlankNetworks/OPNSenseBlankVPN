@@ -742,17 +742,42 @@
     flex: none;
 }
 
+.blankvpn .bv-route-link,
+.blankvpn .bv-mode-help-link {
+    appearance: none;
+    border: 0;
+    padding: 0;
+    background: transparent;
+    color: var(--bv-accent);
+    font: inherit;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: .17em;
+    cursor: pointer;
+}
+
+.blankvpn .bv-route-link { font-size: .6em; vertical-align: middle; }
+.blankvpn .bv-mode-help-link { white-space: nowrap; }
+
 .blankvpn .bv-devices td {
     padding: .4rem .5rem;
     vertical-align: middle;
 }
 
-.blankvpn .bv-devices :is(th, td):nth-child(6),
-.blankvpn .bv-devices :is(th, td):nth-child(7) {
+.blankvpn .bv-devices :is(th, td):nth-child(3) {
     width: 7.5rem;
     text-align: center;
     white-space: nowrap;
 }
+
+.blankvpn .bv-devices :is(th, td):nth-child(6),
+.blankvpn .bv-devices :is(th, td):nth-child(7) {
+    width: 9rem;
+    text-align: center;
+    white-space: nowrap;
+}
+
+.blankvpn .bv-devices th:last-child { text-align: right; }
 
 .blankvpn .bv-devices tr.bv-offline-divider > td {
     border-top: 3px solid var(--bv-accent);
@@ -812,6 +837,7 @@
         border: 0;
     }
 
+    .blankvpn .bv-devices td:nth-child(3),
     .blankvpn .bv-devices td:nth-child(6),
     .blankvpn .bv-devices td:nth-child(7) {
         width: auto;

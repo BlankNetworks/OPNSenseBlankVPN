@@ -1431,7 +1431,7 @@
                 killCell.append(kill);
                 const actionsCell = row.insertCell();
                 actionsCell.setAttribute('role', 'cell');
-                actionsCell.dataset.label = 'Actions';
+                actionsCell.dataset.label = 'Settings';
                 const actions = document.createElement('div');
                 actions.className = 'bv-device-actions';
                 const testSlot = document.createElement('div');
@@ -2045,7 +2045,10 @@
             if (settings && !state.settingsDirty) {
                 const transit = list(settings.tailscaleInterfaces);
                 const ports = availablePorts().filter((port) => !transit.includes(port.id));
-                renderInterfaceChoices('managed', ports, list(settings.interfaces), 'No assigned LAN or VLAN interfaces.');
+                const selected = list(settings.interfaces);
+                const initialLan = selected.length === 0 && !settings.enabled && !settings.tailnetEnabled &&
+                    ports.some((port) => port.id === 'lan') ? ['lan'] : selected;
+                renderInterfaceChoices('managed', ports, initialLan, 'No assigned LAN or VLAN interfaces.');
                 renderInterfaceRules(ports, settings);
                 byId('smart-assigned').checked = settings.smartAssignedOnly === true;
                 byId('local').value = list(settings.localNetworks).join(', ');
@@ -4684,6 +4687,22 @@
         for (const button of root.querySelectorAll('[data-bv-section]')) {
             button.addEventListener('click', () => showSection(button.dataset.bvSection));
         }
+        for (const button of root.querySelectorAll('[data-bv-choose-routing]')) {
+            button.addEventListener('click', () => showSection('network'));
+        }
+        const modeHelp = {
+            torrent: ['Torrent Mode', 'For All traffic routes only. Public traffic and DNS use the selected tunnel. Bypass and Multi-Path lists are ignored, Kill Switch stays on, and public internet stops if the tunnel fails. Local network access remains.'],
+            kill: ['Kill Switch', 'If the selected VPN or proxy fails, public traffic cannot fall back to the local ISP. Explicit Bypass destinations may still use the ISP unless Torrent Mode is enabled. Local network access remains.']
+        };
+        for (const button of root.querySelectorAll('[data-bv-mode-help]')) {
+            button.addEventListener('click', () => {
+                const [title, detail] = modeHelp[button.dataset.bvModeHelp];
+                byId('mode-help-title').textContent = title;
+                byId('mode-help-detail').textContent = detail;
+                byId('mode-help-dialog').showModal();
+            });
+        }
+        byId('close-mode-help').addEventListener('click', () => byId('mode-help-dialog').close());
         byId('tor-host').addEventListener('change', () => {
             byId('tor-host-fields').hidden = !byId('tor-host').checked;
             byId('tor-host-status').textContent = '';
