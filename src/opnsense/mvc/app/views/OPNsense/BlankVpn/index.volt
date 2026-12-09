@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.165" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.165" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.166" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.166" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -898,8 +898,9 @@
                     <input type="checkbox" id="bv-device-kill" aria-describedby="bv-route-note" checked> Kill Switch
                 </label>
                 <label class="bv-check" id="bv-device-torrent-field">
-                    <input type="checkbox" id="bv-device-torrent" aria-describedby="bv-route-note"> Torrent Mode
+                    <input type="checkbox" id="bv-device-torrent" aria-describedby="bv-route-note bv-device-torrent-note"> Torrent Mode
                 </label>
+                <p id="bv-device-torrent-note" class="text-muted">IPv4 only. Public IPv6 is blocked; IPv6 torrent support is planned for a future update.</p>
                 <p id="bv-identity" class="text-muted"></p>
                 <p id="bv-route-note" class="text-muted"></p>
                 <div class="bv-actions">

@@ -570,7 +570,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('proxies').querySelector('[data-bv-choose-routing]').click();
     assert(!bv('network-page').hidden, 'Proxy Choose routing must open Local Network.');
     bv('device-list').closest('table').querySelector('[data-bv-mode-help="torrent"]').click();
-    assert(bv('mode-help-dialog').open && bv('mode-help-detail').textContent.includes('Bypass and Multi-Path lists are ignored'),
+    assert(bv('mode-help-dialog').open && bv('mode-help-detail').textContent.includes('Bypass and Multi-Path lists are ignored') &&
+        bv('mode-help-detail').textContent.includes('public IPv6 is blocked'),
         'Torrent Mode help must explain that only the selected tunnel handles public traffic.');
     bv('close-mode-help').click();
     bv('device-list').closest('table').querySelector('[data-bv-mode-help="kill"]').click();

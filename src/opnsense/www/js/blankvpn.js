@@ -3293,7 +3293,7 @@
                     : full ? 'The Kill Switch blocks internet for this device if its server goes offline.'
                         : 'If a Multi-Path server goes offline, its matching destinations are blocked.');
                 notes.push(torrent.checked
-                    ? 'Torrent Mode sends all public traffic and DNS through the selected tunnel. Bypass lists are ignored; if the tunnel fails, internet stops.'
+                    ? 'Torrent Mode routes IPv4 public traffic and DNS through the selected tunnel. Public IPv6 is blocked. Bypass lists are ignored; if the tunnel fails, internet stops.'
                     : 'Explicit Bypass destinations use direct internet even while the Kill Switch protects other traffic.');
             } else if (supportsKillSwitch) {
                 notes.push(combined
@@ -4700,7 +4700,7 @@
             button.addEventListener('click', () => showSection('network'));
         }
         const modeHelp = {
-            torrent: ['Torrent Mode', 'For All traffic routes only. Public traffic and DNS use the selected tunnel. Bypass and Multi-Path lists are ignored, Kill Switch stays on, and public internet stops if the tunnel fails. Local network access remains.'],
+            torrent: ['Torrent Mode', 'For All traffic routes only. Torrent Mode currently supports IPv4 only; public IPv6 is blocked. IPv6 torrent support is planned for a future update. IPv4 public traffic and DNS use the selected tunnel. Bypass and Multi-Path lists are ignored, Kill Switch stays on, and public internet stops if the tunnel fails. Local network access remains.'],
             kill: ['Kill Switch', 'If the selected VPN or proxy fails, public traffic cannot fall back to the local ISP. Explicit Bypass destinations may still use the ISP unless Torrent Mode is enabled. Local network access remains.']
         };
         for (const button of root.querySelectorAll('[data-bv-mode-help]')) {

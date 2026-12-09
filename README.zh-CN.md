@@ -2,6 +2,8 @@
 
 Blank VPN & Proxy 是 OPNsense 插件，可将指定设备或网站流量通过 WireGuard、OpenVPN、Tor 或代理服务器转发。管理页面使用现有的 OPNsense 账号登录；“Multi-Path Settings” 可以为不同目标选择不同出口。
 
+**Torrent Mode（种子模式）**目前仅支持 IPv4 种子流量。为本地或 Tailscale 设备选择“全部流量”和 VPN 或代理出口，再开启 Torrent Mode；公网 IPv6 会被阻止，未来更新计划支持 IPv6。此模式强制开启 Kill Switch，并忽略该设备的直连 Bypass 规则。使用前应在每台实际设备上验证 DNS、出口 IP 和隧道断开时的行为。
+
 Multi-Path 顶部固定显示 **China Rules**、**Youtube + (TV & Music)**、**Apple** 和 **Google**。China 和 YouTube 使用经过校验的仓库快照；Apple 和 Google 随软件包提供。四个固定清单提供 **Test**、**Edit**、**Download** 和 **Details**，China 与 YouTube 另有 **Update**。YouTube 包含原有域名与用户提供的 34,257 个 IP 网段。地址可能共用或过期，请在客户端验证实际路由。
 
 China Rules 和 YouTube 的仓库快照仍是基础清单；可通过 **Edit** 添加条目或排除下载清单中的准确条目。编辑会在 **Update**、重启和设置备份/恢复后保留。**Download** 导出实际生效的清单。每个固定清单最多添加 1,000 条、排除 1,000 条，每个输入栏最多 128 KiB。**Netflix 现为普通自定义清单**：升级时保留已有条目和出口，新安装不会自动创建。可直接编辑或删除，不再自动更新。

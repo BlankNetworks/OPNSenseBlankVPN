@@ -2,7 +2,7 @@
 
 Blank VPN & Proxy is an OPNsense plug-in that routes selected devices and services through WireGuard, OpenVPN gateways, Tor, or proxy servers. Choose an exit, assign it in Local Network or Tailscale Network, and use your existing OPNsense login to manage it. Multi-Path can send different destinations through different exits.
 
-For a device that must never use direct ISP Bypass destinations, choose **All traffic** to one saved server or group, then check **Torrent Mode** in Local Network or Tailscale Network and press **Save**. Torrent Mode forces Kill Switch on. It ignores Bypass lists, including China Rules, for only that device; those lists and every other device's rules remain unchanged. Public IPv4 and the device's router DNS use the selected tunnel, while internet-bound IPv6 is blocked when the route has no protected IPv6 exit. Local network access remains available. If the selected tunnel or all group members fail, internet traffic stops. Confirm your VPN provider permits BitTorrent, and verify the client with a harmless torrent IP test and an outage test before relying on the route.
+For a device that must never use direct ISP Bypass destinations, choose **All traffic** to one saved server or group, then check **Torrent Mode** in Local Network or Tailscale Network and press **Save**. Torrent Mode forces Kill Switch on. It ignores Bypass lists, including China Rules, for only that device; those lists and every other device's rules remain unchanged. Torrent Mode currently supports IPv4 torrent traffic only; public IPv6 is blocked, with IPv6 support planned for a future update. Public IPv4 and the device's router DNS use the selected tunnel. Local network access remains available. If the selected tunnel or all group members fail, internet traffic stops. Confirm your VPN provider permits BitTorrent, and verify each client with a harmless torrent IP test and an outage test before relying on the route.
 
 Multi-Path keeps **China Rules**, **Youtube + (TV & Music)**, **Apple**, and **Google** at the top. All four have **Test**, **Edit**, **Update**, **Download**, and **Details**. China and YouTube use checksum verified repository snapshots; Apple and Google have bundled defaults and can pull checksum verified base lists from `data/apple-rules/` and `data/google-rules/` in this repository. YouTube includes its previous domains and 34,257 user supplied public IP ranges. Streaming addresses may be shared or stale, so verify a device's actual route.
 
@@ -34,13 +34,13 @@ On a fresh install, **LAN** is preselected, **Default Connection** is Local ISP,
 
 ### Download packages directly
 
-Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.165) has the verified manual install commands. The SSH installer above makes this choice automatically.
+Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.166) has the verified manual install commands. The SSH installer above makes this choice automatically.
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
-| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-aarch64.pkg.sha256) |
-| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-26.1-aarch64.pkg.sha256) |
-| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.165/os-blank-vpn-0.8.165-25.7-aarch64.pkg.sha256) |
+| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.166/os-blank-vpn-0.8.166-25.7-aarch64.pkg.sha256) |
 
 ## Compatibility
 
@@ -80,10 +80,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.165** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.166** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.165.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.165/scripts/install.sh && sha256 -c 926857a9a0b9c47957d3899fde4bbdd48e5d74fbc3a7e76d29710dbf26b320fd /tmp/blankvpn-install-0.8.165.sh && sh /tmp/blankvpn-install-0.8.165.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.166.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.166/scripts/install.sh && sha256 -c 0f11f45c6f40fb08b7da44aa75267da05ec6399231c2f2575d7acf45eb67fb26 /tmp/blankvpn-install-0.8.166.sh && sh /tmp/blankvpn-install-0.8.166.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -92,7 +92,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.165 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.165), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.166 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.166), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 

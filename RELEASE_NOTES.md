@@ -1,3 +1,8 @@
+## 0.8.166
+
+- Label Torrent Mode as IPv4-only in the device editor and help. Public IPv6 is blocked; IPv6 torrent support is planned for a future update.
+- Clarify that the per-device policy applies to Local and Tailscale assignments. The live torrent, DNS, and outage checks were on one R86S NAS; other devices and iStoreOS hardware still need their own client checks.
+
 ## 0.8.165
 
 - Show a concise status for a saved two-MAC device: the selected server remains in Server, while Routing reports whether its tunnel is active. The Torrent Mode and Kill Switch columns retain their own controls.
