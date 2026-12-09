@@ -1,3 +1,10 @@
+## 0.8.158
+
+- Keep China Rules, Youtube + (TV & Music), Apple, and Google in that order as editable built-in Multi-Path lists. Preserve existing Apple and Google exit selections during upgrade.
+- Remove generic Apple destinations from the hosted China snapshot while retaining `apple.cn`, `apple.com.cn`, and `icloud.com.cn`. Include the requested Apple domains and IPv6 ranges in the Apple default.
+- Add downloadable British Streaming, Netflix, and USA Streaming custom list files to the repository.
+- Retry Tor's exit check through a fresh isolated circuit when the first check stalls, and restart an enabled Tor service if maintenance finds it stopped.
+
 ## 0.8.157
 
 - Keep explicit destination Bypass active with Kill Switch enabled. Only matching destinations use the ISP; other public traffic remains on the selected route or is blocked when it fails.
