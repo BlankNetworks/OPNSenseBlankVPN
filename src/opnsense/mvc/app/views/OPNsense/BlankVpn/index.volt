@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.163" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.163" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.164" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.164" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -800,7 +800,7 @@
                             <th scope="col" role="columnheader">Routing</th>
                             <th scope="col" role="columnheader"><button type="button" class="bv-mode-help-link" data-bv-mode-help="torrent">Torrent Mode</button></th>
                             <th scope="col" role="columnheader"><button type="button" class="bv-mode-help-link" data-bv-mode-help="kill">Kill Switch</button></th>
-                            <th scope="col" role="columnheader">Settings</th>
+                            <th scope="col" role="columnheader"><span class="bv-device-settings-head"><span>Settings</span></span></th>
                         </tr>
                     </thead>
                     <tbody id="bv-device-list" role="rowgroup"></tbody>
@@ -816,7 +816,7 @@
                     <table class="table bv-table bv-devices" role="table">
                         <thead><tr><th scope="col"><button type="button" class="bv-sort-heading" data-bv-device-sort="name">Device</button></th><th scope="col" aria-sort="ascending"><button type="button" class="bv-sort-heading" data-bv-device-sort="address">Address ↑</button></th><th scope="col">Availability</th>
                             <th scope="col">Server</th><th scope="col">Routing</th><th scope="col"><button type="button" class="bv-mode-help-link" data-bv-mode-help="torrent">Torrent Mode</button></th><th scope="col"><button type="button" class="bv-mode-help-link" data-bv-mode-help="kill">Kill Switch</button></th>
-                            <th scope="col">Settings</th></tr></thead>
+                            <th scope="col"><span class="bv-device-settings-head"><span>Settings</span></span></th></tr></thead>
                         <tbody id="bv-tailnet-device-list" role="rowgroup"></tbody>
                     </table>
                 </div>

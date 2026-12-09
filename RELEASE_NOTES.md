@@ -1,3 +1,9 @@
+## 0.8.164
+
+- Give Local and Tailscale device tables the same column widths and center **Settings** over **Save, Edit, Cancel**. Keep Test and other secondary actions in the space to the left. Remove the redundant LAN interface name from each Local address cell.
+- For a saved two-MAC device with a confirmed protected address, omit the generic DHCP conflict prompt when only its two approved MACs claim that address. A third device or mismatched address still shows a specific DHCP conflict warning. No route or DHCP reservation is changed by this update.
+- On the R86S, NAS `10.0.0.206` had an active protected PF pass and Kill Switch block, with the saved two-MAC rule and primary DHCP reservation. The earlier prompt was caused by the approved pair appearing as two address claims in device discovery. No user DHCP action was required for that observed state.
+
 ## 0.8.163
 
 - Align Local and Tailscale device tables, center Availability over Online/Offline, and label the row controls **Settings**. Click the underlined **Torrent Mode** or **Kill Switch** heading for the routing behavior and bypass rules.

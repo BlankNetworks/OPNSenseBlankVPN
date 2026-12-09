@@ -706,29 +706,28 @@
 }
 
 .blankvpn .bv-device-actions {
-    display: flex;
-    flex-wrap: nowrap;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 10.5rem;
     align-items: center;
     width: 100%;
     max-width: 100%;
-    overflow-x: auto;
     white-space: nowrap;
 }
 
 .blankvpn .bv-device-test-slot {
     display: flex;
-    flex: 1 1 6.5rem;
-    min-width: 4rem;
+    min-width: 0;
     align-items: center;
     gap: .25rem;
+    overflow: hidden;
 }
 
 .blankvpn .bv-device-edit-actions {
     display: flex;
-    flex: none;
     align-items: center;
+    justify-content: center;
     gap: .25rem;
-    margin-left: auto;
+    width: 10.5rem;
 }
 
 .blankvpn .bv-device-test-slot > .btn,
@@ -764,20 +763,39 @@
     vertical-align: middle;
 }
 
+.blankvpn .bv-devices {
+    min-width: 72rem;
+    table-layout: fixed;
+}
+
+.blankvpn .bv-devices :is(th, td):nth-child(1) { width: 12%; }
+.blankvpn .bv-devices :is(th, td):nth-child(2) { width: 10%; }
 .blankvpn .bv-devices :is(th, td):nth-child(3) {
-    width: 7.5rem;
+    width: 8%;
     text-align: center;
     white-space: nowrap;
 }
+.blankvpn .bv-devices :is(th, td):nth-child(4) { width: 16%; }
+.blankvpn .bv-devices :is(th, td):nth-child(5) { width: 17%; }
 
 .blankvpn .bv-devices :is(th, td):nth-child(6),
 .blankvpn .bv-devices :is(th, td):nth-child(7) {
-    width: 9rem;
+    width: 9%;
     text-align: center;
     white-space: nowrap;
 }
 
-.blankvpn .bv-devices th:last-child { text-align: right; }
+.blankvpn .bv-devices :is(th, td):nth-child(8) { width: 19%; }
+.blankvpn .bv-device-settings-head {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 10.5rem;
+}
+.blankvpn .bv-device-settings-head > span { grid-column: 2; text-align: center; }
+.blankvpn .bv-devices td:first-child small {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
 
 .blankvpn .bv-devices tr.bv-offline-divider > td {
     border-top: 3px solid var(--bv-accent);
@@ -835,7 +853,10 @@
     .blankvpn .bv-devices td {
         padding: .23rem .1rem;
         border: 0;
+        width: 100% !important;
     }
+
+    .blankvpn .bv-devices { min-width: 0; table-layout: auto; }
 
     .blankvpn .bv-devices td:nth-child(3),
     .blankvpn .bv-devices td:nth-child(6),

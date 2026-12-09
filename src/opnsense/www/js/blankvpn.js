@@ -1216,6 +1216,14 @@
                 const networkRoute = networkApplies ? policy.networkRouting?.[interfaceId] : null;
                 const waitingForAddress = bindMac && !effectiveIp;
                 const staleReservation = !!(observedIp && device?.reservationIpv4 && device.reservationIpv4 !== observedIp);
+                const pairedAddress = !tailnet && assignment?.alternateMac && assignment.effectiveIp === ip &&
+                    memberDevices.length === 2 && state.devices.filter((item) =>
+                        item.interface === interfaceId && item.ipv4 === ip).length === 2 &&
+                    memberDevices.every((item) => [assignment.mac, assignment.alternateMac]
+                        .some((mac) => mac.toLowerCase() === item.mac?.toLowerCase()) &&
+                        item.ipv4 === ip && item.interface === interfaceId &&
+                        (!item.ipv4Addresses || item.ipv4Addresses.every((address) => address === ip)) &&
+                        (!item.reservationIpv4 || item.reservationIpv4 === ip));
                 let status;
                 if (networkRoute?.outage) {
                     status = networkRouteStatus(networkRoute, policy.networkMode);
@@ -1244,7 +1252,7 @@
                     status = tailnet ? 'Exit node setup needed' : 'Interface outside coverage';
                 } else if (tailnet && !wholeTailnet) {
                     status = 'No VPN or Proxy · local ISP';
-                } else if (!tailnet && device?.addressConflict) {
+                } else if (!tailnet && device?.addressConflict && !pairedAddress) {
                     status = 'DHCP address conflict';
                 } else if (defaultApplies) {
                     status = 'Default Connection';
@@ -1260,6 +1268,7 @@
                 const identity = [assignment?.mac || device?.mac, assignment?.alternateMac || '',
                     device?.arpConfirmed === false ? 'DHCP lease' : ''];
                 const deviceCell = cell(row, name, 'Device', tailnet ? 'Tailscale' : identity.filter(Boolean).join(' · '));
+                if (!tailnet) deviceCell.title = identity.filter(Boolean).join(' · ');
                 setOfflineBadge(deviceCell, offline, tailnet);
                 if (state.canManage) {
                     const pinned = state.devicePins.has(row.dataset.deviceKey);
@@ -1308,9 +1317,7 @@
                     addAddressDetail('DHCP reservation', reservationIp !== assignment.ip ? reservationIp : '');
                     addAddressDetail('Saved IP', assignment.ip);
                 }
-                cell(row, addresses[0], 'Address', [
-                    ...(!tailnet && interfaceId ? [networkName(interfaceId)] : []), ...addressDetail
-                ].join(' · '));
+                cell(row, addresses[0], 'Address', addressDetail.join(' · '));
                 cell(row, online ? 'Online' : offline ? 'Offline' : 'Unknown', 'Availability');
                 const discovered = device ? {
                     ip: waitingForAddress ? assignment.ip : ip, reserveAddress, effectiveIp,
@@ -1370,8 +1377,8 @@
                 }
                 if (staleReservation) {
                     statusDetail.push('DHCP reservation is ' + device.reservationIpv4 + '. Update it to match the current address.');
-                } else if (!tailnet && device?.addressConflict) {
-                    statusDetail.push('Check the device’s DHCP lease and reservation in OPNsense.');
+                } else if (!tailnet && device?.addressConflict && !pairedAddress) {
+                    statusDetail.push('Another device or DHCP lease claims this IP. Review OPNsense DHCP leases and reservations.');
                 }
                 if (!networkDraft && !paused && assignment?.killSwitch) {
                     statusDetail.push(blocked ? 'Kill Switch blocking internet' : 'Kill Switch on');
@@ -1558,8 +1565,8 @@
                         editActions.append(button('Edit', editIndividual, 'Edit ' + name));
                     }
                     editActions.append(cancel);
-                    if (tailnetToggle) editActions.prepend(tailnetToggle);
-                    if (extraAction) editActions.prepend(extraAction);
+                    if (tailnetToggle) testSlot.prepend(tailnetToggle);
+                    if (extraAction) testSlot.prepend(extraAction);
                 }
             }
             if (!body.rows.length) {

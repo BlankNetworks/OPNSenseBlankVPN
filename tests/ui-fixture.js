@@ -808,6 +808,25 @@ document.addEventListener('DOMContentLoaded', async () => {
         assert([...table.closest('table').tHead.rows[0].cells].map(column => column.textContent.trim().replace(/ [↑↓]$/, '')).join(',') ===
             expectedDeviceColumns, 'Local and Tailscale device tables must share the requested columns.');
     }
+    if (window.innerWidth >= 768) {
+        const tables = [bv('device-list'), bv('tailnet-device-list')].map(body => body.closest('table'));
+        const widths = (table) => [...table.tHead.rows[0].cells].map(cell => cell.getBoundingClientRect().width);
+        const alignment = (table) => {
+            const heading = table.tHead.rows[0].cells[7].querySelector('.bv-device-settings-head > span').getBoundingClientRect();
+            const controls = table.tBodies[0].querySelector('.bv-device-edit-actions').getBoundingClientRect();
+            return (heading.left + heading.right) / 2 - (controls.left + controls.right) / 2;
+        };
+        const localWidths = widths(tables[0]);
+        assert(Math.abs(alignment(tables[0])) < 4, 'Local Settings alignment delta: ' + alignment(tables[0]));
+        sectionButton('tailscale').click();
+        const tailWidths = widths(tables[1]);
+        assert(Math.abs(alignment(tables[1])) < 4, 'Tailscale Settings alignment delta: ' + alignment(tables[1]));
+        for (let column = 0; column < 8; column++) {
+            assert(Math.abs(localWidths[column] - tailWidths[column]) < 1,
+            'Local and Tailscale device columns must use the same widths.');
+        }
+        sectionButton('network').click();
+    }
     const initialRule = bv('device-list').querySelector('[aria-label="Edit <b>Device rule</b>"]').closest('tr');
     for (const table of [bv('device-list'), bv('tailnet-device-list')]) {
         const choices = [...table.querySelector('.bv-device-server').options];
@@ -3192,15 +3211,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('close-assignment').click();
     reply.dashboard.assignments.push({id:'nas-pair', kind:'lan', interface:'lan', mac:nasPrimary,
         alternateMac:nasSecondary, ip:'10.0.0.90', label:'NAS', mode:'full', profile:'vpn1',
-        failure:'block', killSwitch:true, bindMac:true, onDemand:true});
+        effectiveIp:'10.0.0.90', failure:'block', killSwitch:true, bindMac:true, onDemand:true});
     bv('routing-scope').value = 'local';
     bv('routing-scope').dispatchEvent(new Event('change'));
     bv('refresh').click();
     await wait();
-    const nasRows = [...bv('device-list').rows].filter(row => row.textContent.includes('NAS'));
+    let nasRows = [...bv('device-list').rows].filter(row => row.textContent.includes('NAS'));
     assert(nasRows.length === 1 && nasRows[0].textContent.includes(nasPrimary) &&
         nasRows[0].textContent.includes(nasSecondary),
         'Two saved NAS MAC addresses at one IP must display as one routable device.');
+    assert(!nasRows[0].textContent.includes('Review OPNsense DHCP leases'),
+        'An approved two-MAC NAS with an active binding must not ask for DHCP changes.');
+    reply.dashboard.devices.push({ipv4:'10.0.0.90', ipv4Addresses:['10.0.0.90'],
+        mac:'02:00:00:00:00:92', interface:'lan', name:'Other device', stable:false,
+        online:true, addressConflict:true, sources:['ARP'], canUseInterface:true});
+    bv('refresh').click();
+    await wait();
+    assert([...bv('device-list').rows].find(row => row.textContent.includes('NAS'))
+        .textContent.includes('Review OPNsense DHCP leases'),
+        'A third device claiming the NAS address must still display the DHCP conflict.');
+    reply.dashboard.devices.pop();
+    bv('refresh').click();
+    await wait();
+    nasRows = [...bv('device-list').rows].filter(row => row.textContent.includes('NAS'));
     const primaryPort = reply.dashboard.devices.find(device => device.mac === nasPrimary);
     const secondaryPort = reply.dashboard.devices.find(device => device.mac === nasSecondary);
     primaryPort.online = false;
