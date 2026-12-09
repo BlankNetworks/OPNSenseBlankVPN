@@ -17,6 +17,11 @@ final class GoogleRules
 
     public static function destinations(): array
     {
+        return RepositoryRules::destinations('google', self::bundled());
+    }
+
+    private static function bundled(): array
+    {
         static $destinations = null;
         if ($destinations !== null) {
             return $destinations;
@@ -35,7 +40,7 @@ final class GoogleRules
 
     public static function digest(): string
     {
-        return self::FILE_SHA256;
+        return hash('sha256', implode("\n", self::destinations()));
     }
 
     public static function service(array $row): array
@@ -50,15 +55,17 @@ final class GoogleRules
 
     public static function status(): array
     {
-        $destinations = self::destinations();
-        $ipv4 = $ipv6 = 0;
-        foreach ($destinations as $entry) {
-            if (str_contains($entry, '/')) {
-                str_contains($entry, ':') ? $ipv6++ : $ipv4++;
-            }
-        }
-        return ['available' => true, 'domains' => count($destinations) - $ipv4 - $ipv6,
-            'ipv4' => $ipv4, 'ipv6' => $ipv6, 'sha256' => self::digest()];
+        return RepositoryRules::status('google', self::bundled());
+    }
+
+    public static function update(?callable $validate = null): array
+    {
+        return RepositoryRules::update('google', 1000, $validate);
+    }
+
+    public static function restore(?array $status): void
+    {
+        RepositoryRules::restore('google', $status);
     }
 
     public static function ensureList(BlankVpn $model): bool

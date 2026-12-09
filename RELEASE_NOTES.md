@@ -1,3 +1,8 @@
+## 0.8.159
+
+- Show the router's WAN public IP beside the dashboard title. If it cannot be verified, show the router's local LAN IP instead. The WAN lookup is bounded and does not delay saved settings or routing controls.
+- Add Update buttons to the Apple and Google built-in Multi-Path lists. Each pulls a checksum-verified base list from this repository while preserving selected routes, additions, and exclusions.
+
 ## 0.8.158
 
 - Keep China Rules, Youtube + (TV & Music), Apple, and Google in that order as editable built-in Multi-Path lists. Preserve existing Apple and Google exit selections during upgrade.

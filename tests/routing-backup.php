@@ -11,6 +11,7 @@ require $source . 'Policy.php';
 require $source . 'DeviceIdentity.php';
 require $source . 'ChinaRules.php';
 require $source . 'YouTubeRules.php';
+require $source . 'RepositoryRules.php';
 require $source . 'AppleRules.php';
 require $source . 'GoogleRules.php';
 require $source . 'NetflixRules.php';

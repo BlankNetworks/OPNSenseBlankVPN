@@ -26,12 +26,12 @@ final class AppleRules
 
     public static function destinations(): array
     {
-        return self::DESTINATIONS;
+        return RepositoryRules::destinations('apple', self::DESTINATIONS);
     }
 
     public static function digest(): string
     {
-        return hash('sha256', implode("\n", self::DESTINATIONS));
+        return hash('sha256', implode("\n", self::destinations()));
     }
 
     public static function service(array $row): array
@@ -39,14 +39,23 @@ final class AppleRules
         return [
             'id' => self::ID, 'name' => self::NAME, 'profile' => $row['profile'] ?? '',
             'domains' => ($row['profile'] ?? '') !== '' ? self::destinations() : [],
-            'scope' => 'both', 'managed' => true, 'entryCount' => count(self::DESTINATIONS),
+            'scope' => 'both', 'managed' => true, 'entryCount' => count(self::destinations()),
         ];
     }
 
     public static function status(): array
     {
-        return ['available' => true, 'domains' => count(self::DESTINATIONS) - 4,
-            'ipv4' => 1, 'ipv6' => 3, 'sha256' => self::digest()];
+        return RepositoryRules::status('apple', self::DESTINATIONS);
+    }
+
+    public static function update(?callable $validate = null): array
+    {
+        return RepositoryRules::update('apple', 20, $validate);
+    }
+
+    public static function restore(?array $status): void
+    {
+        RepositoryRules::restore('apple', $status);
     }
 
     public static function ensureList(BlankVpn $model): bool
@@ -66,7 +75,7 @@ final class AppleRules
             }
             $profile = (string)$candidate->profile;
             $existing = SmartRouting::storedDestinations((string)$candidate->domains);
-            $include = array_values(array_diff($existing, self::DESTINATIONS));
+            $include = array_values(array_diff($existing, self::destinations()));
             if (count($include) > 1000 || strlen(implode(',', $include)) > 131072) {
                 throw new DomainException('The existing Apple list is too large to migrate automatically.');
             }

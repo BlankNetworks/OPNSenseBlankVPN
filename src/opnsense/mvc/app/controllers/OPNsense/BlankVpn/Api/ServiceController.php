@@ -33,14 +33,56 @@ use OPNsense\BlankVpn\ProxyCores;
 use OPNsense\BlankVpn\ProxyImport;
 use OPNsense\BlankVpn\ProxyRuntime;
 use OPNsense\BlankVpn\Resolver;
+use OPNsense\BlankVpn\RepositoryRules;
 use OPNsense\BlankVpn\SmartRouting;
 use OPNsense\BlankVpn\TorService;
 use OPNsense\BlankVpn\VpnProviders;
 use OPNsense\BlankVpn\WireGuard;
+use OPNsense\BlankVpn\WanEgress;
 
 class ServiceController extends ApiControllerBase
 {
     private const MULLVAD_SESSION = 'blankvpn_mullvad_login';
+
+    public function routerAddressAction()
+    {
+        return $this->respond(static function (): array {
+            $local = Resolver::dashboardAddresses()['lan'];
+            $address = '';
+            $wan = WanEgress::gateways()['inet'] ?? null;
+            if (is_array($wan)) {
+                $wanAddress = (string)($wan['address'] ?? '');
+                if (filter_var($wanAddress, FILTER_VALIDATE_IP,
+                    FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                    $address = $wanAddress;
+                } elseif (function_exists('curl_init') && !empty($wan['interface'])) {
+                    $curl = curl_init('https://api.ipify.org');
+                    if ($curl !== false) {
+                        curl_setopt_array($curl, [
+                            CURLOPT_RETURNTRANSFER => true,
+                            CURLOPT_INTERFACE => $wan['interface'],
+                            CURLOPT_CONNECTTIMEOUT_MS => 1200,
+                            CURLOPT_TIMEOUT_MS => 2500,
+                            CURLOPT_FOLLOWLOCATION => false,
+                            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+                            CURLOPT_PROXY => '',
+                        ]);
+                        $result = curl_exec($curl);
+                        if (curl_getinfo($curl, CURLINFO_RESPONSE_CODE) === 200 && is_string($result)) {
+                            $candidate = trim($result);
+                            if (filter_var($candidate, FILTER_VALIDATE_IP,
+                                FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                                $address = $candidate;
+                            }
+                        }
+                        curl_close($curl);
+                    }
+                }
+            }
+            return ['address' => $address !== '' ? $address : $local,
+                'scope' => $address !== '' ? 'public' : 'local'];
+        });
+    }
 
     public function setDevicePinsAction()
     {
@@ -2888,6 +2930,44 @@ class ServiceController extends ApiControllerBase
         return $this->respond(static function () {
             throw new \DomainException('Netflix is now a custom list. Use Edit to change its entries.');
         }, true, true);
+    }
+
+    public function updateAppleRulesAction()
+    {
+        return $this->updateRepositoryRules('apple');
+    }
+
+    public function updateGoogleRulesAction()
+    {
+        return $this->updateRepositoryRules('google');
+    }
+
+    private function updateRepositoryRules(string $kind): array
+    {
+        return $this->respond(fn () => Operations::exclusive(function () use ($kind): array {
+            $id = $kind === 'apple' ? AppleRules::ID : GoogleRules::ID;
+            $previous = RepositoryRules::saved($kind);
+            $status = $kind === 'apple'
+                ? AppleRules::update(static fn (array $entries) => self::validateManagedOverlap(new BlankVpn(), AppleRules::ID, $entries))
+                : GoogleRules::update(static fn (array $entries) => self::validateManagedOverlap(new BlankVpn(), GoogleRules::ID, $entries));
+            try {
+                return Operations::change(function (BlankVpn $model) use ($id, $kind, $status): array {
+                    $service = SmartRouting::services($model)[$id] ?? null;
+                    $settings = Policy::effectiveRouting($model);
+                    if ($service !== null && $service['profile'] !== '') {
+                        self::validateManagedOverlap($model, $id,
+                            $kind === 'apple' ? AppleRules::destinations() : GoogleRules::destinations());
+                    }
+                    $applied = $service === null || $service['profile'] === '' || $service['domains'] === []
+                        ? ['reload' => false] : $this->serviceChange($model, $settings, [$service]);
+                    return $applied + [$kind . 'Rules' => $status];
+                });
+            } catch (\Throwable $error) {
+                RepositoryRules::restore($kind, $previous);
+                Operations::change(static fn (BlankVpn $model): array => ['reload' => true]);
+                throw $error;
+            }
+        }), true, true);
     }
 
     public function setChinaMatcherAction()

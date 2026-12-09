@@ -111,6 +111,7 @@ window.jQuery.ajax = async (request) => {
     const data = request.data ? JSON.parse(request.data) : null;
     requests.push({controller, action, method:request.method, data});
     if (action === 'dashboard' && dashboardFailure) return dashboardFailure;
+    if (action === 'routerAddress') return {ok:true, address:'198.51.100.42', scope:'public'};
     if (action === 'dashboard' && holdServiceDashboard) {
         await new Promise(resolve => { holdServiceDashboard.resume = resolve; });
         holdServiceDashboard = null;
@@ -527,6 +528,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(bv('dashboard-status').hidden && !bv('tunnels').hidden && !bv('tunnels').inert,
         'Retry must restore the selected page after a successful configuration read.');
+    assert(bv('router-address').textContent === '(198.51.100.42)' &&
+        bv('router-address').title === 'Router WAN public IP',
+        'The dashboard title must show the router public IP when it is available.');
     dashboardFailure = {ok:true};
     window.blankvpnAvailabilityTick();
     await wait();
