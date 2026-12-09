@@ -1217,8 +1217,8 @@
                 const waitingForAddress = bindMac && !effectiveIp;
                 const staleReservation = !!(observedIp && device?.reservationIpv4 && device.reservationIpv4 !== observedIp);
                 const pairedAddress = !tailnet && assignment?.alternateMac && assignment.effectiveIp === ip &&
-                    memberDevices.length === 2 && state.devices.filter((item) =>
-                        item.interface === interfaceId && item.ipv4 === ip).length === 2 &&
+                    reservationIp === ip && memberDevices.length >= 1 && memberDevices.length <= 2 &&
+                    state.devices.filter((item) => item.interface === interfaceId && item.ipv4 === ip).length === memberDevices.length &&
                     memberDevices.every((item) => [assignment.mac, assignment.alternateMac]
                         .some((mac) => mac.toLowerCase() === item.mac?.toLowerCase()) &&
                         item.ipv4 === ip && item.interface === interfaceId &&
@@ -1328,9 +1328,9 @@
                 } : null;
                 const keepReady = assignment && (tailnet || assignment.mode === 'full_multi');
                 const onDemand = assignment?.mode === 'full' && assignment.onDemand !== false && !keepReady;
-                const ruleDetail = [assignment?.profile ? profileName(assignment.profile) : '',
+                const ruleDetail = pairedAddress ? [] : [assignment?.profile ? profileName(assignment.profile) : '',
                     onDemand ? 'On Demand' : keepReady && usesBaseServer(assignment.mode) ? 'Always on' : ''];
-                if (bindMac) {
+                if (bindMac && !pairedAddress) {
                     ruleDetail.push('Follows MAC address');
                 }
                 const networkRule = networkApplies && canUseInterface;
@@ -1378,15 +1378,17 @@
                 if (staleReservation) {
                     statusDetail.push('DHCP reservation is ' + device.reservationIpv4 + '. Update it to match the current address.');
                 } else if (!tailnet && device?.addressConflict && !pairedAddress) {
-                    statusDetail.push('Another device or DHCP lease claims this IP. Review OPNsense DHCP leases and reservations.');
+                    statusDetail.push('IP conflict');
                 }
-                if (!networkDraft && !paused && assignment?.killSwitch) {
+                if (!networkDraft && !paused && assignment?.killSwitch && (!pairedAddress || blocked)) {
                     statusDetail.push(blocked ? 'Kill Switch blocking internet' : 'Kill Switch on');
                 }
                 if (!networkDraft && !tailnet && unboundInterfaces.includes(interfaceId)) {
                     statusDetail.push('Internet is blocked on this interface until the protected device has a confirmed IPv4 address.');
                 }
-                cell(row, rule, 'Routing', [ruleNote, status, ...statusDetail].filter(Boolean).join(' · '));
+                const displayedStatus = pairedAddress && status === profileName(assignment.profile)
+                    ? 'Tunnel active' : status;
+                cell(row, rule, 'Routing', [ruleNote, displayedStatus, ...statusDetail].filter(Boolean).join(' · '));
                 const torrentCell = row.insertCell();
                 torrentCell.setAttribute('role', 'cell');
                 torrentCell.dataset.label = 'Torrent Mode';

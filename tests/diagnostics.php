@@ -141,6 +141,7 @@ namespace {
         ],
         'hostwatch dump_full' => ['source' => 'discovery', 'rows' => [
             ['igc0', '02:00:00:00:00:01', '192.168.10.5', '', '', gmdate('Y-m-d\TH:i:s\Z', $now - 10)],
+            ['igc0', '02:00:00:00:00:99', '192.168.10.5', '', '', gmdate('Y-m-d\TH:i:s\Z', $now - 10)],
             ['igc0', '02:00:00:00:00:12', '192.168.10.25', '', '', gmdate('Y-m-d\TH:i:s\Z', $now - 4000)],
         ]],
         'kea list leases4' => ['records' => [
@@ -205,7 +206,8 @@ namespace {
     check($desktop['name'] === 'reserved-host', 'Reservation hostname');
     check($devices['lan-020000000009']['addressConflict'] && !$devices['lan-020000000009']['stable'],
         'A live IP conflicting with another MAC’s reservation cannot be assigned automatically.');
-    check(!isset($devices['lan-020000000002']) && !isset($devices['lan-020000000012']) && !isset($devices['lan-020000000013']),
+    check(!isset($devices['lan-020000000002']) && !isset($devices['lan-020000000012']) &&
+        !isset($devices['lan-020000000013']) && !isset($devices['lan-020000000099']),
         'Hide reservation-only, historical and expired neighbors.');
     check($devices['lan-020000000004']['ipv4'] === '192.168.10.8' && !$devices['lan-020000000004']['arpConfirmed'] &&
         !$devices['lan-020000000004']['stable'] && !$devices['opt1-020000000015']['arpConfirmed'] &&

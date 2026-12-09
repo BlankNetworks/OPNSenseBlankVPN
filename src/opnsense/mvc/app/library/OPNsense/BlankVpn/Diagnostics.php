@@ -996,7 +996,11 @@ final class Diagnostics
             if ($name !== null && ($device['name'] === null || !empty($record['reserved']))) {
                 $device['name'] = $name;
             }
-            if (!empty($record['current']) || !empty($record['reserved'])) {
+            // Hostwatch can see a second port of the same device without an ARP
+            // entry or lease. Only a current neighbor, lease, or reservation
+            // establishes a competing address claim.
+            if (!empty($record['reserved']) ||
+                (!empty($record['current']) && $record['source'] !== 'Hostwatch')) {
                 $claims[$record['ip']][$id] = true;
             }
             unset($device);

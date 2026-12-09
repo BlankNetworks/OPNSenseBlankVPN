@@ -1,3 +1,9 @@
+## 0.8.165
+
+- Show a concise status for a saved two-MAC device: the selected server remains in Server, while Routing reports whether its tunnel is active. The Torrent Mode and Kill Switch columns retain their own controls.
+- Do not treat a Hostwatch-only sighting of a second MAC as a competing DHCP or ARP claim. Keep real address conflicts visible.
+- Record the ten-minute NAS Torrent Mode WAN, tunnel, and LAN capture in the validation log.
+
 ## 0.8.164
 
 - Give Local and Tailscale device tables the same column widths and center **Settings** over **Save, Edit, Cancel**. Keep Test and other secondary actions in the space to the left. Remove the redundant LAN interface name from each Local address cell.

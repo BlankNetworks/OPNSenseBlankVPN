@@ -3209,9 +3209,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('alternate-mac').value === nasSecondary && bv('device-bind-mac').checked,
         'Pairing the NAS ports must enable reserving its active DHCP lease and saving a route.');
     bv('close-assignment').click();
+    const nasRouteName = reply.dashboard.profiles.find(profile => profile.id === 'vpn1').name;
     reply.dashboard.assignments.push({id:'nas-pair', kind:'lan', interface:'lan', mac:nasPrimary,
         alternateMac:nasSecondary, ip:'10.0.0.90', label:'NAS', mode:'full', profile:'vpn1',
-        effectiveIp:'10.0.0.90', failure:'block', killSwitch:true, bindMac:true, onDemand:true});
+        effectiveIp:'10.0.0.90', reservationIp:'10.0.0.90', appliedRoute:nasRouteName,
+        failure:'block', killSwitch:true, bindMac:true, onDemand:true});
     bv('routing-scope').value = 'local';
     bv('routing-scope').dispatchEvent(new Event('change'));
     bv('refresh').click();
@@ -3220,15 +3222,29 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(nasRows.length === 1 && nasRows[0].textContent.includes(nasPrimary) &&
         nasRows[0].textContent.includes(nasSecondary),
         'Two saved NAS MAC addresses at one IP must display as one routable device.');
-    assert(!nasRows[0].textContent.includes('Review OPNsense DHCP leases'),
-        'An approved two-MAC NAS with an active binding must not ask for DHCP changes.');
+    assert(nasRows[0].cells[4].textContent.includes('Tunnel active') &&
+        !nasRows[0].cells[4].textContent.includes('IP conflict') &&
+        !nasRows[0].cells[4].textContent.includes('Follows MAC address') &&
+        !nasRows[0].cells[4].textContent.includes('On Demand') &&
+        !nasRows[0].cells[4].textContent.includes('Kill Switch on'),
+        'An approved two-MAC NAS needs a concise routing status without a DHCP prompt: ' + nasRows[0].cells[4].textContent);
+    const offlineNasPort = reply.dashboard.devices.pop();
+    bv('refresh').click();
+    await wait();
+    const onePortNas = [...bv('device-list').rows].find(row => row.textContent.includes('NAS'));
+    assert(onePortNas.cells[4].textContent.includes('Tunnel active') &&
+        !onePortNas.cells[4].textContent.includes('IP conflict'),
+        'An approved NAS remains concise when only one port has an ARP or DHCP record.');
+    reply.dashboard.devices.push(offlineNasPort);
+    bv('refresh').click();
+    await wait();
     reply.dashboard.devices.push({ipv4:'10.0.0.90', ipv4Addresses:['10.0.0.90'],
         mac:'02:00:00:00:00:92', interface:'lan', name:'Other device', stable:false,
         online:true, addressConflict:true, sources:['ARP'], canUseInterface:true});
     bv('refresh').click();
     await wait();
     assert([...bv('device-list').rows].find(row => row.textContent.includes('NAS'))
-        .textContent.includes('Review OPNsense DHCP leases'),
+        .textContent.includes('IP conflict'),
         'A third device claiming the NAS address must still display the DHCP conflict.');
     reply.dashboard.devices.pop();
     bv('refresh').click();
