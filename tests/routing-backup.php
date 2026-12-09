@@ -56,7 +56,7 @@ $policy = [
         'id' => $assignment, 'ip' => '192.168.2.100', 'interface' => 'lan', 'mac' => '02:00:00:00:00:11',
         'alternateMac' => '',
         'ipv6' => '', 'paused' => '0', 'kind' => 'lan', 'mode' => 'full', 'label' => 'Office iPad',
-        'profile' => $exit, 'backup' => '', 'killSwitch' => '', 'failure' => 'block',
+        'profile' => $exit, 'backup' => '', 'killSwitch' => '', 'torrentMode' => '0', 'failure' => 'block',
         'onDemand' => '0', 'bindMac' => '1', 'networkBypass' => '1', 'networkBypassIpv6' => '',
     ]],
     'services' => [['id' => $service, 'name' => 'Country suffix', 'domains' => ['.cn'], 'profile' => $exit]],
@@ -67,6 +67,11 @@ $policy = [
 $backup = RoutingBackup::envelope($policy, $key);
 $json = json_encode($backup, JSON_THROW_ON_ERROR | JSON_PRETTY_PRINT);
 check(RoutingBackup::decode($json, $key) === $policy, 'Routing settings must round-trip across JSON.');
+$torrent = $policy;
+$torrent['assignments'][0]['killSwitch'] = '1';
+$torrent['assignments'][0]['torrentMode'] = '1';
+check(RoutingBackup::decode(json_encode(RoutingBackup::envelope($torrent, $key), JSON_THROW_ON_ERROR), $key)
+    === $torrent, 'Torrent Mode must survive a signed routing backup.');
 $withDefault = $policy;
 $withDefault['settings']['defaultMode'] = 'full';
 $withDefault['settings']['defaultProfile'] = $exit;
@@ -136,7 +141,7 @@ unset($legacy['settings']['devicePins'], $legacy['settings']['defaultMode'],
     $legacy['settings']['defaultProfile'], $legacy['settings']['defaultBackupProfile'],
     $legacy['settings']['defaultKillSwitch']);
 unset($legacy['assignments'][0]['networkBypass'], $legacy['assignments'][0]['networkBypassIpv6'],
-    $legacy['assignments'][0]['alternateMac']);
+    $legacy['assignments'][0]['alternateMac'], $legacy['assignments'][0]['torrentMode']);
 $legacyBackup = array_intersect_key($backup, array_flip(['format', 'version', 'router', 'integrity'])) + $legacy;
 $legacyBackup['integrity'] = hash_hmac('sha256', json_encode([$legacy, $legacyBackup['version']], JSON_THROW_ON_ERROR), $key);
 $migrated = RoutingBackup::decode(json_encode($legacyBackup, JSON_THROW_ON_ERROR), $key);
