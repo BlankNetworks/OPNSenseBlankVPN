@@ -224,6 +224,12 @@ final class Policy
         return ($assignment['mode'] ?? '') ?: (($assignment['profile'] ?? '') !== '' ? 'full' : 'default');
     }
 
+    public static function inheritsDefault(array $settings, array $assignment): bool
+    {
+        return ($settings['scope'] ?? '') === 'local' && ($settings['coverage'] ?? '') === 'device' &&
+            ($settings['defaultMode'] ?? 'disabled') !== 'disabled' && self::mode($assignment) === 'default';
+    }
+
     public static function usesBase(string $mode): bool
     {
         return in_array($mode, ['full', 'full_multi'], true);

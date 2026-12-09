@@ -3325,6 +3325,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('vpn-remove-selected').disabled && bv('proxy-remove-selected').disabled &&
         [...document.querySelectorAll('[data-server-selection]')].every(input => input.disabled),
         'Read-only access must disable every server selection and bulk removal control.');
+    reply.dashboard.settings.enabled = true;
+    reply.dashboard.settings.coverage = 'device';
+    reply.dashboard.settings.defaultMode = 'multi';
+    reply.dashboard.devices.push({ipv4:'10.0.0.44', mac:'02:00:00:00:00:44', interface:'lan',
+        name:'Deeper Air', online:true, stable:true});
+    reply.dashboard.assignments.push({id:'named-device', ip:'10.0.0.44', mac:'02:00:00:00:00:44',
+        interface:'lan', label:'Deeper Air', mode:'default', profile:'', kind:'lan'});
+    bv('refresh').click();
+    await wait();
+    const namedDevice = [...bv('device-list').rows].find(row => row.textContent.includes('Deeper Air'));
+    assert(namedDevice?.textContent.includes('Default Connection') &&
+        namedDevice?.textContent.includes('Multi-Path') &&
+        namedDevice?.querySelector('select')?.selectedOptions[0]?.textContent === 'Default Multi-Path',
+        'A named device without an individual route must display the inherited Multi-Path default.');
     document.body.setAttribute('data-fixture-result', 'PASS');
   } catch (error) {
     document.body.setAttribute('data-fixture-result', 'FAIL ' + error.message);

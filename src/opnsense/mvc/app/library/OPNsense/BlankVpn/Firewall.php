@@ -162,7 +162,7 @@ final class Firewall
                     foreach ($scope['interfaces'] as $interface) {
                         $sources = [];
                         foreach ($assignments as $row) {
-                            if ($row['interface'] === $interface) {
+                            if ($row['interface'] === $interface && !Policy::inheritsDefault($scope, $row)) {
                                 array_push($sources, ...array_filter([$row['ip'], $row['ipv6'] ?? '']));
                             }
                         }
@@ -616,6 +616,9 @@ final class Firewall
 
             $strict = in_array($interface, $settings['strictInterfaces'], true);
             $mode = Policy::mode($row);
+            if (Policy::inheritsDefault($settings, $row)) {
+                continue;
+            }
             $ipv6 = filter_var($row['ipv6'] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV6) ?: '';
             $killSwitch = Policy::killSwitch($row);
             $tailnet = self::isTailnetIngress($settings, $interface);
@@ -1052,6 +1055,9 @@ final class Firewall
                     continue;
                 }
                 $mode = Policy::assignmentPaused($row) ? 'disabled' : Policy::mode($row);
+                if (Policy::inheritsDefault($settings, $row)) {
+                    continue;
+                }
                 $included = Policy::usesMultiPath($mode) && (!$strict || $mode === 'full_multi') &&
                     $row['ip'] !== '' && $diagnostics !== null &&
                     self::hasAssignmentIdentity($settings, $row, $diagnostics);

@@ -1,3 +1,8 @@
+## 0.8.167
+
+- Keep newly discovered Local devices and devices saved only with a name on the saved Default Connection. A name-only record no longer excludes the device from the default firewall and Multi-Path DNS rules. Explicit device routes, including Local ISP, still take priority.
+- Show the inherited default route in the device row. Add routing and browser fixtures for the name-only case. The routing change is release-tested; an actual newly named client still needs a live check on the R86S.
+
 ## 0.8.166
 
 - Label Torrent Mode as IPv4-only in the device editor and help. Public IPv6 is blocked; IPv6 torrent support is planned for a future update.

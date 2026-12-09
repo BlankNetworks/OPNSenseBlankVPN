@@ -1122,7 +1122,7 @@
             byId('add-device').hidden = wholeNetwork;
             byId('device-guide').textContent = wholeNetwork
                 ? 'Edit device names here. Device Bypass requires the Whole-Network Kill Switch to be off. To assign individual servers, choose Only Devices I choose.'
-                : 'Choose a server and press Save to apply an individual device rule. Edit opens advanced routing options.';
+                : 'Devices without individual rules inherit Default Connection. Choose a server and press Save to override it. Edit opens advanced routing options.';
             const managed = list(state.settings?.interfaces);
             const transit = list(state.settings?.tailscaleInterfaces);
             const unboundInterfaces = list(state.settings?.killSwitchUnboundInterfaces);
@@ -1208,7 +1208,7 @@
                 const reserved = tailnet ? Boolean(ip && (nativeTailnet || ipv6.length)) : device?.stable === true;
                 const reserveIp = !tailnet && !reserved && Boolean(device?.leaseProvider);
                 const canUseInterface = tailnet ? nativeTailnet || transit.length > 0 : managed.includes(interfaceId) && !transit.includes(interfaceId);
-                const defaultApplies = !tailnet && !assignment && canUseInterface && policy?.enabled &&
+                const defaultApplies = !tailnet && (!assignment || assignment.mode === 'default') && canUseInterface && policy?.enabled &&
                     policy.coverage === 'device' && policy.defaultMode && policy.defaultMode !== 'disabled';
                 const blocked = assignment?.killSwitchActive === true;
                 const paused = assignment?.paused === true;
@@ -1244,6 +1244,10 @@
                     }
                 } else if (networkApplies && canUseInterface) {
                     status = networkRoute ? networkRouteStatus(networkRoute, policy.networkMode) : 'Covered by network rule';
+                } else if (!tailnet && device?.addressConflict && !pairedAddress) {
+                    status = 'DHCP address conflict';
+                } else if (defaultApplies) {
+                    status = 'Default Connection';
                 } else if (assignment) {
                     status = assignment.mode === 'default' ? 'No individual rule' : paused ? 'Disabled'
                         : networkDraft ? 'Individual rule paused' : !policy?.enabled
@@ -1252,10 +1256,6 @@
                     status = tailnet ? 'Exit node setup needed' : 'Interface outside coverage';
                 } else if (tailnet && !wholeTailnet) {
                     status = 'No VPN or Proxy · local ISP';
-                } else if (!tailnet && device?.addressConflict && !pairedAddress) {
-                    status = 'DHCP address conflict';
-                } else if (defaultApplies) {
-                    status = 'Default Connection';
                 } else if (macBindingSupported && reserved) {
                     status = 'Ready to follow MAC';
                 } else if (!reserved && !reserveIp) {
@@ -1337,8 +1337,8 @@
                 const bypassActive = networkRule && !tailnet && bypassApplies && assignment?.networkBypassStatus === 'direct' && !savedKillSwitch;
                 const rule = networkRule ? (bypassActive ? 'Bypass VPN' : (modes[policy.networkMode] || 'Whole-Network coverage'))
                     : networkDraft ? (assignment && assignment.mode !== 'default' ? 'Individual rule saved' : 'No rule')
-                        : assignment ? modes[assignment.mode] || 'No rule'
-                            : defaultApplies ? modes[policy.defaultMode] || 'Default Connection' : 'No rule';
+                        : defaultApplies ? modes[policy.defaultMode] || 'Default Connection'
+                            : assignment ? modes[assignment.mode] || 'No rule' : 'No rule';
                 const ruleNote = networkRule && !bypassActive && usesBaseServer(policy.networkMode)
                     ? 'Configured server · ' + profileName(policy.networkProfile)
                     : networkDraft ? '' : defaultApplies ? 'Default Connection' : ruleDetail.filter(Boolean).join(' · ');
@@ -1354,7 +1354,8 @@
                             : defaultApplies && usesBaseServer(policy.defaultMode) ? policy.defaultProfile
                                 : defaultApplies && policy.defaultMode === 'blocked' ? blockServer
                             : noRouteServer;
-                const choices = [{value: noRouteServer, label: 'Local ISP (No VPN or Proxy)'},
+                const choices = [{value: noRouteServer, label: defaultApplies && policy.defaultMode === 'multi'
+                    ? 'Default Multi-Path' : 'Local ISP (No VPN or Proxy)'},
                     {value: blockServer, label: 'Block internet'}, ...routeChoices];
                 if (currentServer && !choices.some((choice) => choice.value === currentServer)) {
                     choices.push({value: currentServer, label: 'Unavailable · ' + profileName(currentServer)});
@@ -1405,7 +1406,7 @@
                 kill.type = 'checkbox';
                 kill.setAttribute('aria-label', 'Kill Switch for ' + name);
                 const savedKill = networkRule ? policy.networkKillSwitch === true
-                    : assignment?.killSwitch === true;
+                    : defaultApplies ? policy.defaultKillSwitch === true : assignment?.killSwitch === true;
                 const killDraft = state.deviceKillDrafts.get(row.dataset.deviceKey);
                 kill.checked = typeof killDraft === 'boolean' ? killDraft : savedKill;
                 const updateKillAvailability = () => {

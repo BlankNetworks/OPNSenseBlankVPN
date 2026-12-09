@@ -1381,15 +1381,28 @@ namespace {
         'defaultMode' => 'multi', 'defaultProfile' => '', 'defaultKillSwitch' => false
     ]), 'local', $sharedMultiRows);
     checkRouting(in_array('lan', $defaultMultiScope['smartInterfaces'], true) &&
-        $defaultMultiScope['defaultMultiInterfaces'] === ['lan'],
+        $defaultMultiScope['defaultMultiInterfaces'] === ['lan'] &&
+        Policy::inheritsDefault($defaultMultiScope, $sharedMultiRows['mac']) &&
+        !Policy::inheritsDefault($defaultMultiScope, $sharedMultiRows['iphone']),
         'A default Multi-Path connection activates classification on managed Local interfaces only.');
+    $namedOnlyPlan = new Plugin();
+    (new ReflectionMethod(Firewall::class, 'registerAssignments'))->invoke(null, $namedOnlyPlan,
+        $defaultMultiScope, $interfaces, ['mac' => $sharedMultiRows['mac']], $profiles, [], $diag);
+    checkRouting($namedOnlyPlan->rules === [] && $namedOnlyPlan->dns === [],
+        'A name-only device record must not override its Default Connection or DNS.');
+    $multiInterfaces = $interfaces + $tailnetInterfaces;
+    $defaultMultiPlan = new Plugin();
+    $compileSmart->invoke(null, $defaultMultiPlan, $defaultMultiScope, $multiInterfaces,
+        SmartRouting::forwardServices($defaultMultiScope, $services), $profiles, [],
+        Policy::scopedAssignments($defaultMultiScope, $sharedMultiRows), $diag);
+    checkRouting(!isset($defaultMultiPlan->rules[Policy::marker('smart_scope', 'lan')]['from']),
+        'Default Multi-Path must classify named devices without individual routes.');
     $defaultCombinedScope = Policy::scope(array_replace($sharedMultiSettings, [
         'defaultMode' => 'full_multi', 'defaultProfile' => 'jp',
         'defaultBackupProfile' => '', 'defaultKillSwitch' => true
     ]), 'local', $sharedMultiRows);
     checkRouting(isset(Policy::combinedProfiles($defaultCombinedScope, $sharedMultiRows)['jp']),
         'A default base with Multi-Path prepares its protected DNS listener.');
-    $multiInterfaces = $interfaces + $tailnetInterfaces;
     $localMultiPlan = new Plugin();
     $tailnetMultiPlan = new Plugin();
     $compileSmart->invoke(null, $localMultiPlan, $localMultiScope, $multiInterfaces,
