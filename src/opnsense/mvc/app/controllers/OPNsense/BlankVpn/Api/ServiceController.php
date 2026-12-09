@@ -37,10 +37,51 @@ use OPNsense\BlankVpn\SmartRouting;
 use OPNsense\BlankVpn\TorService;
 use OPNsense\BlankVpn\VpnProviders;
 use OPNsense\BlankVpn\WireGuard;
+use OPNsense\BlankVpn\WanEgress;
 
 class ServiceController extends ApiControllerBase
 {
     private const MULLVAD_SESSION = 'blankvpn_mullvad_login';
+
+    public function routerAddressAction()
+    {
+        return $this->respond(static function (): array {
+            $local = Resolver::dashboardAddresses()['lan'];
+            $address = '';
+            $wan = WanEgress::gateways()['inet'] ?? null;
+            if (is_array($wan)) {
+                $wanAddress = (string)($wan['address'] ?? '');
+                if (filter_var($wanAddress, FILTER_VALIDATE_IP,
+                    FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                    $address = $wanAddress;
+                } elseif (function_exists('curl_init') && !empty($wan['interface'])) {
+                    $curl = curl_init('https://api.ipify.org');
+                    if ($curl !== false) {
+                        curl_setopt_array($curl, [
+                            CURLOPT_RETURNTRANSFER => true,
+                            CURLOPT_INTERFACE => $wan['interface'],
+                            CURLOPT_CONNECTTIMEOUT_MS => 1200,
+                            CURLOPT_TIMEOUT_MS => 2500,
+                            CURLOPT_FOLLOWLOCATION => false,
+                            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4,
+                            CURLOPT_PROXY => '',
+                        ]);
+                        $result = curl_exec($curl);
+                        if (curl_getinfo($curl, CURLINFO_RESPONSE_CODE) === 200 && is_string($result)) {
+                            $candidate = trim($result);
+                            if (filter_var($candidate, FILTER_VALIDATE_IP,
+                                FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
+                                $address = $candidate;
+                            }
+                        }
+                        curl_close($curl);
+                    }
+                }
+            }
+            return ['address' => $address !== '' ? $address : $local,
+                'scope' => $address !== '' ? 'public' : 'local'];
+        });
+    }
 
     public function setDevicePinsAction()
     {

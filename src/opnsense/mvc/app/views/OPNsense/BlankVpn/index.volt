@@ -1,9 +1,9 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.158" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.158" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.159" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.159" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
-        <h1>Blank VPN &amp; Proxy</h1>
+        <h1>Blank VPN &amp; Proxy <span id="bv-router-address" class="bv-router-address" hidden></span></h1>
     </header>
 
     <dialog id="bv-ping-dialog" class="bv-panel bv-ping-dialog" aria-labelledby="bv-ping-dialog-title">

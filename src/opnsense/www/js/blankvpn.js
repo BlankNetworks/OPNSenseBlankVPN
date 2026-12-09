@@ -60,6 +60,9 @@
         let savedProvider = 'mullvad';
         let savedMystType = 'hosting';
         let savedDevicePins = [];
+        let routerAddressCheckedAt = 0;
+        let routerAddressRequest = null;
+        let routerAddressPublic = false;
         try {
             savedProvider = localStorage.getItem('blankvpn-last-vpn-provider') || 'mullvad';
             const type = localStorage.getItem('blankvpn-mysterium-server-type');
@@ -2973,6 +2976,24 @@
             return state.dashboardRequest;
         }
 
+        function showRouterAddress(address, scope) {
+            const label = byId('router-address');
+            if (!label || typeof address !== 'string' || !/^[0-9a-fA-F:.]+$/.test(address)) return;
+            label.textContent = '(' + address + ')';
+            label.title = scope === 'public' ? 'Router WAN public IP' : 'Router local IP';
+            label.hidden = false;
+            routerAddressPublic = scope === 'public';
+        }
+
+        function refreshRouterAddress() {
+            if (routerAddressRequest || Date.now() - routerAddressCheckedAt < 600000) return;
+            routerAddressCheckedAt = Date.now();
+            routerAddressRequest = api('routerAddress', undefined, '', 'service', 5000)
+                .then((result) => showRouterAddress(result.address, result.scope))
+                .catch(() => { /* The dashboard keeps its local address if WAN lookup is unavailable. */ })
+                .finally(() => { routerAddressRequest = null; });
+        }
+
         async function refreshSignInStatus() {
             if (state.dashboardRequest) {
                 await state.dashboardRequest;
@@ -2994,6 +3015,10 @@
                 }
                 state.settings = data.settings;
                 state.dashboardReady = true;
+                if (!routerAddressPublic) {
+                    showRouterAddress(data.settings.dashboardAddresses?.lan, 'local');
+                }
+                refreshRouterAddress();
                 if (data.settings.devicePinsSaved) {
                     state.devicePins = new Set(array(data.settings.devicePins));
                 }
