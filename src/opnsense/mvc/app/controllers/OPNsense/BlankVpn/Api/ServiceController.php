@@ -55,12 +55,12 @@ class ServiceController extends ApiControllerBase
                 if (filter_var($wanAddress, FILTER_VALIDATE_IP,
                     FILTER_FLAG_IPV4 | FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE)) {
                     $address = $wanAddress;
-                } elseif (function_exists('curl_init') && !empty($wan['interface'])) {
+                } elseif (function_exists('curl_init') && $wanAddress !== '') {
                     $curl = curl_init('https://api.ipify.org');
                     if ($curl !== false) {
                         curl_setopt_array($curl, [
                             CURLOPT_RETURNTRANSFER => true,
-                            CURLOPT_INTERFACE => $wan['interface'],
+                            CURLOPT_INTERFACE => $wanAddress,
                             CURLOPT_CONNECTTIMEOUT_MS => 1200,
                             CURLOPT_TIMEOUT_MS => 2500,
                             CURLOPT_FOLLOWLOCATION => false,

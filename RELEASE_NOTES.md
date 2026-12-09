@@ -1,3 +1,7 @@
+## 0.8.160
+
+- Bind the router public IP lookup to its WAN address. FreeBSD could not connect when the lookup was bound to the WAN interface name on the R86S.
+
 ## 0.8.159
 
 - Show the router's WAN public IP beside the dashboard title. If it cannot be verified, show the router's local LAN IP instead. The WAN lookup is bounded and does not delay saved settings or routing controls.
