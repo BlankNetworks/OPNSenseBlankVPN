@@ -218,7 +218,7 @@ namespace {
     use OPNsense\BlankVpn\ListOverlap;
     use OPNsense\Firewall\Plugin;
 
-    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'YouTubeRules', 'AppleRules', 'GoogleRules', 'NetflixRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
+    foreach (['Policy', 'DeviceIdentity', 'ChinaRules', 'YouTubeRules', 'RepositoryRules', 'AppleRules', 'GoogleRules', 'NetflixRules', 'NativeVpn', 'Resolver', 'SmartRouting', 'ProxyCatalog', 'RouteGroups', 'ProxyRuntime', 'WanEgress', 'Firewall', 'Operations'] as $file) {
         require __DIR__ . '/../src/opnsense/mvc/app/library/OPNsense/BlankVpn/' . $file . '.php';
     }
 

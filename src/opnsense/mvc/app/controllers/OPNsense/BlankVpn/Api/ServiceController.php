@@ -33,6 +33,7 @@ use OPNsense\BlankVpn\ProxyCores;
 use OPNsense\BlankVpn\ProxyImport;
 use OPNsense\BlankVpn\ProxyRuntime;
 use OPNsense\BlankVpn\Resolver;
+use OPNsense\BlankVpn\RepositoryRules;
 use OPNsense\BlankVpn\SmartRouting;
 use OPNsense\BlankVpn\TorService;
 use OPNsense\BlankVpn\VpnProviders;
@@ -2929,6 +2930,44 @@ class ServiceController extends ApiControllerBase
         return $this->respond(static function () {
             throw new \DomainException('Netflix is now a custom list. Use Edit to change its entries.');
         }, true, true);
+    }
+
+    public function updateAppleRulesAction()
+    {
+        return $this->updateRepositoryRules('apple');
+    }
+
+    public function updateGoogleRulesAction()
+    {
+        return $this->updateRepositoryRules('google');
+    }
+
+    private function updateRepositoryRules(string $kind): array
+    {
+        return $this->respond(fn () => Operations::exclusive(function () use ($kind): array {
+            $id = $kind === 'apple' ? AppleRules::ID : GoogleRules::ID;
+            $previous = RepositoryRules::saved($kind);
+            $status = $kind === 'apple'
+                ? AppleRules::update(static fn (array $entries) => self::validateManagedOverlap(new BlankVpn(), AppleRules::ID, $entries))
+                : GoogleRules::update(static fn (array $entries) => self::validateManagedOverlap(new BlankVpn(), GoogleRules::ID, $entries));
+            try {
+                return Operations::change(function (BlankVpn $model) use ($id, $kind, $status): array {
+                    $service = SmartRouting::services($model)[$id] ?? null;
+                    $settings = Policy::effectiveRouting($model);
+                    if ($service !== null && $service['profile'] !== '') {
+                        self::validateManagedOverlap($model, $id,
+                            $kind === 'apple' ? AppleRules::destinations() : GoogleRules::destinations());
+                    }
+                    $applied = $service === null || $service['profile'] === '' || $service['domains'] === []
+                        ? ['reload' => false] : $this->serviceChange($model, $settings, [$service]);
+                    return $applied + [$kind . 'Rules' => $status];
+                });
+            } catch (\Throwable $error) {
+                RepositoryRules::restore($kind, $previous);
+                Operations::change(static fn (BlankVpn $model): array => ['reload' => true]);
+                throw $error;
+            }
+        }), true, true);
     }
 
     public function setChinaMatcherAction()

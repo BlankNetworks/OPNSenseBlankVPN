@@ -2405,10 +2405,10 @@
                             catch (_) { return Number(source.entries || 0).toLocaleString() + ' entries'; }
                         });
                         details.textContent = isApple || isGoogle
-                            ? 'Built into Blank VPN & Proxy. Entries: ' + Number(china.domains || 0).toLocaleString()
+                            ? 'Repository-backed built-in list. Entries: ' + Number(china.domains || 0).toLocaleString()
                                 + ' domains · ' + Number(china.ipv4 || 0).toLocaleString() + ' IPv4 · '
                                 + Number(china.ipv6 || 0).toLocaleString() + ' IPv6. '
-                                + 'Use Edit to add or exclude entries; package updates refresh the base list.'
+                                + 'Use Update to pull the verified repository list. Edits and exclusions remain saved.'
                             : isYoutube || isNetflix
                             ? (china.available
                                 ? 'Entries: ' + Number(china.domains || 0).toLocaleString() + ' domains · '
@@ -2575,9 +2575,10 @@
                         actions.append(button('Edit', () => service.managed
                             ? editManagedService(service) : editService(service), 'Edit ' + serviceName));
                     }
-                    if (service.managed && !isApple && !isGoogle && state.canManage) {
+                    if (service.managed && state.canManage) {
                         actions.append(button(china.available ? 'Update' : 'Get Rules', (event) => {
                             void mutate(event.currentTarget, () => api(isYoutube ? 'updateYouTubeRules'
+                                : isApple ? 'updateAppleRules' : isGoogle ? 'updateGoogleRules'
                                 : isNetflix ? 'updateNetflixRules' : 'updateChinaRules', {}),
                                 serviceName + ' applied.');
                         }, 'Update ' + serviceName));
