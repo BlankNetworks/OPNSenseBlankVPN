@@ -1,7 +1,7 @@
 ## 0.8.161
 
 - Add per-device **Torrent Mode** to Local Network and Tailscale Network for **All traffic** routes. It forces Kill Switch on, ignores every direct-ISP Bypass list for that device, and uses a separate tunnel-only DNS listener. China Rules and every other device's routing stay unchanged.
-- Add a Torrent Mode checkbox beside Kill Switch in both device tables. It is unavailable for Multi-Path, local ISP, and Block internet routes. Saving the change retires the device's old connections so a previous WAN Bypass state cannot persist.
+- Align Local and Tailscale device columns as Device, Address, Availability, Server, Routing, Torrent Mode, and Kill Switch. Test shows no placeholder before a result. Torrent Mode is unavailable for Multi-Path, local ISP, and Block internet routes. Saving the change retires the device's old connections so a previous WAN Bypass state cannot persist.
 - Record the NAS BitTorrent direct-WAN finding and require a controlled retest before claiming leak protection.
 
 ## 0.8.160

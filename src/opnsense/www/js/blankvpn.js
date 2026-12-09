@@ -1380,6 +1380,15 @@
                     statusDetail.push('Internet is blocked on this interface until the protected device has a confirmed IPv4 address.');
                 }
                 cell(row, rule, 'Routing', [ruleNote, status, ...statusDetail].filter(Boolean).join(' · '));
+                const torrentCell = row.insertCell();
+                torrentCell.setAttribute('role', 'cell');
+                torrentCell.dataset.label = 'Torrent Mode';
+                const torrent = document.createElement('input');
+                torrent.type = 'checkbox';
+                torrent.setAttribute('aria-label', 'Torrent Mode for ' + name);
+                const savedTorrent = !networkRule && assignment?.torrentMode === true;
+                const torrentDraft = state.deviceTorrentDrafts.get(row.dataset.deviceKey);
+                torrent.checked = typeof torrentDraft === 'boolean' ? torrentDraft : savedTorrent;
                 const killCell = row.insertCell();
                 killCell.setAttribute('role', 'cell');
                 killCell.dataset.label = 'Kill Switch';
@@ -1390,15 +1399,6 @@
                     : assignment?.killSwitch === true;
                 const killDraft = state.deviceKillDrafts.get(row.dataset.deviceKey);
                 kill.checked = typeof killDraft === 'boolean' ? killDraft : savedKill;
-                const torrentCell = row.insertCell();
-                torrentCell.setAttribute('role', 'cell');
-                torrentCell.dataset.label = 'Torrent Mode';
-                const torrent = document.createElement('input');
-                torrent.type = 'checkbox';
-                torrent.setAttribute('aria-label', 'Torrent Mode for ' + name);
-                const savedTorrent = !networkRule && assignment?.torrentMode === true;
-                const torrentDraft = state.deviceTorrentDrafts.get(row.dataset.deviceKey);
-                torrent.checked = typeof torrentDraft === 'boolean' ? torrentDraft : savedTorrent;
                 const updateKillAvailability = () => {
                     const selectedMode = server.value === blockServer ? 'blocked'
                         : server.value === noRouteServer ? (['multi', 'full_multi'].includes(assignment?.mode) ? 'multi' : 'disabled')
@@ -1427,8 +1427,8 @@
                     }
                 };
                 updateKillAvailability();
-                killCell.append(kill);
                 torrentCell.append(torrent);
+                killCell.append(kill);
                 const actionsCell = row.insertCell();
                 actionsCell.setAttribute('role', 'cell');
                 actionsCell.dataset.label = 'Actions';
@@ -3692,7 +3692,7 @@
                 const routeTest = result?.routeTest === true && !result.dismissed && Boolean(result.latency);
                 const label = routeTest ? result.latency : failed ? 'Fail' : unavailable ? 'Error'
                     : result?.kind === 'pass' ? result.latency
-                    : result?.kind === 'pending' ? 'Testing…' : '—';
+                    : result?.kind === 'pending' ? 'Testing…' : '';
                 detail.textContent = routeTest ? result.text : label;
                 detail.classList.toggle('bv-ping-announcement', failed || routeTest || unavailable);
                 error.hidden = !failed && !routeTest && !unavailable;

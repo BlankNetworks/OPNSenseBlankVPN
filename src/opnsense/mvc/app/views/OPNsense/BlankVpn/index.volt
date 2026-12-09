@@ -793,8 +793,8 @@
                             <th scope="col" role="columnheader">Availability</th>
                             <th scope="col" role="columnheader">Server</th>
                             <th scope="col" role="columnheader">Routing</th>
-                            <th scope="col" role="columnheader">Kill Switch</th>
                             <th scope="col" role="columnheader">Torrent Mode</th>
+                            <th scope="col" role="columnheader">Kill Switch</th>
                             <th scope="col" role="columnheader"><span class="sr-only">Actions</span></th>
                         </tr>
                     </thead>
@@ -810,7 +810,7 @@
                 <div class="bv-scroll">
                     <table class="table bv-table bv-devices" role="table">
                         <thead><tr><th scope="col"><button type="button" class="bv-sort-heading" data-bv-device-sort="name">Device</button></th><th scope="col" aria-sort="ascending"><button type="button" class="bv-sort-heading" data-bv-device-sort="address">Address ↑</button></th><th scope="col">Availability</th>
-                            <th scope="col">Server</th><th scope="col">Routing</th><th scope="col">Kill Switch</th><th scope="col">Torrent Mode</th>
+                            <th scope="col">Server</th><th scope="col">Routing</th><th scope="col">Torrent Mode</th><th scope="col">Kill Switch</th>
                             <th scope="col"><span class="sr-only">Actions</span></th></tr></thead>
                         <tbody id="bv-tailnet-device-list" role="rowgroup"></tbody>
                     </table>

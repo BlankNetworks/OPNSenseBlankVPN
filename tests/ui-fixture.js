@@ -783,7 +783,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert([...bv('device-list').querySelector('[aria-label="Edit <b>Device rule</b>"]').closest('tr').querySelector('.bv-device-server').options]
         .some(option => option.value === savedGroup.id),
         'A saved group must be selectable for a local device routing rule.');
-    const expectedDeviceColumns = 'Device,Address,Availability,Server,Routing,Kill Switch,Torrent Mode,Actions';
+    const expectedDeviceColumns = 'Device,Address,Availability,Server,Routing,Torrent Mode,Kill Switch,Actions';
     for (const table of [bv('device-list'), bv('tailnet-device-list')]) {
         assert([...table.closest('table').tHead.rows[0].cells].map(column => column.textContent.trim().replace(/ [↑↓]$/, '')).join(',') ===
             expectedDeviceColumns, 'Local and Tailscale device tables must share the requested columns.');
@@ -795,10 +795,23 @@ document.addEventListener('DOMContentLoaded', async () => {
             choices[1]?.textContent === 'Block internet' &&
             !choices.some(option => option.textContent === 'Choose a server'),
         'Local and Tailscale server menus must begin with one Local ISP choice, then Block internet.');
+        assert([...table.closest('table').tHead.rows[0].cells].slice(0, 7)
+            .map(cell => cell.textContent.trim().replace(/\s*↑$/, '')).join('|') ===
+            'Device|Address|Availability|Server|Routing|Torrent Mode|Kill Switch' &&
+            table.rows[0].cells[5].dataset.label === 'Torrent Mode' &&
+            table.rows[0].cells[6].dataset.label === 'Kill Switch',
+        'Local and Tailscale device columns must align with their settings.');
+        if (window.innerWidth >= 768) {
+            for (const column of [5, 6]) {
+                assert(getComputedStyle(table.closest('table').tHead.rows[0].cells[column]).textAlign === 'center' &&
+                    getComputedStyle(table.rows[0].cells[column]).textAlign === 'center',
+                'Local and Tailscale checkbox headings must sit over their controls.');
+            }
+        }
     }
     assert(initialRule.cells[3].querySelector('select[aria-label="Server for <b>Device rule</b>"]') &&
-        initialRule.cells[5].querySelector('input[type="checkbox"][aria-label="Kill Switch for <b>Device rule</b>"]') &&
-        initialRule.cells[6].querySelector('input[type="checkbox"][aria-label="Torrent Mode for <b>Device rule</b>"]') &&
+        initialRule.cells[6].querySelector('input[type="checkbox"][aria-label="Kill Switch for <b>Device rule</b>"]') &&
+        initialRule.cells[5].querySelector('input[type="checkbox"][aria-label="Torrent Mode for <b>Device rule</b>"]') &&
         [...initialRule.cells[7].querySelectorAll('button')].slice(0, 3).map(control => control.textContent).join(',') ===
             'Save,Edit,Cancel' && !bv('device-list').textContent.includes('Select'),
         'Device rows need an inline server selector and compact Save, Edit, Cancel actions.');
@@ -985,8 +998,8 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('profile-list').closest('table').tHead.rows[0].cells[4].textContent === 'Port' &&
         bv('profile-list').closest('table').tHead.rows[0].cells[5].textContent === 'Test result' &&
         vpnRow.cells[4].textContent.includes('51820') &&
-        vpnPing.closest('td') !== vpnTest.closest('td') && vpnPing.firstElementChild.textContent === '—',
-        'The VPN Ping column must be separate from the Test action and available before testing.');
+        vpnPing.closest('td') !== vpnTest.closest('td') && vpnPing.firstElementChild.textContent === '',
+        'The VPN result column must be separate from Test and empty before testing.');
     const geometry = (row) => [row, ...row.cells, row.querySelector('[data-test-key]')].map((element) => {
         const {x, y, width, height} = element.getBoundingClientRect();
         // Keyboard focus may scroll an offscreen control into view; compare document geometry.
@@ -1072,7 +1085,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('close-ping-dialog').click();
     assert(!bv('ping-dialog').open, 'The route details Close button must dismiss its modal.');
     renamedVpn.querySelector('.bv-test-dismiss').click();
-    assert(vpnError.hidden && renamedVpn.querySelector('[data-test-result] span').textContent === '—' &&
+    assert(vpnError.hidden && renamedVpn.querySelector('[data-test-result] span').textContent === '' &&
         vpnStatus('vpn1') === 'Error' && steady(renamedVpn, renamedGeometry),
         'Dismissing the error details must preserve the server status and layout. ' +
         JSON.stringify({hidden:vpnError.hidden, status:vpnStatus('vpn1'), before:renamedGeometry, after:geometry(renamedVpn)}));
@@ -1118,7 +1131,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(requests.some(x => x.action === 'setMullvadPort' && x.data.id === 'vpn1' && x.data.port === 53) &&
         bv('profile-list').querySelector('.bv-mullvad-port select').value === '53' &&
         bv('profile-list').rows[0].cells[4].textContent.includes('53') &&
-        bv('profile-list').querySelector('[data-test-result]').firstElementChild.textContent === '—' &&
+        bv('profile-list').querySelector('[data-test-result]').firstElementChild.textContent === '' &&
         JSON.stringify(reply.dashboard.assignments) === assignmentBeforePort,
         'Saving a Mullvad port must keep the assigned tunnel and clear its old Ping result.');
     [...bv('profile-list').querySelector('.bv-name-editor').querySelectorAll('button')]
@@ -1861,7 +1874,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         'A missing peer must be looked up by IPv4 when saving the chosen server.');
     const tailnetTable = bv('tailnet-device-list');
     const peerPing = tailnetTable.querySelector('[data-test-result="device:tailnet1"]').closest('td');
-    assert(peerPing.dataset.label === 'Actions' && peerPing.querySelector('[role="status"]').textContent === '—' &&
+    assert(peerPing.dataset.label === 'Actions' && peerPing.querySelector('[role="status"]').textContent === '' &&
         [...peerPing.querySelectorAll('.bv-device-test-slot > button')].map(control => control.textContent).join(',') ===
             'Test' &&
         [...peerPing.querySelectorAll('.bv-device-edit-actions > button')].slice(-3).map(control => control.textContent).join(',') ===
@@ -2990,7 +3003,7 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('assignment').hidden,
         'Save must apply an existing local server without opening Edit or changing its routing protections.');
     inlineLocal = rowFor(bv('device-list'), 'lan/02:00:00:00:00:20');
-    const localKill = inlineLocal.cells[5].querySelector('input[type="checkbox"]');
+    const localKill = inlineLocal.cells[6].querySelector('input[type="checkbox"]');
     assert(localKill.checked && !localKill.disabled && inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').disabled,
         'An editable local Kill Switch must show the saved state.');
     localKill.click();
@@ -3002,12 +3015,12 @@ document.addEventListener('DOMContentLoaded', async () => {
         request.data.id === 'device1' && request.data.profile === 'inline-vpn' && request.data.killSwitch === false),
         'Saving a local Kill Switch change must retain the selected server.');
     inlineLocal = rowFor(bv('device-list'), 'lan/02:00:00:00:00:20');
-    const localTorrent = inlineLocal.cells[6].querySelector('input[type="checkbox"]');
+    const localTorrent = inlineLocal.cells[5].querySelector('input[type="checkbox"]');
     assert(!localTorrent.disabled && !localTorrent.checked,
         'Torrent Mode must be available for a device with All traffic assigned to one server.');
     localTorrent.click();
-    assert(inlineLocal.cells[5].querySelector('input').checked &&
-        inlineLocal.cells[5].querySelector('input').disabled,
+    assert(inlineLocal.cells[6].querySelector('input').checked &&
+        inlineLocal.cells[6].querySelector('input').disabled,
         'Torrent Mode must force the Kill Switch on before Save.');
     inlineLocal.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
@@ -3041,15 +3054,16 @@ document.addEventListener('DOMContentLoaded', async () => {
     let inlinePeer = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104');
     const peerServer = inlinePeer.querySelector('.bv-device-server');
     assert(['Online', 'Offline'].includes(inlinePeer.cells[2].textContent) &&
-        inlinePeer.cells[5].querySelector('input[type="checkbox"]').checked &&
-        !inlinePeer.cells[5].querySelector('input[type="checkbox"]').disabled,
+        inlinePeer.cells[6].querySelector('input[type="checkbox"]').checked &&
+        !inlinePeer.cells[6].querySelector('input[type="checkbox"]').disabled,
         'Tailscale peers must show availability and permit changing the combined Kill Switch: ' +
-            inlinePeer.cells[2].textContent + '/' + inlinePeer.cells[5].querySelector('input[type="checkbox"]').checked +
-            '/' + inlinePeer.cells[5].querySelector('input[type="checkbox"]').disabled);
+            inlinePeer.cells[2].textContent + '/' + inlinePeer.cells[6].querySelector('input[type="checkbox"]').checked +
+            '/' + inlinePeer.cells[6].querySelector('input[type="checkbox"]').disabled);
     assert(peerServer.value === 'vpn1' && !peerServer.disabled &&
         [...inlinePeer.cells[7].querySelectorAll('button')].map(control => control.textContent).includes('Cancel') &&
         [...inlinePeer.cells[7].querySelectorAll('.bv-device-test-slot > button')]
             .map(control => control.textContent).join(',') === 'Test' &&
+        !inlinePeer.cells[7].querySelector('.bv-device-test-slot').textContent.includes('—') &&
         [...inlinePeer.cells[7].querySelectorAll('.bv-device-edit-actions > button')].slice(-3)
             .map(control => control.textContent).join(',') === 'Save,Edit,Cancel',
         'A saved Tailscale peer must expose its current base server inline with Test on the left.');
@@ -3063,16 +3077,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         request.data.mode === 'full_multi' && request.data.killSwitch === true && request.data.switchNow === true) &&
         inlinePeer.querySelector('.bv-device-server').value === 'inline-vpn',
         'Tailscale Save must switch the base server while retaining Base VPN + Multi-Path and its Kill Switch.');
-    inlinePeer.cells[5].querySelector('input[type="checkbox"]').click();
+    inlinePeer.cells[6].querySelector('input[type="checkbox"]').click();
     inlinePeer.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     inlinePeer = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104');
     assert(peerSaved.killSwitch === false && peerSaved.failure === 'wan' &&
-        !inlinePeer.cells[5].querySelector('input[type="checkbox"]').checked &&
+        !inlinePeer.cells[6].querySelector('input[type="checkbox"]').checked &&
         requests.some(request => request.action === 'assign' && request.data.id === 'tailnet1' &&
             request.data.mode === 'full_multi' && request.data.killSwitch === false && request.data.failure === 'wan'),
         'An inline Tailscale combined rule saves Kill Switch off and keeps the base server.');
-    inlinePeer.cells[5].querySelector('input[type="checkbox"]').click();
+    inlinePeer.cells[6].querySelector('input[type="checkbox"]').click();
     inlinePeer.cells[7].querySelector('[aria-label^="Save routing"]').click();
     await wait();
     const newPeer = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.105');
@@ -3111,17 +3125,17 @@ document.addEventListener('DOMContentLoaded', async () => {
             .filter(option => option.textContent === 'Local ISP (No VPN or Proxy)').length === 1,
         'A Tailscale Multi-Path device must keep its rules and show Local ISP only once.');
     const peerNoBaseKill = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104')
-        .cells[5].querySelector('input[type="checkbox"]');
+        .cells[6].querySelector('input[type="checkbox"]');
     assert(peerNoBaseKill.disabled && !peerNoBaseKill.checked,
         'A Tailscale Multi-Path device without a base server must disable Kill Switch inline.');
-    assert(rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104').cells[6]
+    assert(rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104').cells[5]
         .querySelector('input[type="checkbox"]').disabled,
         'Multi-Path must gray out Torrent Mode on Tailscale as well as Local Network.');
     peerSaved.killSwitch = true;
     bv('refresh').click();
     await wait();
     const legacyMulti = rowFor(bv('tailnet-device-list'), 'tailnet/100.101.102.104');
-    const legacyKill = legacyMulti.cells[5].querySelector('input[type="checkbox"]');
+    const legacyKill = legacyMulti.cells[6].querySelector('input[type="checkbox"]');
     assert(legacyKill.disabled && legacyKill.checked && legacyMulti.cells[4].textContent.includes('Kill Switch on'),
         'A saved no-base Multi-Path Kill Switch must remain visibly protected until edited.');
     peerSaved.killSwitch = false;
