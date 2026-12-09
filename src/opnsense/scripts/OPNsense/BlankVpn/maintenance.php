@@ -3,10 +3,12 @@
 require_once('/usr/local/etc/inc/config.inc');
 
 use OPNsense\BlankVpn\BlankVpn;
+use OPNsense\BlankVpn\AppleRules;
 use OPNsense\BlankVpn\ChinaRules;
 use OPNsense\BlankVpn\DeviceBindings;
 use OPNsense\BlankVpn\Diagnostics;
 use OPNsense\BlankVpn\Firewall;
+use OPNsense\BlankVpn\GoogleRules;
 use OPNsense\BlankVpn\Mullvad;
 use OPNsense\BlankVpn\NetflixRules;
 use OPNsense\BlankVpn\MullvadRecovery;
