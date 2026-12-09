@@ -4645,7 +4645,7 @@
             control.disabled = true;
             status.textContent = 'Checking Tor exit…';
             try {
-                const result = await api('checkTor');
+                const result = await api('checkTor', undefined, '', 'service', 60000);
                 status.textContent = result.connected
                     ? 'Tor connection confirmed. Exit IP: ' + result.exitIp +
                       (result.exitCountry ? ' · Country: ' + result.exitCountry.toUpperCase() : '') +
