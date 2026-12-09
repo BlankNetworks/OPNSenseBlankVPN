@@ -1,3 +1,8 @@
+## 0.8.162
+
+- Leave Test result cells empty until a VPN, proxy, or device test runs. The Test button remains visible without a dash beside it.
+- On the R86S, active Debian torrent peer packets from the NAS were observed in both directions on the Netherlands tunnel with Torrent Mode enabled. No direct WAN NAT state for the NAS appeared during the sampled run. Tunnel-outage and client IPv6 checks remain open.
+
 ## 0.8.161
 
 - Add per-device **Torrent Mode** to Local Network and Tailscale Network for **All traffic** routes. It forces Kill Switch on, ignores every direct-ISP Bypass list for that device, and uses a separate tunnel-only DNS listener. China Rules and every other device's routing stay unchanged.

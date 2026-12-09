@@ -1883,7 +1883,7 @@
                     status.setAttribute('aria-live', 'polite');
                     const port = profile.port || state.proxyNodes.find((node) => node.id === profile.node)?.port;
                     cell(row, port || '—', 'Port');
-                    const ping = cell(row, '—', 'Test result');
+                    const ping = cell(row, '', 'Test result');
                     ping.className = 'bv-ping-cell';
                     const actions = serverControls(row);
                     const remove = button('Remove', (event) => removeProfile(profile, event.currentTarget),
@@ -2963,7 +2963,7 @@
                 const status = node.disabled ? 'Disabled' : exit?.status || 'Ready to assign';
                 const core = cell(row, node.core, 'Core', status);
                 core.querySelector('small').title = status;
-                const ping = cell(row, '—', 'Test result');
+                const ping = cell(row, '', 'Test result');
                 ping.className = 'bv-ping-cell';
                 const actions = serverControls(row);
                 appendConnectionTest(actions, exit ? 'testExit' : 'testProxyNode', exit?.id || node.id, node.name,

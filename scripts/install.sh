@@ -2,7 +2,7 @@
 # Install the package pinned to this release on a supported OPNsense router.
 set -eu
 
-version=0.8.161
+version=0.8.162
 repository=BlankNetworks/OPNSenseBlankVPN
 
 fail() {
