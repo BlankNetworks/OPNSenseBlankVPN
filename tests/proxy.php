@@ -344,7 +344,8 @@ assertProxy($chicagoRoute['address'] !== $tokyoRoute['address'] &&
     $chicagoConfig['proxies'][0]['server'] !== $tokyoConfig['proxies'][0]['server'],
     'Keep router-visible addresses, listeners and NordVPN endpoints isolated across exits.');
 $ssConfig = ProxyRuntime::configuration($route, proxyNode($ss));
-assertProxy($ssConfig['mihomo']['rules'] === ['MATCH,blankvpn-upstream'], 'Single exit without direct fallback.');
+assertProxy($ssConfig['mihomo']['rules'] === ['MATCH,blankvpn-upstream', 'MATCH,REJECT'],
+    'Unsupported proxy protocols must fail closed.');
 $torNode = ProxyImport::manual('Tor network', 'socks5', '127.0.0.1', '9050', '', '', '', '');
 $torNode['id'] = ProxyCatalog::torId();
 $torNode['config']['udp'] = false;

@@ -1,3 +1,9 @@
+## 0.8.178
+
+- Reject traffic that a selected proxy cannot carry. In particular, an HTTPS proxy must not send iPhone QUIC/UDP directly through the router WAN when All traffic and Kill Switch are selected.
+- Show URnetwork HTTPS proxies under URnetwork in routing selectors with a `(Proxy)` label, including previously saved entries.
+- Rebuild active proxy configurations after the package update. Live Tailscale exit and WAN verification is required before claiming the leak is resolved.
+
 ## 0.8.177
 
 - Add an editable name for new URnetwork connections and separate it from the existing-connection picker.

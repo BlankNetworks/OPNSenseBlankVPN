@@ -30,7 +30,7 @@ final class ProxyRuntime
         return false;
     }
 
-    private const CONFIG_VERSION = 5;
+    private const CONFIG_VERSION = 6;
     private const RETRY_LIMIT = 900;
     private const STATUS_FILE = 'proxy-status.json';
     private const PROBE_TARGETS = [
@@ -259,7 +259,9 @@ final class ProxyRuntime
                 'mode' => 'rule', 'log-level' => 'silent', 'ipv6' => true,
                 'geo-auto-update' => false, 'tun' => ['enable' => false],
                 'profile' => ['store-selected' => false, 'store-fake-ip' => false],
-                'proxies' => [$target], 'rules' => ['MATCH,blankvpn-upstream'],
+                // Mihomo skips a selected proxy for protocols it cannot carry. A
+                // final reject prevents HTTP-only proxies from sending UDP direct.
+                'proxies' => [$target], 'rules' => ['MATCH,blankvpn-upstream', 'MATCH,REJECT'],
                 'dns' => [
                     'enable' => true, 'listen' => '127.0.0.1:' . $route['proxyDns'],
                     'ipv6' => false, 'enhanced-mode' => 'redir-host',

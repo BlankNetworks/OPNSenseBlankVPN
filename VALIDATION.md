@@ -1,3 +1,8 @@
+## URnetwork Tailscale proxy leak, 0.8.178
+
+- R86S 0.8.177: Justin iPhone over Tailscale with a full URnetwork HTTPS proxy route and Kill Switch showed the home ISP address at whatismyipaddress.com. PF showed UDP/443 to that site's address through both `tun216` and the WAN NAT path. A direct SOCKS request through the local proxy returned a different exit address. This is a confirmed leak on the old build.
+- Mihomo's rule engine continues to the next rule when a proxy cannot carry UDP. The generated configuration had only `MATCH,blankvpn-upstream`, allowing implicit direct fallback. The new final `MATCH,REJECT` is covered by configuration fixtures on both platforms. Router validation after installing 0.8.178 remains open.
+
 # Blank VPN & Proxy validation
 
 ## URnetwork free account and naming, 0.8.177

@@ -500,7 +500,10 @@
         }
 
         function exitChoice(profile) {
-            return {value: profile.id, label: profile.kind === 'group' ? profile.name : profile.name || profile.relay || profile.id,
+            const name = profile.name || profile.relay || profile.id;
+            const label = profile.kind === 'proxy' && profile.provider === 'urnetwork'
+                ? name.replace(/^URnetwork\s*[·:]\s*/i, '') + ' (Proxy)' : name;
+            return {value: profile.id, label: profile.kind === 'group' ? profile.name : label,
                 group: providerName(profile)};
         }
 
@@ -2116,9 +2119,14 @@
         }
 
         function routingServers() {
+            const proxyProvider = (node) => node.provider ||
+                (node.protocol === 'http' && /(?:^|\.)bringyour\.com$/i.test(node.host || '') ? 'urnetwork' : '');
+            const providers = new Map(state.proxyNodes.map((node) => [node.id, proxyProvider(node)]));
             const activeNodes = new Set(state.profiles.map((profile) => profile.node).filter(Boolean));
-            const servers = [...state.profiles.filter((profile) => !profile.disabled), ...state.proxyNodes.filter((node) => !node.disabled && !activeNodes.has(node.id))
-                .map((node) => ({...node, id: 'proxy-' + node.id, kind: 'proxy'}))];
+            const servers = [...state.profiles.filter((profile) => !profile.disabled).map((profile) =>
+                profile.kind === 'proxy' ? {...profile, provider: profile.provider || providers.get(profile.node)} : profile),
+            ...state.proxyNodes.filter((node) => !node.disabled && !activeNodes.has(node.id))
+                .map((node) => ({...node, id: 'proxy-' + node.id, kind: 'proxy', provider: proxyProvider(node)}))];
             const groups = state.groups.map((group) => ({id: group.id, name: group.name, kind: 'group', members: group.members}));
             return [...servers, ...groups].sort(compareServers);
         }
