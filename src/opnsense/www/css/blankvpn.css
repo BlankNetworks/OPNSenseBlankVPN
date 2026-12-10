@@ -250,6 +250,34 @@
     margin: .85rem 0;
 }
 
+.blankvpn .bv-ur-flow {
+    display: grid;
+    gap: .5rem;
+    max-width: 36rem;
+}
+
+.blankvpn .bv-ur-flow > label,
+.blankvpn .bv-ur-search-row > label {
+    display: grid;
+    gap: .25rem;
+    margin: 0;
+}
+
+.blankvpn .bv-ur-search-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: .5rem;
+    align-items: end;
+}
+
+.blankvpn .bv-ur-flow .form-control { width: 100%; }
+.blankvpn .bv-ur-flow p,
+.blankvpn .bv-ur-flow .bv-actions,
+.blankvpn .bv-ur-flow .bv-fields { margin: 0; }
+.blankvpn .bv-ur-flow .bv-fields { grid-template-columns: minmax(0, 1fr); }
+.blankvpn .bv-ur-flow .bv-actions { gap: .5rem; }
+.blankvpn .bv-ur-refresh { justify-self: start; padding: 0; text-decoration: underline; }
+
 .blankvpn .bv-grid {
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr));
 }

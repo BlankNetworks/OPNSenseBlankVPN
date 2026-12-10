@@ -4887,10 +4887,12 @@
                 const result = await api('urnetworkProxies', {});
                 const rows = result.proxies || [];
                 const newAllowed = result.pro === true || rows.length === 0;
+                const current = byId('ur-existing').value;
                 options(byId('ur-existing'), [
-                    ...(newAllowed ? [{value: 'new', label: 'Create new connection'}] : []),
+                    {value: 'new', label: 'Create new connection'},
                     ...rows.map((item) => ({value: item.id, label: item.name})),
-                ], null);
+                ], null, !newAllowed && current === 'new' && byId('ur-existing').dataset.requestNew !== '1'
+                    ? rows[0].id : current);
                 byId('ur-existing').dataset.rows = JSON.stringify(rows);
                 byId('ur-existing').dataset.pro = result.pro ? '1' : '0';
                 byId('ur-existing').dataset.enforced = result.proFeaturesEnforced ? '1' : '0';
@@ -4904,11 +4906,14 @@
             const selected = byId('ur-existing').value;
             const rows = JSON.parse(byId('ur-existing').dataset.rows || '[]');
             const existing = rows.find((item) => item.id === selected);
+            const newAllowed = byId('ur-existing').dataset.pro === '1' || rows.length === 0;
             const features = byId('ur-existing').dataset.pro === '1' ||
                 byId('ur-existing').dataset.enforced !== '1';
-            const vpnAllowed = existing ? existing.wireguard : features;
+            const vpnAllowed = existing ? existing.wireguard : newAllowed && features;
             byId('ur-create-vpn').disabled = !vpnAllowed;
+            byId('ur-create-proxy').disabled = selected === 'new' && !newAllowed;
             byId('ur-mode').disabled = selected !== 'new';
+            byId('ur-mode-field').hidden = selected !== 'new';
             byId('ur-location').disabled = selected !== 'new';
             const socks = byId('ur-protocol').querySelector('option[value="socks5"]');
             socks.disabled = existing ? !existing.socks5 : !features;
@@ -4916,7 +4921,8 @@
             byId('ur-capability').textContent = existing ?
                 (existing.wireguard ? 'This connection can be added to VPN Servers or Proxies. A new WireGuard config can retire the previous config after 30 days.' :
                     'This connection is HTTPS-only. Hosted WireGuard needs a new connection; remove this one in URnetwork or upgrade your plan.') :
-                (selected === 'new' ? 'A new hosted connection uses one URnetwork account slot.' :
+                (selected === 'new' ? (newAllowed ? 'A new hosted connection uses one URnetwork account slot.' :
+                    'This free account already has one hosted connection. Remove it manually in URnetwork or upgrade before adding a connection in the selected city.') :
                     'Choose a connection. This account has reached its hosted connection limit.');
             byId('ur-proxy-choice').hidden = true;
         }
@@ -4939,15 +4945,25 @@
             byId('ur-status').textContent = 'Searching URnetwork locations…';
             try {
                 const result = await api('urnetworkLocations', {query: byId('ur-query').value.trim()});
+                const query = byId('ur-query').value.trim().toLowerCase();
+                const first = (result.locations || []).find((item) => item.type === 'city' &&
+                    (item.city || item.name).toLowerCase() === query) || result.locations?.[0];
                 options(byId('ur-location'), [{value: 'best', label: 'Best Available'}, ...(result.locations || []).map((item) => ({value: item.id,
-                    label: item.name + ' (' + item.type + ', ' + item.providers + ' providers)'}))], null);
+                    label: item.name + ' (' + item.type + ', ' + item.providers + ' providers)'}))], null,
+                    query && first ? first.id : 'best');
+                byId('ur-existing').value = 'new';
+                byId('ur-existing').dataset.requestNew = '1';
+                updateUrChoices();
                 byId('ur-status').textContent = (result.locations || []).length + ' locations available.';
             } catch (error) {
                 byId('ur-status').textContent = errorMessage(error, 'URnetwork location search failed.');
             } finally { control.disabled = false; }
         });
         byId('ur-refresh').addEventListener('click', () => void refreshUrProxies());
-        byId('ur-existing').addEventListener('change', updateUrChoices);
+        byId('ur-existing').addEventListener('change', () => {
+            byId('ur-existing').dataset.requestNew = byId('ur-existing').value === 'new' ? '1' : '0';
+            updateUrChoices();
+        });
         byId('ur-create-proxy').addEventListener('click', () => { byId('ur-proxy-choice').hidden = false; });
         byId('ur-import').addEventListener('click', (event) => {
             const id = byId('ur-existing').value;

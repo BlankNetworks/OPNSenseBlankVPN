@@ -1,5 +1,9 @@
 # Blank VPN & Proxy validation
 
+## URnetwork city selection, 0.8.176
+
+The signed-in form is a compact vertical flow. Search selects the matching city and new-connection choice; an existing free-plan hosted connection shows why a second one cannot be added. OPNsense and iStoreOS use the same location response fields. Browser fixtures cover form behavior, while a live URnetwork account connection remains untested.
+
 ## URnetwork connection picker, 0.8.175
 
 The location and hosted connection controls now lead to one Add to VPN Servers action or an Add to Proxies action that reveals HTTPS/SOCKS5. Backend checks the shared active hosted connection limit and feature availability before account creation. Existing WireGuard connections can issue a new configuration through URnetwork's documented endpoint; existing HTTPS-only connections cannot be converted. Static checks, fixtures, and package CI cover the workflow. No URnetwork hosted connection was created or deleted for validation; a live account route test remains open.

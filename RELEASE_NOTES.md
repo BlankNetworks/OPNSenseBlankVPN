@@ -1,3 +1,8 @@
+## 0.8.176
+
+- Select matching city search results automatically and keep the location picker usable for a new URnetwork connection.
+- Arrange city, location, connection, and VPN or proxy actions in a compact vertical flow. Show the free hosted connection limit before a user attempts to add another connection.
+
 ## 0.8.175
 
 - Replace the separate URnetwork VPN and proxy forms with one location and hosted connection picker. Reveal HTTPS or SOCKS5 only after Add to Proxies.

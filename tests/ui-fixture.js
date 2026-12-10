@@ -2479,6 +2479,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         'URnetwork must explain its hosted WireGuard bridge and offer manual import.');
     assert(bv('ur-key').type === 'password' && bv('ur-location').tagName === 'SELECT' &&
         bv('ur-existing').tagName === 'SELECT' && bv('urnetwork-proxy').textContent.includes('Connection mode') &&
+        bv('ur-account').classList.contains('bv-ur-flow') &&
+        bv('ur-account').textContent.includes('Enter country or city') &&
+        bv('ur-account').textContent.includes('Connection name') &&
         bv('ur-create-vpn').textContent === 'Add to VPN Servers' &&
         bv('ur-create-proxy').textContent === 'Add to Proxies',
         'URnetwork API key, VPN, and proxy sections must appear in VPN Login.');

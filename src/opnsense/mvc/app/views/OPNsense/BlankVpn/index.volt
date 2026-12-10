@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.175" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.175" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.176" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.176" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -141,12 +141,14 @@
                         <p id="bv-ur-status" role="status">Checking saved URnetwork key…</p>
                         <form id="bv-ur-login"><div class="bv-fields"><label>URnetwork API key <input id="bv-ur-key" class="form-control" type="password" autocomplete="off" spellcheck="false" required></label></div><button type="submit" class="btn btn-primary">Save API key</button></form>
                         <div class="bv-actions"><button id="bv-ur-sign-out" type="button" class="btn btn-default" hidden>Remove saved API key</button><a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Manage URnetwork connections</a></div>
-                        <div id="bv-ur-account" hidden>
-                            <div class="bv-fields"><label>Search country, region or city <input id="bv-ur-query" class="form-control" maxlength="64" placeholder="Canada"></label><label>Available location <select id="bv-ur-location" class="form-control"><option value="best">Best Available</option></select></label></div>
-                            <div class="bv-actions"><button id="bv-ur-search" type="button" class="btn btn-default">Find locations</button></div>
-                            <div class="bv-fields"><label>Connection <select id="bv-ur-existing" class="form-control"><option value="new">Create new connection</option></select></label><label>Connection mode <select id="bv-ur-mode" class="form-control"><option value="auto">Auto</option><option value="quality">Web</option><option value="speed">Streaming</option></select></label></div>
+                        <div id="bv-ur-account" class="bv-ur-flow" hidden>
+                            <div class="bv-ur-search-row"><label>Enter country or city <input id="bv-ur-query" class="form-control" maxlength="64" placeholder="City or country"></label><button id="bv-ur-search" type="button" class="btn btn-default">Find locations</button></div>
+                            <label>Location <select id="bv-ur-location" class="form-control"><option value="best">Best Available</option></select></label>
+                            <label>Connection name <select id="bv-ur-existing" class="form-control"><option value="new">Create new connection</option></select></label>
+                            <label id="bv-ur-mode-field">Connection mode <select id="bv-ur-mode" class="form-control"><option value="auto">Auto</option><option value="quality">Web</option><option value="speed">Streaming</option></select></label>
+                            <button id="bv-ur-refresh" type="button" class="btn btn-link bv-ur-refresh">Refresh connections</button>
                             <p id="bv-ur-capability" class="text-muted">Loading account connections…</p>
-                            <div class="bv-actions"><button id="bv-ur-refresh" type="button" class="btn btn-default">Refresh connections</button><button id="bv-ur-create-vpn" type="button" class="btn btn-primary">Add to VPN Servers</button><button id="bv-ur-create-proxy" type="button" class="btn btn-primary">Add to Proxies</button></div>
+                            <div class="bv-actions"><button id="bv-ur-create-vpn" type="button" class="btn btn-primary">Add to VPN Servers</button><button id="bv-ur-create-proxy" type="button" class="btn btn-primary">Add to Proxies</button></div>
                             <div id="bv-ur-proxy-choice" hidden><div class="bv-fields"><label>Proxy type <select id="bv-ur-protocol" class="form-control"><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label></div><button id="bv-ur-import" type="button" class="btn btn-primary">Save proxy</button></div>
                             <p class="text-muted">Best Available chooses a nearby provider. Hosted connections use Strong Anonymization. WireGuard and proxy connections do not include the native app's post-quantum encryption.</p>
                         </div>
