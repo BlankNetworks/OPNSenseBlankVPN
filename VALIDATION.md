@@ -1,5 +1,9 @@
 # Blank VPN & Proxy validation
 
+## URnetwork API-key hosted proxies, 0.8.169
+
+The URnetwork Operator API documentation confirms that an account API key can list hosted proxies, search active provider locations, and create an HTTPS proxy at a country, region, or city on the free plan. The free plan allows one active proxy. Blank VPN now stores the API key privately, creates or imports an HTTPS proxy into Proxy Servers, and preserves imported routes when the API key is removed. This is distinct from UR Pro WireGuard import and from the native sealed Connect client. Browser fixture and package tests cover the interface and proxy type mapping. An account-backed API-key login, proxy creation and an actual client exit check remain untested; do not mark this feature live verified until those checks pass on a router. [URnetwork API](https://ur.io/docs/api/network) · [Hosted proxies](https://ur.io/docs/hosted-proxies).
+
 ## British TV Multi-Path live routing, 2026-12-07
 
 On an R86S running OPNsense and Blank VPN & Proxy 0.8.155, Justin iPhone played BBC iPlayer and Channel 4 VOD through the British TV Multi-Path service with no base VPN. The saved service applied to both Local Wi-Fi and Tailscale. The selected exit was a Mysterium Glasgow residential tunnel. The owner confirmed playback on Local Wi-Fi, then on Tailscale over cellular with the R86S as exit node. These are live results for this router, exit, device and test time; other providers and devices still need their own playback checks.

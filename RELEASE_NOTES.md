@@ -1,3 +1,8 @@
+## 0.8.169
+
+- Add URnetwork API-key sign-in and location-selected hosted HTTPS proxies in Proxy Login. Free accounts can import their existing proxy or create one within the provider limit; UR Pro WireGuard import remains in VPN Login.
+- Keep the saved API key in private router storage and private backups. Removing it leaves imported proxy routes in place. Account-backed sign-in and routing still need a live test.
+
 ## 0.8.168
 
 - Route common STUN/TURN ports through the selected Full or Full + Multi-Path base exit before broad destination Bypass lists. Block these ports when the exit is down and block public IPv6 STUN on current IPv4-only exits. Explicit device Local ISP rules stay direct.

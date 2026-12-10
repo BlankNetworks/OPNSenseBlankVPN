@@ -2477,6 +2477,9 @@ document.addEventListener('DOMContentLoaded', async () => {
         !bv('provider-import').hidden && bv('provider-manual').open &&
         bv('urnetwork-walkthrough').textContent.includes('WireGuard'),
         'URnetwork must explain its hosted WireGuard bridge and offer manual import.');
+    assert(bv('ur-key').type === 'password' && bv('ur-location').tagName === 'SELECT' &&
+        bv('ur-existing').tagName === 'SELECT' && bv('urnetwork-proxy').textContent.includes('Free accounts'),
+        'URnetwork free-plan API key, location picker and existing proxy import must appear in Proxy Login.');
     bv('provider').value = 'openvpn';
     bv('provider-picker').requestSubmit();
     assert(!bv('openvpn-setup').hidden && bv('provider-manual').hidden &&

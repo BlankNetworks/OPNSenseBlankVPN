@@ -228,7 +228,7 @@
             if (method === 'POST' && controller !== 'update' && !state.dashboardReady) {
                 throw new Error('Reload the saved settings before making changes.');
             }
-            if (insecureWebGui && ['addProxyNode', 'addSubscription', 'importProxies', 'providerLogin', 'ivpnLogin', 'importProfile', 'replaceProtonProfile'].includes(action)) {
+            if (insecureWebGui && ['addProxyNode', 'addSubscription', 'importProxies', 'providerLogin', 'ivpnLogin', 'importProfile', 'replaceProtonProfile', 'urnetworkLogin', 'urnetworkCreate', 'urnetworkImport'].includes(action)) {
                 throw new Error('Open the OPNsense WebGUI over HTTPS before submitting credentials or configuration files.');
             }
             const request = {
@@ -583,7 +583,7 @@
             byId('provider-secret-label').textContent = password ? 'PIA password'
                 : provider === 'azire' ? 'AzireVPN API token' : 'NordVPN router login token';
             byId('provider-status').textContent = urnetwork
-                ? 'Sign in at URnetwork, create a UR Pro WireGuard proxy, then import its configuration below.'
+                ? 'For a free account, save your API key under Proxy Login to create a location-selected HTTPS proxy. UR Pro WireGuard profiles can be imported below.'
                 : supportedLogin
                 ? insecureWebGui ? translated('Open the OPNsense WebGUI over HTTPS to sign in.')
                     : signedIn ? (ivpn && state.ivpnAuth.message ? state.ivpnAuth.message : translated('Login saved on this router.'))
@@ -4866,6 +4866,78 @@
         });
         manualFields();
 
+        async function refreshUrStatus() {
+            try {
+                const result = await api('urnetworkStatus');
+                const ready = result.authenticated === true;
+                byId('ur-status').textContent = ready ? 'API key saved on this router.' :
+                    'Save an API key from your URnetwork account to choose a location.';
+                byId('ur-login').hidden = ready || insecureWebGui;
+                byId('ur-account').hidden = !ready || insecureWebGui;
+                byId('ur-sign-out').hidden = !ready || insecureWebGui;
+                if (ready) void refreshUrProxies();
+            } catch (error) {
+                byId('ur-status').textContent = errorMessage(error, 'URnetwork status unavailable.');
+            }
+        }
+
+        async function refreshUrProxies() {
+            try {
+                const result = await api('urnetworkProxies', {});
+                options(byId('ur-existing'), (result.proxies || []).map((item) =>
+                    ({value: item.id, label: item.name})), 'Choose an existing HTTPS proxy');
+            } catch (error) {
+                byId('ur-status').textContent = errorMessage(error, 'Could not load URnetwork proxies.');
+            }
+        }
+
+        byId('ur-login').addEventListener('submit', (event) => {
+            event.preventDefault();
+            const key = byId('ur-key').value.trim();
+            void mutate(event.submitter, () => api('urnetworkLogin', {key}), 'URnetwork API key saved.', () => {
+                byId('ur-key').value = '';
+                void refreshUrStatus();
+            });
+        });
+        byId('ur-open-proxy-login').addEventListener('click', () => showSection('proxies'));
+        byId('ur-sign-out').addEventListener('click', (event) => {
+            void mutate(event.currentTarget, () => api('urnetworkLogout', {}), 'Saved URnetwork API key removed.',
+                () => void refreshUrStatus());
+        });
+        byId('ur-search').addEventListener('click', async (event) => {
+            const control = event.currentTarget;
+            control.disabled = true;
+            byId('ur-status').textContent = 'Searching URnetwork locations…';
+            try {
+                const result = await api('urnetworkLocations', {query: byId('ur-query').value.trim()});
+                options(byId('ur-location'), (result.locations || []).map((item) => ({value: item.id,
+                    label: item.name + ' (' + item.type + ', ' + item.providers + ' providers)'})), 'Choose a location');
+                if (!byId('ur-name').value.trim() && result.locations?.length) {
+                    byId('ur-name').value = result.locations[0].name;
+                }
+                byId('ur-status').textContent = (result.locations || []).length + ' locations available.';
+            } catch (error) {
+                byId('ur-status').textContent = errorMessage(error, 'URnetwork location search failed.');
+            } finally { control.disabled = false; }
+        });
+        byId('ur-refresh').addEventListener('click', () => void refreshUrProxies());
+        byId('ur-import').addEventListener('click', (event) => {
+            const id = byId('ur-existing').value;
+            if (!id) { byId('ur-status').textContent = 'Choose an existing HTTPS proxy.'; return; }
+            void mutate(event.currentTarget, () => api('urnetworkImport', {id}), 'URnetwork proxy imported.',
+                () => void reloadProxyCatalog());
+        });
+        byId('ur-create').addEventListener('submit', (event) => {
+            event.preventDefault();
+            const location = byId('ur-location').value;
+            if (!location) { byId('ur-status').textContent = 'Find and choose a location first.'; return; }
+            void mutate(event.submitter, () => api('urnetworkCreate', {location, name: byId('ur-name').value.trim()}),
+                'URnetwork HTTPS proxy created and saved.', () => {
+                    void refreshUrProxies();
+                    void reloadProxyCatalog();
+                });
+        });
+
         byId('core-manager').addEventListener('toggle', () => {
             if (byId('core-manager').open && state.canManageCores) {
                 void refreshCores();
@@ -5345,7 +5417,7 @@
             }
         });
         byId('dashboard-retry').addEventListener('click', () => void refreshDashboard());
-        void refreshDashboard();
+        void refreshDashboard().then(() => refreshUrStatus());
         window.setInterval(() => {
             if (document.hidden || state.busy) {
                 return;

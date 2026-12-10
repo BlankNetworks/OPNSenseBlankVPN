@@ -183,7 +183,7 @@ final class PrivateBackup
     private static function allowedName(string $name): bool
     {
         return in_array($name, ['proxy-catalog.json', 'mullvad-account-binding.json'], true) ||
-            preg_match('/^(?:(?:mullvad-login|mullvad-registration|mysterium|ivpn|azire-registration)-[a-f0-9]{64}|vpn-login-(?:azire|nord|pia)-[a-f0-9]{64})\.json$/D', $name) === 1;
+            preg_match('/^(?:(?:mullvad-login|mullvad-registration|mysterium|ivpn|urnetwork|azire-registration)-[a-f0-9]{64}|vpn-login-(?:azire|nord|pia)-[a-f0-9]{64})\.json$/D', $name) === 1;
     }
 
     private static function readFile(string $path): string
@@ -209,7 +209,7 @@ final class PrivateBackup
     {
         return ['files' => count($files), 'proxyServers' => self::proxyCount($files),
             'savedLogins' => count(array_filter(array_keys($files), static fn (string $name): bool =>
-                preg_match('/^(?:mullvad-login|vpn-login|mysterium|ivpn)-/', $name) === 1))];
+                preg_match('/^(?:mullvad-login|vpn-login|mysterium|ivpn|urnetwork)-/', $name) === 1))];
     }
 
     private static function decodeBase64(mixed $value, int $expected = 0): string

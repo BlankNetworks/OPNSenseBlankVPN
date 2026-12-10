@@ -37,6 +37,7 @@ use OPNsense\BlankVpn\RepositoryRules;
 use OPNsense\BlankVpn\SmartRouting;
 use OPNsense\BlankVpn\TorService;
 use OPNsense\BlankVpn\VpnProviders;
+use OPNsense\BlankVpn\Urnetwork;
 use OPNsense\BlankVpn\WireGuard;
 use OPNsense\BlankVpn\WanEgress;
 
@@ -3262,6 +3263,61 @@ class ServiceController extends ApiControllerBase
     public function proxyCatalogAction()
     {
         return $this->respond(fn () => ProxyCatalog::publicView(), false, true);
+    }
+
+    public function urnetworkStatusAction()
+    {
+        return $this->respond(fn () => (new Urnetwork($this->requireProviderUser()))->status(), false, true, true);
+    }
+
+    public function urnetworkLoginAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(fn () =>
+            (new Urnetwork($this->requireProviderUser()))->login($this->input('key', 1024))
+        ), true, true, true);
+    }
+
+    public function urnetworkLogoutAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(fn () =>
+            (new Urnetwork($this->requireProviderUser()))->logout()
+        ), true, true, true);
+    }
+
+    public function urnetworkLocationsAction()
+    {
+        return $this->respond(fn () => (new Urnetwork($this->requireProviderUser()))->locations(
+            $this->input('query', 64)), true, true, true);
+    }
+
+    public function urnetworkProxiesAction()
+    {
+        return $this->respond(fn () => (new Urnetwork($this->requireProviderUser()))->proxies(), true, true, true);
+    }
+
+    public function urnetworkImportAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $endpoint = (new Urnetwork($this->requireProviderUser()))->import($this->input('id', 64));
+            $node = ProxyImport::manual($endpoint['name'], 'https', $endpoint['host'],
+                (string)$endpoint['port'], '', '', '', '');
+            $node['customName'] = true;
+            ProxyCatalog::saveManual([$node['id'] => $node]);
+            return ['id' => $node['id']];
+        }), true, true, true);
+    }
+
+    public function urnetworkCreateAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $endpoint = (new Urnetwork($this->requireProviderUser()))->create(
+                $this->input('location', 64), $this->input('name', 64));
+            $node = ProxyImport::manual($endpoint['name'], 'https', $endpoint['host'],
+                (string)$endpoint['port'], '', '', '', '');
+            $node['customName'] = true;
+            ProxyCatalog::saveManual([$node['id'] => $node]);
+            return ['id' => $node['id']];
+        }), true, true, true);
     }
 
     public function importProxiesAction()
