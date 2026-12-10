@@ -583,7 +583,7 @@
             byId('provider-secret-label').textContent = password ? 'PIA password'
                 : provider === 'azire' ? 'AzireVPN API token' : 'NordVPN router login token';
             byId('provider-status').textContent = urnetwork
-                ? 'For a free account, save your API key under Proxy Login to create a location-selected HTTPS proxy. UR Pro WireGuard profiles can be imported below.'
+                ? 'Manage your URnetwork API key, VPN tunnels, HTTPS proxies, and hosting below. URnetwork determines which connections your account can create.'
                 : supportedLogin
                 ? insecureWebGui ? translated('Open the OPNsense WebGUI over HTTPS to sign in.')
                     : signedIn ? (ivpn && state.ivpnAuth.message ? state.ivpnAuth.message : translated('Login saved on this router.'))

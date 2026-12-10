@@ -1,3 +1,7 @@
+## 0.8.173
+
+- Correct the URnetwork status text so it directs users to the VPN, proxy, and Host sections on the same VPN Login page.
+
 ## 0.8.172
 
 - Show separate VPN tunnel, HTTPS proxy and Host sections together under VPN Login → URnetwork. Share the saved account and location choice across both connection actions.
