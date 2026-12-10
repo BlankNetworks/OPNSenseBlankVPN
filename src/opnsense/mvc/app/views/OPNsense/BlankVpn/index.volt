@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.169" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.169" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.170" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.170" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -401,10 +401,12 @@
                 <a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Manage URnetwork proxies</a></div>
             <div id="bv-ur-account" hidden>
                 <div class="bv-fields"><label>Search country, region or city <input id="bv-ur-query" class="form-control" maxlength="64" placeholder="Canada"></label>
-                    <label>Available location <select id="bv-ur-location" class="form-control"></select></label></div>
+                    <label>Available location <select id="bv-ur-location" class="form-control"><option value="best">Best Available</option></select></label></div>
                 <div class="bv-actions"><button id="bv-ur-search" type="button" class="btn btn-default">Find locations</button></div>
-                <form id="bv-ur-create"><div class="bv-fields"><label>Proxy name <input id="bv-ur-name" class="form-control" maxlength="64" required placeholder="URnetwork Canada"></label></div>
+                <form id="bv-ur-create"><div class="bv-fields"><label>Proxy name <input id="bv-ur-name" class="form-control" maxlength="64" required placeholder="URnetwork Canada"></label>
+                    <label>Connection mode <select id="bv-ur-mode" class="form-control"><option value="auto">Auto</option><option value="quality">Web</option><option value="speed">Streaming</option></select></label></div>
                     <button type="submit" class="btn btn-primary">Create HTTPS proxy here</button></form>
+                <p class="text-muted">Best Available selects nearby providers. Strong Anonymization is always on for hosted proxies. Post Quantum Encryption requires URnetwork's native app or SDK and is unavailable through a hosted proxy.</p>
                 <p class="text-muted">On the free plan, import your existing proxy or remove it on URnetwork before creating another. URnetwork proxy URLs are credentials; removing the saved API key leaves imported proxy routes in place.</p>
                 <div class="bv-fields"><label>Existing hosted HTTPS proxy <select id="bv-ur-existing" class="form-control"></select></label></div>
                 <div class="bv-actions"><button id="bv-ur-refresh" type="button" class="btn btn-default">Load existing proxies</button>

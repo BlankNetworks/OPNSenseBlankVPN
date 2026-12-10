@@ -4910,8 +4910,8 @@
             byId('ur-status').textContent = 'Searching URnetwork locations…';
             try {
                 const result = await api('urnetworkLocations', {query: byId('ur-query').value.trim()});
-                options(byId('ur-location'), (result.locations || []).map((item) => ({value: item.id,
-                    label: item.name + ' (' + item.type + ', ' + item.providers + ' providers)'})), 'Choose a location');
+                options(byId('ur-location'), [{value: 'best', label: 'Best Available'}, ...(result.locations || []).map((item) => ({value: item.id,
+                    label: item.name + ' (' + item.type + ', ' + item.providers + ' providers)'}))], null);
                 if (!byId('ur-name').value.trim() && result.locations?.length) {
                     byId('ur-name').value = result.locations[0].name;
                 }
@@ -4931,7 +4931,7 @@
             event.preventDefault();
             const location = byId('ur-location').value;
             if (!location) { byId('ur-status').textContent = 'Find and choose a location first.'; return; }
-            void mutate(event.submitter, () => api('urnetworkCreate', {location, name: byId('ur-name').value.trim()}),
+            void mutate(event.submitter, () => api('urnetworkCreate', {location, mode: byId('ur-mode').value, name: byId('ur-name').value.trim()}),
                 'URnetwork HTTPS proxy created and saved.', () => {
                     void refreshUrProxies();
                     void reloadProxyCatalog();

@@ -2480,6 +2480,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('ur-key').type === 'password' && bv('ur-location').tagName === 'SELECT' &&
         bv('ur-existing').tagName === 'SELECT' && bv('urnetwork-proxy').textContent.includes('Free accounts'),
         'URnetwork free-plan API key, location picker and existing proxy import must appear in Proxy Login.');
+    assert(bv('ur-location').value === 'best' &&
+        [...bv('ur-mode').options].map(option => option.textContent).join('|') === 'Auto|Web|Streaming' &&
+        bv('urnetwork-proxy').textContent.includes('Post Quantum Encryption'),
+        'URnetwork must show Best Available, the app modes and hosted-proxy encryption limits.');
     bv('provider').value = 'openvpn';
     bv('provider-picker').requestSubmit();
     assert(!bv('openvpn-setup').hidden && bv('provider-manual').hidden &&

@@ -1,5 +1,9 @@
 # Blank VPN & Proxy validation
 
+## URnetwork hosted proxy choices, 0.8.170
+
+The Operator API documents Best Available and the `auto`, `quality` (Web), and `speed` (Streaming) performance windows. The OPNsense client now sends these choices when it creates a hosted HTTPS proxy. API-key sign-in, proxy creation, and route assignment are code and fixture checked; a live URnetwork account and a router traffic check remain outstanding. Hosted proxies force the relayed path and cannot provide the native app's end-to-end Post Quantum Encryption. No URnetwork provider is installed or exposed by the package.
+
 ## URnetwork API-key hosted proxies, 0.8.169
 
 The URnetwork Operator API documentation confirms that an account API key can list hosted proxies, search active provider locations, and create an HTTPS proxy at a country, region, or city on the free plan. The free plan allows one active proxy. Blank VPN now stores the API key privately, creates or imports an HTTPS proxy into Proxy Servers, and preserves imported routes when the API key is removed. This is distinct from UR Pro WireGuard import and from the native sealed Connect client. Browser fixture and package tests cover the interface and proxy type mapping. An account-backed API-key login, proxy creation and an actual client exit check remain untested; do not mark this feature live verified until those checks pass on a router. [URnetwork API](https://ur.io/docs/api/network) · [Hosted proxies](https://ur.io/docs/hosted-proxies).

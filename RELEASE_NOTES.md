@@ -1,3 +1,8 @@
+## 0.8.170
+
+- Add Best Available and Auto, Web, or Streaming choices when creating a URnetwork hosted HTTPS proxy. Best Available uses URnetwork's current provider selection; Web and Streaming select its quality and speed windows.
+- Keep Strong Anonymization on for hosted proxies. Explain that Post Quantum Encryption requires the native URnetwork client or SDK, and that public node hosting is not managed by this FreeBSD package.
+
 ## 0.8.169
 
 - Add URnetwork API-key sign-in and location-selected hosted HTTPS proxies in Proxy Login. Free accounts can import their existing proxy or create one within the provider limit; UR Pro WireGuard import remains in VPN Login.

@@ -3311,7 +3311,7 @@ class ServiceController extends ApiControllerBase
     {
         return $this->respond(fn () => Operations::exclusive(function () {
             $endpoint = (new Urnetwork($this->requireProviderUser()))->create(
-                $this->input('location', 64), $this->input('name', 64));
+                $this->input('location', 64), $this->input('name', 64), $this->input('mode', 16));
             $node = ProxyImport::manual($endpoint['name'], 'https', $endpoint['host'],
                 (string)$endpoint['port'], '', '', '', '');
             $node['customName'] = true;
