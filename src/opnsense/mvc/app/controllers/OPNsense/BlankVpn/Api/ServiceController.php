@@ -3298,9 +3298,10 @@ class ServiceController extends ApiControllerBase
     public function urnetworkImportAction()
     {
         return $this->respond(fn () => Operations::exclusive(function () {
-            $endpoint = (new Urnetwork($this->requireProviderUser()))->import($this->input('id', 64));
-            $node = ProxyImport::manual($endpoint['name'], 'https', $endpoint['host'],
-                (string)$endpoint['port'], '', '', '', '');
+            $endpoint = (new Urnetwork($this->requireProviderUser()))->import(
+                $this->input('id', 64), $this->input('protocol', 16) ?: 'https');
+            $node = ProxyImport::manual($endpoint['name'], $endpoint['protocol'] ?? 'https', $endpoint['host'],
+                (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
@@ -3311,9 +3312,10 @@ class ServiceController extends ApiControllerBase
     {
         return $this->respond(fn () => Operations::exclusive(function () {
             $endpoint = (new Urnetwork($this->requireProviderUser()))->create(
-                $this->input('location', 64), $this->input('name', 64), $this->input('mode', 16));
-            $node = ProxyImport::manual($endpoint['name'], 'https', $endpoint['host'],
-                (string)$endpoint['port'], '', '', '', '');
+                $this->input('location', 64), $this->input('name', 64), $this->input('mode', 16),
+                $this->input('protocol', 16) ?: 'https');
+            $node = ProxyImport::manual($endpoint['name'], $endpoint['protocol'] ?? 'https', $endpoint['host'],
+                (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
@@ -3324,9 +3326,11 @@ class ServiceController extends ApiControllerBase
     {
         return $this->respond(fn () => Operations::exclusive(function () {
             WireGuard::preflight();
-            $name = $this->name();
-            $issued = (new Urnetwork($this->requireProviderUser()))->createTunnel(
-                $this->input('location', 64), $name, $this->input('mode', 16));
+            $urnetwork = new Urnetwork($this->requireProviderUser());
+            $existing = $this->input('existing', 64);
+            $issued = $existing !== '' ? $urnetwork->tunnelFromExisting($existing) :
+                $urnetwork->createTunnel($this->input('location', 64), $this->name(), $this->input('mode', 16));
+            $name = $issued['name'];
             $mullvad = new Mullvad();
             $config = $mullvad->parseConfig($issued['config']);
             $identity = $config;

@@ -1,5 +1,9 @@
 # Blank VPN & Proxy validation
 
+## URnetwork connection picker, 0.8.175
+
+The location and hosted connection controls now lead to one Add to VPN Servers action or an Add to Proxies action that reveals HTTPS/SOCKS5. Backend checks the shared active hosted connection limit and feature availability before account creation. Existing WireGuard connections can issue a new configuration through URnetwork's documented endpoint; existing HTTPS-only connections cannot be converted. Static checks, fixtures, and package CI cover the workflow. No URnetwork hosted connection was created or deleted for validation; a live account route test remains open.
+
 ## URnetwork signed-out layout, 0.8.174
 
 VPN Login → URnetwork shows the VPN tunnel, HTTPS proxy, and Host sections before sign-in. Connection controls unlock after the account API key is saved. Browser fixtures cover the layout; live account traffic remains open.

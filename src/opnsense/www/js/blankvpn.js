@@ -4885,11 +4885,40 @@
         async function refreshUrProxies() {
             try {
                 const result = await api('urnetworkProxies', {});
-                options(byId('ur-existing'), (result.proxies || []).map((item) =>
-                    ({value: item.id, label: item.name})), 'Choose an existing HTTPS proxy');
+                const rows = result.proxies || [];
+                const newAllowed = result.pro === true || rows.length === 0;
+                options(byId('ur-existing'), [
+                    ...(newAllowed ? [{value: 'new', label: 'Create new connection'}] : []),
+                    ...rows.map((item) => ({value: item.id, label: item.name})),
+                ], null);
+                byId('ur-existing').dataset.rows = JSON.stringify(rows);
+                byId('ur-existing').dataset.pro = result.pro ? '1' : '0';
+                byId('ur-existing').dataset.enforced = result.proFeaturesEnforced ? '1' : '0';
+                updateUrChoices();
             } catch (error) {
                 byId('ur-status').textContent = errorMessage(error, 'Could not load URnetwork proxies.');
             }
+        }
+
+        function updateUrChoices() {
+            const selected = byId('ur-existing').value;
+            const rows = JSON.parse(byId('ur-existing').dataset.rows || '[]');
+            const existing = rows.find((item) => item.id === selected);
+            const features = byId('ur-existing').dataset.pro === '1' ||
+                byId('ur-existing').dataset.enforced !== '1';
+            const vpnAllowed = existing ? existing.wireguard : features;
+            byId('ur-create-vpn').disabled = !vpnAllowed;
+            byId('ur-mode').disabled = selected !== 'new';
+            byId('ur-location').disabled = selected !== 'new';
+            const socks = byId('ur-protocol').querySelector('option[value="socks5"]');
+            socks.disabled = existing ? !existing.socks5 : !features;
+            if (socks.disabled && byId('ur-protocol').value === 'socks5') byId('ur-protocol').value = 'https';
+            byId('ur-capability').textContent = existing ?
+                (existing.wireguard ? 'This connection can be added to VPN Servers or Proxies. A new WireGuard config can retire the previous config after 30 days.' :
+                    'This connection is HTTPS-only. Hosted WireGuard needs a new connection; remove this one in URnetwork or upgrade your plan.') :
+                (selected === 'new' ? 'A new hosted connection uses one URnetwork account slot.' :
+                    'Choose a connection. This account has reached its hosted connection limit.');
+            byId('ur-proxy-choice').hidden = true;
         }
 
         byId('ur-login').addEventListener('submit', (event) => {
@@ -4912,36 +4941,31 @@
                 const result = await api('urnetworkLocations', {query: byId('ur-query').value.trim()});
                 options(byId('ur-location'), [{value: 'best', label: 'Best Available'}, ...(result.locations || []).map((item) => ({value: item.id,
                     label: item.name + ' (' + item.type + ', ' + item.providers + ' providers)'}))], null);
-                if (!byId('ur-name').value.trim() && result.locations?.length) {
-                    byId('ur-name').value = result.locations[0].name;
-                }
                 byId('ur-status').textContent = (result.locations || []).length + ' locations available.';
             } catch (error) {
                 byId('ur-status').textContent = errorMessage(error, 'URnetwork location search failed.');
             } finally { control.disabled = false; }
         });
         byId('ur-refresh').addEventListener('click', () => void refreshUrProxies());
+        byId('ur-existing').addEventListener('change', updateUrChoices);
+        byId('ur-create-proxy').addEventListener('click', () => { byId('ur-proxy-choice').hidden = false; });
         byId('ur-import').addEventListener('click', (event) => {
             const id = byId('ur-existing').value;
-            if (!id) { byId('ur-status').textContent = 'Choose an existing HTTPS proxy.'; return; }
-            void mutate(event.currentTarget, () => api('urnetworkImport', {id}), 'URnetwork proxy imported.',
-                () => void reloadProxyCatalog());
+            const protocol = byId('ur-protocol').value;
+            const name = ('URnetwork · ' + (byId('ur-location').selectedOptions[0]?.textContent || 'Best Available').split(' (')[0]).slice(0, 64);
+            const payload = id === 'new' ? {location: byId('ur-location').value, mode: byId('ur-mode').value,
+                name, protocol} : {id, protocol};
+            void mutate(event.currentTarget, () => api(id === 'new' ? 'urnetworkCreate' : 'urnetworkImport', payload),
+                'URnetwork proxy added.', () => { void refreshUrProxies(); void reloadProxyCatalog(); });
         });
-        function createUrConnection(vpn, control) {
-            const location = byId('ur-location').value;
-            if (!location) { byId('ur-status').textContent = 'Find and choose a location first.'; return; }
-            const name = byId('ur-name').value.trim();
-            if (!name) { byId('ur-status').textContent = 'Enter a connection name.'; return; }
-            void mutate(control, () => api(vpn ? 'urnetworkTunnel' : 'urnetworkCreate',
-                {location, mode: byId('ur-mode').value, name}),
-                vpn ? 'URnetwork VPN tunnel added.' : 'URnetwork HTTPS proxy added.', () => {
-                    void refreshUrProxies();
-                    if (vpn) void refreshDashboard();
-                    else void reloadProxyCatalog();
-                });
-        }
-        byId('ur-create-vpn').addEventListener('click', (event) => createUrConnection(true, event.currentTarget));
-        byId('ur-create-proxy').addEventListener('click', (event) => createUrConnection(false, event.currentTarget));
+        byId('ur-create-vpn').addEventListener('click', (event) => {
+            const id = byId('ur-existing').value;
+            const name = ('URnetwork · ' + (byId('ur-location').selectedOptions[0]?.textContent || 'Best Available').split(' (')[0]).slice(0, 64);
+            const payload = id === 'new' ? {location: byId('ur-location').value, mode: byId('ur-mode').value,
+                name} : {existing: id};
+            void mutate(event.currentTarget, () => api('urnetworkTunnel', payload),
+                'URnetwork VPN tunnel added.', () => { void refreshUrProxies(); void refreshDashboard(); });
+        });
 
         byId('core-manager').addEventListener('toggle', () => {
             if (byId('core-manager').open && state.canManageCores) {

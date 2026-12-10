@@ -1,3 +1,9 @@
+## 0.8.175
+
+- Replace the separate URnetwork VPN and proxy forms with one location and hosted connection picker. Reveal HTTPS or SOCKS5 only after Add to Proxies.
+- Reuse an existing hosted WireGuard connection without spending another account slot. Check the free account's shared hosted connection cap and Pro feature enforcement before creating a connection; explain when an HTTPS-only connection cannot become WireGuard.
+- Save URnetwork SOCKS5 credentials as a proxy server when available. The free native app VPN remains distinct from hosted WireGuard. Live account traffic still needs verification.
+
 ## 0.8.174
 
 - Keep the VPN tunnel, HTTPS proxy, and Host sections visible in VPN Login → URnetwork before an API key is saved. The first two sections explain that an API key is needed to create a connection.
