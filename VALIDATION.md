@@ -1,5 +1,10 @@
 # Blank VPN & Proxy validation
 
+## URnetwork page layout, 0.8.172
+
+The VPN Login → URnetwork page now has separate VPN tunnel, HTTPS proxy and Host sections. The connection controls share one account key and location picker. Browser fixture and installer checks cover this layout; a live URnetwork account test is still needed.
+
+
 ## URnetwork VPN and hosting, 0.8.171
 
 The Operator API documents one-time hosted WireGuard configs and currently reports `pro_features_enforced: false`; the router now requests a preshared WireGuard config for free or paid accounts and stores it as a VPN server. HTTPS proxy creation stays available from the same VPN Login panel and saves into Proxy Servers. Four-width browser fixtures passed. The provider ARM64 Linux binary executed on the iStoreOS test router; OPNsense FreeBSD still has no verified provider build, so its Host section is informational. No live account key or host authorization code was supplied, so VPN handshakes, proxy traffic, and a hosted node are not yet live verified.

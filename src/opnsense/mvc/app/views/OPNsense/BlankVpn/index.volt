@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.171" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.171" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.172" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.172" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -144,9 +144,10 @@
                         <div id="bv-ur-account" hidden>
                             <div class="bv-fields"><label>Search country, region or city <input id="bv-ur-query" class="form-control" maxlength="64" placeholder="Canada"></label><label>Available location <select id="bv-ur-location" class="form-control"><option value="best">Best Available</option></select></label></div>
                             <div class="bv-actions"><button id="bv-ur-search" type="button" class="btn btn-default">Find locations</button></div>
-                            <form id="bv-ur-create"><div class="bv-fields"><label>Connection type <select id="bv-ur-kind" class="form-control"><option value="vpn">VPN tunnel (WireGuard)</option><option value="proxy">HTTPS proxy</option></select></label><label>Connection name <input id="bv-ur-name" class="form-control" maxlength="64" required placeholder="URnetwork Best Available"></label><label>Connection mode <select id="bv-ur-mode" class="form-control"><option value="auto">Auto</option><option value="quality">Web</option><option value="speed">Streaming</option></select></label></div><button id="bv-ur-create-submit" type="submit" class="btn btn-primary">Add to VPN Servers</button></form>
-                            <p class="text-muted">Best Available selects nearby providers. Strong Anonymization is enabled for hosted connections. You can also import a downloaded WireGuard configuration below.</p>
-                            <details><summary class="bv-disclosure-link">Existing hosted HTTPS proxies</summary><div class="bv-fields"><label>Hosted proxy <select id="bv-ur-existing" class="form-control"></select></label></div><div class="bv-actions"><button id="bv-ur-refresh" type="button" class="btn btn-default">Load existing proxies</button><button id="bv-ur-import" type="button" class="btn btn-default">Add to Proxies</button></div></details>
+                            <div class="bv-fields"><label>Connection name <input id="bv-ur-name" class="form-control" maxlength="64" placeholder="URnetwork Best Available"></label><label>Connection mode <select id="bv-ur-mode" class="form-control"><option value="auto">Auto</option><option value="quality">Web</option><option value="speed">Streaming</option></select></label></div>
+                            <p class="text-muted">Best Available selects nearby providers. Strong Anonymization is enabled for hosted connections.</p>
+                            <section class="bv-panel"><h4>VPN tunnel</h4><p>Creates a hosted WireGuard tunnel with a preshared key. A saved tunnel appears in VPN Servers.</p><button id="bv-ur-create-vpn" type="button" class="btn btn-primary">Add to VPN Servers</button><p class="text-muted">You can also import a downloaded WireGuard configuration below.</p></section>
+                            <section class="bv-panel"><h4>HTTPS proxy</h4><p>Creates a hosted HTTPS proxy. A saved proxy appears in Proxy Servers.</p><button id="bv-ur-create-proxy" type="button" class="btn btn-primary">Add to Proxies</button><details><summary class="bv-disclosure-link">Existing hosted HTTPS proxies</summary><div class="bv-fields"><label>Hosted proxy <select id="bv-ur-existing" class="form-control"></select></label></div><div class="bv-actions"><button id="bv-ur-refresh" type="button" class="btn btn-default">Load existing proxies</button><button id="bv-ur-import" type="button" class="btn btn-default">Add existing proxy</button></div></details></section>
                         </div>
                     </section>
                     <section class="bv-panel"><h4>Host</h4><p>URnetwork publishes Linux x86-64 and ARM64 provider builds, but no verified FreeBSD provider build for OPNsense. Hosting is available in Blank VPN on supported iStoreOS routers; this OPNsense router cannot host a URnetwork node through Blank VPN.</p></section>

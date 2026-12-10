@@ -2479,14 +2479,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         'URnetwork must explain its hosted WireGuard bridge and offer manual import.');
     assert(bv('ur-key').type === 'password' && bv('ur-location').tagName === 'SELECT' &&
         bv('ur-existing').tagName === 'SELECT' && bv('urnetwork-proxy').textContent.includes('VPN tunnel') &&
-        bv('ur-kind').value === 'vpn' && bv('ur-create-submit').textContent === 'Add to VPN Servers',
-        'URnetwork API key and VPN or proxy choices must appear in VPN Login.');
+        bv('ur-create-vpn').textContent === 'Add to VPN Servers' &&
+        bv('ur-create-proxy').textContent === 'Add to Proxies',
+        'URnetwork API key, VPN, and proxy sections must appear in VPN Login.');
     assert(bv('ur-location').value === 'best' &&
         [...bv('ur-mode').options].map(option => option.textContent).join('|') === 'Auto|Web|Streaming' &&
         bv('urnetwork-walkthrough').textContent.includes('post-quantum encryption'),
         'URnetwork must show Best Available, the app modes and hosted-proxy encryption limits.');
-    bv('ur-kind').value = 'proxy'; bv('ur-kind').dispatchEvent(new Event('change'));
-    assert(bv('ur-create-submit').textContent === 'Add to Proxies', 'URnetwork proxy choice must update the action label.');
+    assert(bv('urnetwork-walkthrough').textContent.includes('Host') &&
+        bv('urnetwork-walkthrough').textContent.includes('FreeBSD'),
+        'URnetwork Host section must explain the OPNsense platform limit.');
     bv('provider').value = 'openvpn';
     bv('provider-picker').requestSubmit();
     assert(!bv('openvpn-setup').hidden && bv('provider-manual').hidden &&

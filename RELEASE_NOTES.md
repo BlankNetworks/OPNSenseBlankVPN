@@ -1,3 +1,7 @@
+## 0.8.172
+
+- Show separate VPN tunnel, HTTPS proxy and Host sections together under VPN Login → URnetwork. Share the saved account and location choice across both connection actions.
+
 ## 0.8.171
 
 - Move URnetwork account and location controls into VPN Login. Let a free or paid account request a hosted WireGuard tunnel or HTTPS proxy; the URnetwork API enforces plan availability. Save the result in VPN Servers or Proxy Servers, respectively.

@@ -4899,9 +4899,6 @@
                 void refreshUrStatus();
             });
         });
-        byId('ur-kind').addEventListener('change', () => {
-            byId('ur-create-submit').textContent = byId('ur-kind').value === 'vpn' ? 'Add to VPN Servers' : 'Add to Proxies';
-        });
         byId('ur-sign-out').addEventListener('click', (event) => {
             void mutate(event.currentTarget, () => api('urnetworkLogout', {}), 'Saved URnetwork API key removed.',
                 () => void refreshUrStatus());
@@ -4929,19 +4926,21 @@
             void mutate(event.currentTarget, () => api('urnetworkImport', {id}), 'URnetwork proxy imported.',
                 () => void reloadProxyCatalog());
         });
-        byId('ur-create').addEventListener('submit', (event) => {
-            event.preventDefault();
+        function createUrConnection(vpn, control) {
             const location = byId('ur-location').value;
             if (!location) { byId('ur-status').textContent = 'Find and choose a location first.'; return; }
-            const vpn = byId('ur-kind').value === 'vpn';
-            void mutate(event.submitter, () => api(vpn ? 'urnetworkTunnel' : 'urnetworkCreate',
-                {location, mode: byId('ur-mode').value, name: byId('ur-name').value.trim()}),
+            const name = byId('ur-name').value.trim();
+            if (!name) { byId('ur-status').textContent = 'Enter a connection name.'; return; }
+            void mutate(control, () => api(vpn ? 'urnetworkTunnel' : 'urnetworkCreate',
+                {location, mode: byId('ur-mode').value, name}),
                 vpn ? 'URnetwork VPN tunnel added.' : 'URnetwork HTTPS proxy added.', () => {
                     void refreshUrProxies();
                     if (vpn) void refreshDashboard();
                     else void reloadProxyCatalog();
                 });
-        });
+        }
+        byId('ur-create-vpn').addEventListener('click', (event) => createUrConnection(true, event.currentTarget));
+        byId('ur-create-proxy').addEventListener('click', (event) => createUrConnection(false, event.currentTarget));
 
         byId('core-manager').addEventListener('toggle', () => {
             if (byId('core-manager').open && state.canManageCores) {
