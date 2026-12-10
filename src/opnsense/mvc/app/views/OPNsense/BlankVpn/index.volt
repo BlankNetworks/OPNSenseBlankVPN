@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.176" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.176" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.177" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.177" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -142,9 +142,10 @@
                         <form id="bv-ur-login"><div class="bv-fields"><label>URnetwork API key <input id="bv-ur-key" class="form-control" type="password" autocomplete="off" spellcheck="false" required></label></div><button type="submit" class="btn btn-primary">Save API key</button></form>
                         <div class="bv-actions"><button id="bv-ur-sign-out" type="button" class="btn btn-default" hidden>Remove saved API key</button><a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Manage URnetwork connections</a></div>
                         <div id="bv-ur-account" class="bv-ur-flow" hidden>
+                            <label id="bv-ur-name-field">New connection name <input id="bv-ur-name" class="form-control" maxlength="64" value="Best Available" required></label>
                             <div class="bv-ur-search-row"><label>Enter country or city <input id="bv-ur-query" class="form-control" maxlength="64" placeholder="City or country"></label><button id="bv-ur-search" type="button" class="btn btn-default">Find locations</button></div>
                             <label>Location <select id="bv-ur-location" class="form-control"><option value="best">Best Available</option></select></label>
-                            <label>Connection name <select id="bv-ur-existing" class="form-control"><option value="new">Create new connection</option></select></label>
+                            <label id="bv-ur-existing-field">Use connection <select id="bv-ur-existing" class="form-control"><option value="new">Create new connection</option></select></label>
                             <label id="bv-ur-mode-field">Connection mode <select id="bv-ur-mode" class="form-control"><option value="auto">Auto</option><option value="quality">Web</option><option value="speed">Streaming</option></select></label>
                             <button id="bv-ur-refresh" type="button" class="btn btn-link bv-ur-refresh">Refresh connections</button>
                             <p id="bv-ur-capability" class="text-muted">Loading account connections…</p>

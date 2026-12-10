@@ -1,3 +1,9 @@
+## 0.8.177
+
+- Add an editable name for new URnetwork connections and separate it from the existing-connection picker.
+- Count every URnetwork-hosted connection returned by the account API when enforcing the free plan slot. Explain that a free account can add one hosted HTTPS proxy; new WireGuard and SOCKS5 connections require UR Pro.
+- Verified a live HTTPS proxy create in Opera and removed the test entry from both Blank VPN and URnetwork afterward. No URnetwork routes remain on the R86S.
+
 ## 0.8.176
 
 - Select matching city search results automatically and keep the location picker usable for a new URnetwork connection.

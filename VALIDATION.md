@@ -1,5 +1,9 @@
 # Blank VPN & Proxy validation
 
+## URnetwork free account and naming, 0.8.177
+
+The live UR.io account contained one hosted HTTPS proxy named China, although Blank VPN had no saved URnetwork VPN or proxy entries. After the account proxy was removed, the router reported a free slot. A New York HTTPS proxy was created through Blank VPN in Opera; it appeared in Proxy Login and UR.io, then was removed from both. UR.io marks WireGuard and SOCKS5 as Pro, so a free-plan hosted VPN could not be created or tunnel-tested. Browser and backend fixtures cover the editable name and slot count.
+
 ## URnetwork city selection, 0.8.176
 
 The signed-in form is a compact vertical flow. Search selects the matching city and new-connection choice; an existing free-plan hosted connection shows why a second one cannot be added. OPNsense and iStoreOS use the same location response fields. Browser fixtures cover form behavior, while a live URnetwork account connection remains untested.

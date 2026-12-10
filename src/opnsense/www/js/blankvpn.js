@@ -4886,16 +4886,18 @@
             try {
                 const result = await api('urnetworkProxies', {});
                 const rows = result.proxies || [];
-                const newAllowed = result.pro === true || rows.length === 0;
+                const newAllowed = result.pro === true || (result.hostedCount ?? rows.length) === 0;
                 const current = byId('ur-existing').value;
                 options(byId('ur-existing'), [
                     {value: 'new', label: 'Create new connection'},
                     ...rows.map((item) => ({value: item.id, label: item.name})),
-                ], null, !newAllowed && current === 'new' && byId('ur-existing').dataset.requestNew !== '1'
+                ], null, !newAllowed && rows.length && current === 'new' && byId('ur-existing').dataset.requestNew !== '1'
                     ? rows[0].id : current);
                 byId('ur-existing').dataset.rows = JSON.stringify(rows);
                 byId('ur-existing').dataset.pro = result.pro ? '1' : '0';
                 byId('ur-existing').dataset.enforced = result.proFeaturesEnforced ? '1' : '0';
+                byId('ur-existing').dataset.hostedCount = String(result.hostedCount ?? rows.length);
+                byId('ur-existing-field').hidden = rows.length === 0;
                 updateUrChoices();
             } catch (error) {
                 byId('ur-status').textContent = errorMessage(error, 'Could not load URnetwork proxies.');
@@ -4906,22 +4908,24 @@
             const selected = byId('ur-existing').value;
             const rows = JSON.parse(byId('ur-existing').dataset.rows || '[]');
             const existing = rows.find((item) => item.id === selected);
-            const newAllowed = byId('ur-existing').dataset.pro === '1' || rows.length === 0;
-            const features = byId('ur-existing').dataset.pro === '1' ||
-                byId('ur-existing').dataset.enforced !== '1';
-            const vpnAllowed = existing ? existing.wireguard : newAllowed && features;
+            const hostedCount = Number(byId('ur-existing').dataset.hostedCount || rows.length);
+            const newAllowed = byId('ur-existing').dataset.pro === '1' || hostedCount === 0;
+            const vpnAllowed = existing ? existing.wireguard : newAllowed && byId('ur-existing').dataset.pro === '1';
             byId('ur-create-vpn').disabled = !vpnAllowed;
             byId('ur-create-proxy').disabled = selected === 'new' && !newAllowed;
             byId('ur-mode').disabled = selected !== 'new';
             byId('ur-mode-field').hidden = selected !== 'new';
+            byId('ur-name-field').hidden = selected !== 'new';
             byId('ur-location').disabled = selected !== 'new';
             const socks = byId('ur-protocol').querySelector('option[value="socks5"]');
-            socks.disabled = existing ? !existing.socks5 : !features;
+            socks.disabled = existing ? !existing.socks5 : byId('ur-existing').dataset.pro !== '1';
             if (socks.disabled && byId('ur-protocol').value === 'socks5') byId('ur-protocol').value = 'https';
             byId('ur-capability').textContent = existing ?
                 (existing.wireguard ? 'This connection can be added to VPN Servers or Proxies. A new WireGuard config can retire the previous config after 30 days.' :
                     'This connection is HTTPS-only. Hosted WireGuard needs a new connection; remove this one in URnetwork or upgrade your plan.') :
-                (selected === 'new' ? (newAllowed ? 'A new hosted connection uses one URnetwork account slot.' :
+                (selected === 'new' ? (newAllowed ? (byId('ur-existing').dataset.pro === '1' ?
+                    'A new hosted connection uses one URnetwork account slot.' :
+                    'Free plan: add one hosted HTTPS proxy. New WireGuard and SOCKS5 connections require UR Pro; the free app VPN is separate.') :
                     'This free account already has one hosted connection. Remove it manually in URnetwork or upgrade before adding a connection in the selected city.') :
                     'Choose a connection. This account has reached its hosted connection limit.');
             byId('ur-proxy-choice').hidden = true;
@@ -4951,6 +4955,9 @@
                 options(byId('ur-location'), [{value: 'best', label: 'Best Available'}, ...(result.locations || []).map((item) => ({value: item.id,
                     label: item.name + ' (' + item.type + ', ' + item.providers + ' providers)'}))], null,
                     query && first ? first.id : 'best');
+                if (byId('ur-name').dataset.userEdited !== '1') {
+                    byId('ur-name').value = query && first ? first.name : 'Best Available';
+                }
                 byId('ur-existing').value = 'new';
                 byId('ur-existing').dataset.requestNew = '1';
                 updateUrChoices();
@@ -4960,6 +4967,12 @@
             } finally { control.disabled = false; }
         });
         byId('ur-refresh').addEventListener('click', () => void refreshUrProxies());
+        byId('ur-name').addEventListener('input', () => { byId('ur-name').dataset.userEdited = '1'; });
+        byId('ur-location').addEventListener('change', () => {
+            if (byId('ur-name').dataset.userEdited !== '1') {
+                byId('ur-name').value = (byId('ur-location').selectedOptions[0]?.textContent || 'Best Available').split(' (')[0];
+            }
+        });
         byId('ur-existing').addEventListener('change', () => {
             byId('ur-existing').dataset.requestNew = byId('ur-existing').value === 'new' ? '1' : '0';
             updateUrChoices();
@@ -4968,7 +4981,7 @@
         byId('ur-import').addEventListener('click', (event) => {
             const id = byId('ur-existing').value;
             const protocol = byId('ur-protocol').value;
-            const name = ('URnetwork · ' + (byId('ur-location').selectedOptions[0]?.textContent || 'Best Available').split(' (')[0]).slice(0, 64);
+            const name = byId('ur-name').value.trim();
             const payload = id === 'new' ? {location: byId('ur-location').value, mode: byId('ur-mode').value,
                 name, protocol} : {id, protocol};
             void mutate(event.currentTarget, () => api(id === 'new' ? 'urnetworkCreate' : 'urnetworkImport', payload),
@@ -4976,7 +4989,7 @@
         });
         byId('ur-create-vpn').addEventListener('click', (event) => {
             const id = byId('ur-existing').value;
-            const name = ('URnetwork · ' + (byId('ur-location').selectedOptions[0]?.textContent || 'Best Available').split(' (')[0]).slice(0, 64);
+            const name = byId('ur-name').value.trim();
             const payload = id === 'new' ? {location: byId('ur-location').value, mode: byId('ur-mode').value,
                 name} : {existing: id};
             void mutate(event.currentTarget, () => api('urnetworkTunnel', payload),
