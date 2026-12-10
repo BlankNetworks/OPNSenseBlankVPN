@@ -3320,6 +3320,22 @@ class ServiceController extends ApiControllerBase
         }), true, true, true);
     }
 
+    public function urnetworkTunnelAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            WireGuard::preflight();
+            $name = $this->name();
+            $issued = (new Urnetwork($this->requireProviderUser()))->createTunnel(
+                $this->input('location', 64), $name, $this->input('mode', 16));
+            $mullvad = new Mullvad();
+            $config = $mullvad->parseConfig($issued['config']);
+            $identity = $config;
+            $identity['publicKey'] = $mullvad->derivePublicKey($config['privateKey']);
+            $dnsPort = Resolver::freePort(Policy::routes(new BlankVpn()));
+            return $this->addProfile($name, '', $identity, $config, $dnsPort, 'urnetwork');
+        }), true, true, true);
+    }
+
     public function importProxiesAction()
     {
         return $this->respond(fn () => Operations::exclusive(

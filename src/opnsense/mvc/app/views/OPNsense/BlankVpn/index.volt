@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.170" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.170" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.171" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.171" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -134,15 +134,22 @@
                 </div>
                 <div id="bv-urnetwork-walkthrough" hidden>
                     <h4>URnetwork router setup</h4>
-                    <button id="bv-ur-open-proxy-login" type="button" class="bv-disclosure-link">Open URnetwork API key and locations in Proxy Login</button>
-                    <ol>
-                        <li><a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Sign in on the URnetwork website</a> and open Proxies. This website sign-in does not sign the router in.</li>
-                        <li>For a VPN tunnel, UR Pro is required. Create a WireGuard proxy for your location and download its .conf file. Keep the file private; it contains the router's connection key.</li>
-                        <li>Open <strong>Add from a VPN configuration</strong> below, import that file, then assign the saved tunnel in Local Network or Tailscale Network.</li>
-                        <li>For a proxy on any plan, open <strong>Proxy Login → URnetwork hosted proxies</strong>, save your API key, choose a location, then create or import an HTTPS proxy. UR Pro also offers SOCKS5 through manual import.</li>
-                        <li>If URnetwork removes or rotates a hosted proxy, replace its saved connection details manually.</li>
-                    </ol>
-                    <p class="text-muted">These are URnetwork hosted connections. Blank VPN saves your API key locally but does not run URnetwork's native sealed Connect client. Treat proxy URLs and WireGuard files as credentials.</p>
+                    <p>Save your API key, choose Best Available or a location, then add a VPN tunnel or HTTPS proxy. URnetwork decides availability for your account; free accounts can try both. Saved VPN tunnels appear in VPN Servers and saved proxies in Proxy Servers.</p>
+                    <p class="text-muted">The router uses URnetwork's hosted WireGuard or HTTPS connection. These do not include the native app's post-quantum encryption. Keep downloaded configurations and proxy URLs private.</p>
+                    <section class="bv-panel" id="bv-urnetwork-proxy">
+                        <h4>Account and connections</h4>
+                        <p id="bv-ur-status" role="status">Checking saved URnetwork key…</p>
+                        <form id="bv-ur-login"><div class="bv-fields"><label>URnetwork API key <input id="bv-ur-key" class="form-control" type="password" autocomplete="off" spellcheck="false" required></label></div><button type="submit" class="btn btn-primary">Save API key</button></form>
+                        <div class="bv-actions"><button id="bv-ur-sign-out" type="button" class="btn btn-default" hidden>Remove saved API key</button><a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Manage URnetwork connections</a></div>
+                        <div id="bv-ur-account" hidden>
+                            <div class="bv-fields"><label>Search country, region or city <input id="bv-ur-query" class="form-control" maxlength="64" placeholder="Canada"></label><label>Available location <select id="bv-ur-location" class="form-control"><option value="best">Best Available</option></select></label></div>
+                            <div class="bv-actions"><button id="bv-ur-search" type="button" class="btn btn-default">Find locations</button></div>
+                            <form id="bv-ur-create"><div class="bv-fields"><label>Connection type <select id="bv-ur-kind" class="form-control"><option value="vpn">VPN tunnel (WireGuard)</option><option value="proxy">HTTPS proxy</option></select></label><label>Connection name <input id="bv-ur-name" class="form-control" maxlength="64" required placeholder="URnetwork Best Available"></label><label>Connection mode <select id="bv-ur-mode" class="form-control"><option value="auto">Auto</option><option value="quality">Web</option><option value="speed">Streaming</option></select></label></div><button id="bv-ur-create-submit" type="submit" class="btn btn-primary">Add to VPN Servers</button></form>
+                            <p class="text-muted">Best Available selects nearby providers. Strong Anonymization is enabled for hosted connections. You can also import a downloaded WireGuard configuration below.</p>
+                            <details><summary class="bv-disclosure-link">Existing hosted HTTPS proxies</summary><div class="bv-fields"><label>Hosted proxy <select id="bv-ur-existing" class="form-control"></select></label></div><div class="bv-actions"><button id="bv-ur-refresh" type="button" class="btn btn-default">Load existing proxies</button><button id="bv-ur-import" type="button" class="btn btn-default">Add to Proxies</button></div></details>
+                        </div>
+                    </section>
+                    <section class="bv-panel"><h4>Host</h4><p>URnetwork publishes Linux x86-64 and ARM64 provider builds, but no verified FreeBSD provider build for OPNsense. Hosting is available in Blank VPN on supported iStoreOS routers; this OPNsense router cannot host a URnetwork node through Blank VPN.</p></section>
                 </div>
                 <div id="bv-proton-downloads" hidden>
                     <h4>Router Config key</h4>
@@ -389,30 +396,6 @@
         <h2>Proxies <button type="button" class="bv-route-link" data-bv-choose-routing>(Choose routing)</button></h2>
         <p id="bv-proxy-http" class="bv-callout" hidden>Open the WebGUI over HTTPS before submitting proxy credentials or subscription links.</p>
         <p id="bv-proxy-cores" class="text-muted"></p>
-        <section class="bv-panel" id="bv-urnetwork-proxy">
-            <h3>URnetwork hosted proxies</h3>
-            <p class="text-muted">Enter an API key from your URnetwork account. Free accounts can use one location-selected HTTPS proxy. Saved proxies appear under Proxy Servers for Local Network, Tailscale and Multi-Path routing.</p>
-            <p id="bv-ur-status" role="status">Checking saved URnetwork key…</p>
-            <form id="bv-ur-login">
-                <div class="bv-fields"><label>URnetwork API key <input id="bv-ur-key" class="form-control" type="password" autocomplete="off" spellcheck="false" required></label></div>
-                <button type="submit" class="btn btn-primary">Save API key</button>
-            </form>
-            <div class="bv-actions"><button id="bv-ur-sign-out" type="button" class="btn btn-default" hidden>Remove saved API key</button>
-                <a href="https://ur.io/app/proxies" target="_blank" rel="noopener noreferrer">Manage URnetwork proxies</a></div>
-            <div id="bv-ur-account" hidden>
-                <div class="bv-fields"><label>Search country, region or city <input id="bv-ur-query" class="form-control" maxlength="64" placeholder="Canada"></label>
-                    <label>Available location <select id="bv-ur-location" class="form-control"><option value="best">Best Available</option></select></label></div>
-                <div class="bv-actions"><button id="bv-ur-search" type="button" class="btn btn-default">Find locations</button></div>
-                <form id="bv-ur-create"><div class="bv-fields"><label>Proxy name <input id="bv-ur-name" class="form-control" maxlength="64" required placeholder="URnetwork Canada"></label>
-                    <label>Connection mode <select id="bv-ur-mode" class="form-control"><option value="auto">Auto</option><option value="quality">Web</option><option value="speed">Streaming</option></select></label></div>
-                    <button type="submit" class="btn btn-primary">Create HTTPS proxy here</button></form>
-                <p class="text-muted">Best Available selects nearby providers. Strong Anonymization is always on for hosted proxies. Post Quantum Encryption requires URnetwork's native app or SDK and is unavailable through a hosted proxy.</p>
-                <p class="text-muted">On the free plan, import your existing proxy or remove it on URnetwork before creating another. URnetwork proxy URLs are credentials; removing the saved API key leaves imported proxy routes in place.</p>
-                <div class="bv-fields"><label>Existing hosted HTTPS proxy <select id="bv-ur-existing" class="form-control"></select></label></div>
-                <div class="bv-actions"><button id="bv-ur-refresh" type="button" class="btn btn-default">Load existing proxies</button>
-                    <button id="bv-ur-import" type="button" class="btn btn-default">Import selected proxy</button></div>
-            </div>
-        </section>
         <details id="bv-core-manager" class="bv-panel" hidden>
             <summary class="bv-disclosure-link">Core updates and storage</summary>
             <div class="bv-heading">

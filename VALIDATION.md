@@ -1,5 +1,10 @@
 # Blank VPN & Proxy validation
 
+## URnetwork VPN and hosting, 0.8.171
+
+The Operator API documents one-time hosted WireGuard configs and currently reports `pro_features_enforced: false`; the router now requests a preshared WireGuard config for free or paid accounts and stores it as a VPN server. HTTPS proxy creation stays available from the same VPN Login panel and saves into Proxy Servers. Four-width browser fixtures passed. The provider ARM64 Linux binary executed on the iStoreOS test router; OPNsense FreeBSD still has no verified provider build, so its Host section is informational. No live account key or host authorization code was supplied, so VPN handshakes, proxy traffic, and a hosted node are not yet live verified.
+
+
 ## URnetwork hosted proxy choices, 0.8.170
 
 The Operator API documents Best Available and the `auto`, `quality` (Web), and `speed` (Streaming) performance windows. The OPNsense client now sends these choices when it creates a hosted HTTPS proxy. API-key sign-in, proxy creation, and route assignment are code and fixture checked; a live URnetwork account and a router traffic check remain outstanding. Hosted proxies force the relayed path and cannot provide the native app's end-to-end Post Quantum Encryption. No URnetwork provider is installed or exposed by the package.

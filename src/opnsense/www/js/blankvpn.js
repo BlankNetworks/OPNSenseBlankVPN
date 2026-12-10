@@ -228,7 +228,7 @@
             if (method === 'POST' && controller !== 'update' && !state.dashboardReady) {
                 throw new Error('Reload the saved settings before making changes.');
             }
-            if (insecureWebGui && ['addProxyNode', 'addSubscription', 'importProxies', 'providerLogin', 'ivpnLogin', 'importProfile', 'replaceProtonProfile', 'urnetworkLogin', 'urnetworkCreate', 'urnetworkImport'].includes(action)) {
+            if (insecureWebGui && ['addProxyNode', 'addSubscription', 'importProxies', 'providerLogin', 'ivpnLogin', 'importProfile', 'replaceProtonProfile', 'urnetworkLogin', 'urnetworkCreate', 'urnetworkTunnel', 'urnetworkImport'].includes(action)) {
                 throw new Error('Open the OPNsense WebGUI over HTTPS before submitting credentials or configuration files.');
             }
             const request = {
@@ -4899,7 +4899,9 @@
                 void refreshUrStatus();
             });
         });
-        byId('ur-open-proxy-login').addEventListener('click', () => showSection('proxies'));
+        byId('ur-kind').addEventListener('change', () => {
+            byId('ur-create-submit').textContent = byId('ur-kind').value === 'vpn' ? 'Add to VPN Servers' : 'Add to Proxies';
+        });
         byId('ur-sign-out').addEventListener('click', (event) => {
             void mutate(event.currentTarget, () => api('urnetworkLogout', {}), 'Saved URnetwork API key removed.',
                 () => void refreshUrStatus());
@@ -4931,10 +4933,13 @@
             event.preventDefault();
             const location = byId('ur-location').value;
             if (!location) { byId('ur-status').textContent = 'Find and choose a location first.'; return; }
-            void mutate(event.submitter, () => api('urnetworkCreate', {location, mode: byId('ur-mode').value, name: byId('ur-name').value.trim()}),
-                'URnetwork HTTPS proxy created and saved.', () => {
+            const vpn = byId('ur-kind').value === 'vpn';
+            void mutate(event.submitter, () => api(vpn ? 'urnetworkTunnel' : 'urnetworkCreate',
+                {location, mode: byId('ur-mode').value, name: byId('ur-name').value.trim()}),
+                vpn ? 'URnetwork VPN tunnel added.' : 'URnetwork HTTPS proxy added.', () => {
                     void refreshUrProxies();
-                    void reloadProxyCatalog();
+                    if (vpn) void refreshDashboard();
+                    else void reloadProxyCatalog();
                 });
         });
 

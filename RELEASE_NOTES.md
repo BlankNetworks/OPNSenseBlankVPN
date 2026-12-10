@@ -1,3 +1,8 @@
+## 0.8.171
+
+- Move URnetwork account and location controls into VPN Login. Let a free or paid account request a hosted WireGuard tunnel or HTTPS proxy; the URnetwork API enforces plan availability. Save the result in VPN Servers or Proxy Servers, respectively.
+- Show the FreeBSD hosting limit in the URnetwork Host section. No host process is started on OPNsense. Live account and tunnel traffic checks remain open.
+
 ## 0.8.170
 
 - Add Best Available and Auto, Web, or Streaming choices when creating a URnetwork hosted HTTPS proxy. Best Available uses URnetwork's current provider selection; Web and Streaming select its quality and speed windows.
