@@ -1,5 +1,9 @@
 # Blank VPN & Proxy validation
 
+## URnetwork signed-out layout, 0.8.174
+
+VPN Login → URnetwork shows the VPN tunnel, HTTPS proxy, and Host sections before sign-in. Connection controls unlock after the account API key is saved. Browser fixtures cover the layout; live account traffic remains open.
+
 ## URnetwork page layout, 0.8.172
 
 The VPN Login → URnetwork page now has separate VPN tunnel, HTTPS proxy and Host sections. The connection controls share one account key and location picker. Browser fixture and installer checks cover this layout; a live URnetwork account test is still needed.

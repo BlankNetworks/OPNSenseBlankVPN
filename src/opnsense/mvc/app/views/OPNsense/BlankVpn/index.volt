@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.173" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.173" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.174" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.174" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -148,6 +148,10 @@
                             <p class="text-muted">Best Available selects nearby providers. Strong Anonymization is enabled for hosted connections.</p>
                             <section class="bv-panel"><h4>VPN tunnel</h4><p>Creates a hosted WireGuard tunnel with a preshared key. A saved tunnel appears in VPN Servers.</p><button id="bv-ur-create-vpn" type="button" class="btn btn-primary">Add to VPN Servers</button><p class="text-muted">You can also import a downloaded WireGuard configuration below.</p></section>
                             <section class="bv-panel"><h4>HTTPS proxy</h4><p>Creates a hosted HTTPS proxy. A saved proxy appears in Proxy Servers.</p><button id="bv-ur-create-proxy" type="button" class="btn btn-primary">Add to Proxies</button><details><summary class="bv-disclosure-link">Existing hosted HTTPS proxies</summary><div class="bv-fields"><label>Hosted proxy <select id="bv-ur-existing" class="form-control"></select></label></div><div class="bv-actions"><button id="bv-ur-refresh" type="button" class="btn btn-default">Load existing proxies</button><button id="bv-ur-import" type="button" class="btn btn-default">Add existing proxy</button></div></details></section>
+                        </div>
+                        <div id="bv-ur-connection-preview" hidden>
+                            <section class="bv-panel"><h4>VPN tunnel</h4><p>Save your API key above to choose a location and add a WireGuard tunnel to VPN Servers.</p></section>
+                            <section class="bv-panel"><h4>HTTPS proxy</h4><p>Save your API key above to choose a location and add an HTTPS proxy to Proxy Servers.</p></section>
                         </div>
                     </section>
                     <section class="bv-panel"><h4>Host</h4><p>URnetwork publishes Linux x86-64 and ARM64 provider builds, but no verified FreeBSD provider build for OPNsense. Hosting is available in Blank VPN on supported iStoreOS routers; this OPNsense router cannot host a URnetwork node through Blank VPN.</p></section>

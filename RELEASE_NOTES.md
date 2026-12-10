@@ -1,3 +1,7 @@
+## 0.8.174
+
+- Keep the VPN tunnel, HTTPS proxy, and Host sections visible in VPN Login → URnetwork before an API key is saved. The first two sections explain that an API key is needed to create a connection.
+
 ## 0.8.173
 
 - Correct the URnetwork status text so it directs users to the VPN, proxy, and Host sections on the same VPN Login page.

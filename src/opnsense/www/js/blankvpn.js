@@ -4874,6 +4874,7 @@
                     'Save an API key from your URnetwork account to choose a location.';
                 byId('ur-login').hidden = ready || insecureWebGui;
                 byId('ur-account').hidden = !ready || insecureWebGui;
+                byId('ur-connection-preview').hidden = ready;
                 byId('ur-sign-out').hidden = !ready || insecureWebGui;
                 if (ready) void refreshUrProxies();
             } catch (error) {

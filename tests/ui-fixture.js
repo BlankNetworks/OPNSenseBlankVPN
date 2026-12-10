@@ -2482,6 +2482,10 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('ur-create-vpn').textContent === 'Add to VPN Servers' &&
         bv('ur-create-proxy').textContent === 'Add to Proxies',
         'URnetwork API key, VPN, and proxy sections must appear in VPN Login.');
+    assert(!bv('ur-connection-preview').hidden &&
+        bv('ur-connection-preview').textContent.includes('VPN tunnel') &&
+        bv('ur-connection-preview').textContent.includes('HTTPS proxy'),
+        'URnetwork VPN and proxy sections must be visible before sign-in.');
     assert(bv('ur-location').value === 'best' &&
         [...bv('ur-mode').options].map(option => option.textContent).join('|') === 'Auto|Web|Streaming' &&
         bv('urnetwork-walkthrough').textContent.includes('post-quantum encryption'),
