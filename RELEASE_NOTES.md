@@ -1,7 +1,7 @@
 ## 0.8.168
 
 - Route common STUN/TURN ports through the selected Full or Full + Multi-Path base exit before broad destination Bypass lists. Block these ports when the exit is down and block public IPv6 STUN on current IPv4-only exits. Explicit device Local ISP rules stay direct.
-- This addresses the observed R86S case where an iPhone's WebRTC STUN request matched Google Bypass and exposed the home public IP despite a Trinidad All traffic selection. Router and browser verification after installation remain required.
+- This addresses the observed R86S case where an iPhone's WebRTC STUN request matched Google Bypass and exposed the home public IP despite a Trinidad All traffic selection. The installed R86S rule order, fresh client WebRTC test, and one-hour routing observation are recorded in `VALIDATION.md`.
 
 ## 0.8.167
 
