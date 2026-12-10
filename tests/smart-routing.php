@@ -991,6 +991,12 @@ namespace {
     $direct = $withBypass->rules[$directMarker];
     $vpn = $withBypass->rules[Policy::marker('device', 'network:lan')];
     $guard = $withBypass->rules[Policy::marker('kill', 'network:lan')];
+    $stun = $withBypass->rules[Policy::marker('stun', 'network:lan:19302:19309')];
+    checkRouting($stun['type'] === 'pass' && $stun['gateway'] === 'VPN' &&
+        $stun['protocol'] === 'tcp/udp' && $stun['to_port'] === '19302:19309' &&
+        $stun['priority'] < $direct['priority'] &&
+        $withBypass->rules[Policy::marker('stun_v6', 'network:lan:19302:19309')]['type'] === 'block',
+        'STUN uses the selected base exit before a broad Google Bypass and cannot escape over IPv6.');
     checkRouting($tag['type'] === 'match' && !$tag['quick'] && $tag['to_not'] &&
         $tag['to'] === '<' . Policy::COMBINED_LOCAL_TABLE . '>' && $tag['tag'] === $direct['tagged'] &&
         $direct['type'] === 'pass' && $direct['quick'] && $direct['gateway'] === 'WAN_DHCP' &&
@@ -1015,6 +1021,7 @@ namespace {
     checkRouting(isset($withBypassDown->rules[$directMarker]) &&
         isset($withBypassDown->rules[$networkOutage], $withBypassDown->rules[$networkOutage6]) &&
         $withBypassDown->rules[$directMarker]['priority'] < $withBypassDown->rules[$networkOutage]['priority'] &&
+        $withBypassDown->rules[Policy::marker('stun', 'network:lan:19302:19309')]['type'] === 'block' &&
         array_column($withBypassDown->dns, 'local-port') === array_fill(0, 2, (string)Resolver::LOCAL_PORT),
         'An explicit Bypass rule precedes the outage guard while other traffic remains blocked.');
     $mixedBypass = ['china' => array_replace($bypassList['china'], ['domains' => ['.cn', '198.51.100.0/24']])];
@@ -1296,6 +1303,10 @@ namespace {
     $good = new Plugin();
     $compileDevice->invoke(null, $good, $settings, $interfaces, ['device-a' => $assignment], $profiles, [], $diag);
     $device = $good->rules[Policy::marker('device', 'device-a')];
+    $deviceStun = $good->rules[Policy::marker('stun', 'device-a:19302:19309')];
+    checkRouting($deviceStun['type'] === 'pass' && $deviceStun['gateway'] === 'VPN' &&
+        $deviceStun['from'] === $assignment['ip'] && $deviceStun['priority'] < $device['priority'],
+        'An individual full-route device keeps STUN on its selected tunnel.');
     $kill = $good->rules[Policy::marker('kill', 'device-a')];
     checkRouting($device['from'] === '192.0.2.23' && $kill['from'] === $device['from'], 'A shared-LAN guard applies to only the assigned IPv4.');
     checkRouting($device['priority'] < $kill['priority'] && $kill['to_not'], 'Protect the assigned address without blocking approved local destinations.');
@@ -1310,6 +1321,7 @@ namespace {
     $down = new Plugin();
     $compileDevice->invoke(null, $down, $settings, $interfaces, ['device-a' => $assignment], $profiles, ['jp' => ['reachable' => false]], $diag);
     checkRouting(isset($down->rules[Policy::marker('kill', 'device-a')]) &&
+        $down->rules[Policy::marker('stun', 'device-a:19302:19309')]['type'] === 'block' &&
         !isset($down->rules[Policy::marker('device', 'device-a')]), 'Down exit must remove the pass and preserve the IPv4 guard.');
     $legacyConflict = new Plugin();
     $conflictingRule = array_replace($assignment, ['failure' => 'wan', 'killSwitch' => '1', 'ipv6' => '2001:db8::23']);

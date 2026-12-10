@@ -14,6 +14,8 @@ China Rules omits generic Apple domains, including `apple.com`, `aaplimg.com`, `
 
 The custom list presets are **Hulu** and **WhatsApp**. WeChat is covered by China Rules and has no separate preset. The WhatsApp preset includes `whatsapp.com`, `whatsapp.net`, and `wa.me`; Blank VPN learns current resolved IP addresses for those domains. WhatsApp shares network space with other Meta services, so no broad static Meta IP range is bundled. Calls and clients using other hostnames or direct IPs may need additional rules; verify the actual route on a client.
 
+For Full or Full + Multi-Path routes, common STUN/TURN ports follow the selected base tunnel even when a broad Google or other Bypass list matches the server. They block if the tunnel is unavailable. Browser WebRTC still needs a client test because it can reveal local candidates or use other ports. See [routing privacy and verification limits](docs/SECURITY_AND_PRIVACY.md).
+
 If saving a Multi-Path destination reports an overlap, open **Details** in the error. It names the entry you tried to route, the other list, and its matching entry. Narrow a broad suffix such as `.uk` if it claims a site that belongs to another routed list; the rejected save leaves existing routes unchanged.
 
 **Checking a service route:** A saved Multi-Path domain or IP is routed when its current destination address matches that service's learned or explicit address set. The client must use DNS visible to the router for domain learning; cached or encrypted DNS can leave an address unknown. Follow any CNAME chain to its final hostname and add that exact hostname if the resolved IP is missing from the service. Check the actual connection's selected route as well as the exit IP. Local and Tailscale assignments use the same saved service when it is scoped to both. The [British TV live test](VALIDATION.md#british-tv-multi-path-live-routing-2026-12-07) shows this check; it does not guarantee that every streaming provider accepts an exit.
@@ -34,13 +36,13 @@ On a fresh install, **LAN** is preselected, **Default Connection** is Local ISP,
 
 ### Download packages directly
 
-Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.167) has the verified manual install commands. The SSH installer above makes this choice automatically.
+Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.168) has the verified manual install commands. The SSH installer above makes this choice automatically.
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
-| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-aarch64.pkg.sha256) |
-| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-26.1-aarch64.pkg.sha256) |
-| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.167/os-blank-vpn-0.8.167-25.7-aarch64.pkg.sha256) |
+| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.168/os-blank-vpn-0.8.168-25.7-aarch64.pkg.sha256) |
 
 ## Compatibility
 
@@ -80,10 +82,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.167** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.168** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.167.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.167/scripts/install.sh && sha256 -c 5e0a207381ff5c0d1131638129998782504db733ceb329da265c9b26b8ed5228 /tmp/blankvpn-install-0.8.167.sh && sh /tmp/blankvpn-install-0.8.167.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.168.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.168/scripts/install.sh && sha256 -c 5b88f8ba39c930fa14e2165ae42ffb97b5b40a3c62d59653d0f750aac511bbb2 /tmp/blankvpn-install-0.8.168.sh && sh /tmp/blankvpn-install-0.8.168.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -92,7 +94,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.167 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.167), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.168 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.168), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 

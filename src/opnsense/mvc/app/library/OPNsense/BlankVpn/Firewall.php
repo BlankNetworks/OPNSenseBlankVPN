@@ -18,6 +18,9 @@ final class Firewall
     private const PROBE_NO_NAT_PRIORITY = 40;
     // Run after the OPNsense user rules so explicit quick rules are respected.
     private const TAILNET_DEFAULT_PRIORITY = 490000;
+    // STUN must reach the chosen base exit before a broad service Bypass can
+    // expose a device's WAN address through an ICE candidate.
+    private const STUN_PORTS = ['3478', '5349', '19302:19309'];
     private const STATIC_DESTINATIONS = Policy::PRIORITY + 30;
     private const LEARNED_DESTINATIONS = self::STATIC_DESTINATIONS + SmartRouting::MAX_SERVICES * 2;
     private const COMBINED_BASE = self::LEARNED_DESTINATIONS + SmartRouting::MAX_SERVICES * 2 + 2;
@@ -145,13 +148,15 @@ final class Firewall
                     }
                 }
             }
-            self::registerDeviceBypass($firewall, $interfaces, Policy::networkBypassSources($scope, $rows, $diagnostics), $wan);
+            $deviceBypass = Policy::networkBypassSources($scope, $rows, $diagnostics);
+            self::registerDeviceBypass($firewall, $interfaces, $deviceBypass, $wan);
             if ($bypass !== []) {
                 self::registerBypass($firewall, $scope, $interfaces, $bypass, $services, $wan, $assignments, $diagnostics, $registered);
             }
             if ($scope['coverage'] === 'network') {
                 self::registerNetworkPolicy(
-                    $firewall, $scope, $interfaces, $profiles, $health, $wan, $bypassDomains
+                    $firewall, $scope, $interfaces, $profiles, $health, $wan, $bypassDomains,
+                    [], 'network', $deviceBypass
                 );
             } else {
                 self::registerAssignments(
@@ -283,7 +288,8 @@ final class Firewall
         array $wan = [],
         bool $bypassDomains = false,
         array $excluded = [],
-        string $idPrefix = 'network'
+        string $idPrefix = 'network',
+        array $deviceBypass = []
     ): void {
         $mode = $settings['networkMode'];
         $killSwitch = $settings['networkKillSwitch'] ?? Policy::usesBase($mode);
@@ -307,6 +313,25 @@ final class Firewall
                     'inet6' => '<' . $excluded[$interface] . '>'];
             }
             $fallback = !$killSwitch && $profile === null ? $wan : [];
+            if (in_array($mode, ['full', 'full_multi'], true)) {
+                $stunSources = $sources;
+                $stunSourceNot = $sourceNot;
+                if (!$stunSourceNot && $deviceBypass !== []) {
+                    $directIps = [];
+                    foreach ($deviceBypass as $exception) {
+                        if ($exception['interface'] === $interface) {
+                            array_push($directIps, ...array_values($exception['sources']));
+                        }
+                    }
+                    if ($directIps !== []) {
+                        $table = self::registerSmartSources($firewall, $interface, 'stun_exclude', $directIps);
+                        $stunSources = ['inet' => '<' . $table . '>', 'inet6' => '<' . $table . '>'];
+                        $stunSourceNot = true;
+                    }
+                }
+                self::registerStunRoute($firewall, $id, $interface, $stunSources['inet'], $stunSources['inet6'],
+                    $stunSourceNot, $profile, $tailnet);
+            }
             if ($mode === 'full_multi') {
                 self::registerCombinedPolicy($firewall, $id, $interface, $sources['inet'], $sources['inet6'],
                     $base, $profile, $fallback, $killSwitch, $tailnet, $sourceNot);
@@ -354,6 +379,47 @@ final class Firewall
                 }
                 self::registerGuard($firewall, $id, $interface, $source, $family,
                     scope: $sourceNot ? ['from_not' => true] : [], local: $local);
+            }
+        }
+    }
+
+    private static function registerStunRoute(
+        Plugin $firewall,
+        string $id,
+        string $interface,
+        string $source,
+        string $source6,
+        bool $sourceNot,
+        ?array $profile,
+        bool $tailnet
+    ): void {
+        if ($source === '' && $source6 === '') {
+            return;
+        }
+        foreach (self::STUN_PORTS as $port) {
+            $rule = [
+                'direction' => 'in', 'interface' => $interface, 'ipprotocol' => 'inet',
+                'protocol' => 'tcp/udp', 'from' => $source, 'from_not' => $sourceNot,
+                'to' => '<' . Policy::COMBINED_LOCAL_TABLE . '>', 'to_not' => true,
+                'to_port' => $port, 'quick' => true, 'disablereplyto' => true,
+                'label' => Policy::marker('stun', $id . ':' . $port),
+                'descr' => 'Blank VPN & Proxy keeps STUN on the selected base exit'
+            ];
+            if ($source !== '') {
+                if ($profile === null) {
+                    $firewall->registerFilterRule(Policy::PRIORITY + 6, ['type' => 'block'] + $rule);
+                } else {
+                    $firewall->registerFilterRule(Policy::PRIORITY + 6, self::stateOptions($profile, $tailnet) + [
+                        'type' => 'pass', 'gateway' => $profile['gateway'], 'skip_rules_gw_down' => true,
+                        'statetype' => 'keep'
+                    ] + $rule);
+                }
+            }
+            if ($source6 !== '') {
+                $firewall->registerFilterRule(Policy::PRIORITY + 6, ['type' => 'block'] + array_replace($rule, [
+                    'ipprotocol' => 'inet6', 'from' => $source6,
+                    'label' => Policy::marker('stun_v6', $id . ':' . $port)
+                ]));
             }
         }
     }
@@ -636,6 +702,7 @@ final class Firewall
             if ($mode === 'full_multi') {
                 $base = $profiles[$row['profile']] ?? [];
                 $selected = $reserved ? self::selectProfile($firewall, $base, [], $health) : null;
+                self::registerStunRoute($firewall, $id, $interface, $ip, $ipv6, false, $selected, $tailnet);
                 if (!$reserved || $base === []) {
                     self::registerProtectedPolicy($firewall, $id, $interface, $ip, $ipv6, true);
                     continue;
@@ -674,6 +741,7 @@ final class Firewall
                 continue;
             }
             if ($mode === 'full' && $row['profile'] === '' && $killSwitch) {
+                self::registerStunRoute($firewall, $id, $interface, $ip, $ipv6, false, null, $tailnet);
                 self::registerProtectedPolicy($firewall, $id, $interface, $ip, $ipv6, true);
                 continue;
             }
@@ -688,6 +756,9 @@ final class Firewall
             $primary = $profiles[$row['profile']] ?? [];
             $backup = $row['failure'] === 'backup' ? ($profiles[$row['backup']] ?? []) : [];
             $selected = $reserved ? self::selectProfile($firewall, $primary, $backup, $health) : null;
+            if ($mode === 'full') {
+                self::registerStunRoute($firewall, $id, $interface, $ip, $ipv6, false, $selected, $tailnet);
+            }
             $basePort = (int)(($selected ?? $primary)['dnsPort'] ?? 0);
             $bypassPort = !$killSwitch && $bypassDomains && $reserved ? $basePort : 0;
             if ($bypassPort && $ipv6 !== '' && ($selected !== null || !$killSwitch)) {
