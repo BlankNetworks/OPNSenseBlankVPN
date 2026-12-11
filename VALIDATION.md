@@ -1,3 +1,7 @@
+## Full saved-tunnel selection, 0.8.185
+
+The browser fixture checks that an unassigned proxy and a saved URnetwork proxy appear in **Subscribe through tunnel** alongside VPNs, with provider labels. PHP fixtures check stable proxy IDs, reject disabled or Tor nodes, and retain a selected proxy through subscription replacement. The selected unassigned proxy is started on a locked, temporary loopback SOCKS port for the download and then stopped; device routing is unchanged. A live proxy-selected subscription refresh on the R86S remains unverified.
+
 ## Subscription-only tunnel selection, 0.8.184
 
 The Proxy Login browser fixture covers provider-grouped server choices, selecting a saved VPN, enabling Subscribe through tunnel, saving, and reloading the saved selection at mobile and desktop widths. The PHP fixture checks that shared-address VPN exits receive disjoint subscription source-port ranges. The backend pins public IPv4 subscription destinations using DNS over the selected tunnel, then uses either the selected proxy's local SOCKS listener or a source-bound VPN flow with a PF pass and fallback block. A failed download retains the preceding subscription nodes.

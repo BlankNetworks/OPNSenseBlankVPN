@@ -1563,6 +1563,20 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(subscriptionVpn.parentElement.tagName === 'OPTGROUP' &&
         subscriptionVpn.parentElement.label === 'Mullvad' && subscriptionVpn.textContent.includes('Canada'),
         'Subscription tunnel choices must use the provider and server names shown in routing selectors.');
+    assert([...bv('subscription-tunnel').options].some(option => option.value === 'proxy-proxy-1'),
+        'Unassigned saved proxy servers must be available for protected subscriptions.');
+    const urSubscriptionId = 'a'.repeat(64);
+    reply.proxyCatalog.nodes.push({id: urSubscriptionId, name: 'URnetwork · New York', provider: 'urnetwork',
+        host: 'Private endpoint', port: 443, protocol: 'https', core: 'mihomo', sources: []});
+    bv('subscription-list').querySelectorAll('button')[0].click();
+    await wait();
+    const urSubscription = [...bv('subscription-tunnel').options].find(option => option.value === 'proxy-' + urSubscriptionId);
+    assert(urSubscription?.parentElement.tagName === 'OPTGROUP' &&
+        urSubscription.parentElement.label === 'URnetwork' && urSubscription.textContent === 'New York (Proxy)',
+        'URnetwork and its server name must appear even without an assigned device route.');
+    reply.proxyCatalog.nodes = reply.proxyCatalog.nodes.filter(node => node.id !== urSubscriptionId);
+    bv('subscription-list').querySelectorAll('button')[0].click();
+    await wait();
     bv('subscription-tunnel').value = 'vpn1';
     bv('subscription-tunnel-enabled').checked = true;
     bv('subscription-tunnel-form').requestSubmit();

@@ -1,3 +1,8 @@
+## 0.8.185
+
+- Show every enabled saved VPN and proxy server in **Subscribe through tunnel**, including unassigned URnetwork and imported proxy servers. Choices use the same provider groups and names as device routing.
+- A saved proxy chosen only for subscriptions now uses a temporary loopback SOCKS session during the download. This does not assign the proxy to devices or change their routes. Subscription refresh retains its prior nodes if the selected proxy fails.
+
 ## 0.8.184
 
 - Group **Subscribe through tunnel** choices by VPN provider or proxy service and show the same saved server names used in routing selectors. The selected tunnel and subscription routing behavior are unchanged.

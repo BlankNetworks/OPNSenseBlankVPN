@@ -2124,7 +2124,8 @@
                 ['http', 'https'].includes(node.protocol) && /(?:^|\.)bringyour\.com$/i.test(node.host || '')
                     ? 'urnetwork' : (node.provider || '');
             const providers = new Map(state.proxyNodes.map((node) => [node.id, proxyProvider(node)]));
-            const activeNodes = new Set(state.profiles.map((profile) => profile.node).filter(Boolean));
+            const activeNodes = new Set(state.profiles.filter((profile) => !profile.disabled)
+                .map((profile) => profile.node).filter(Boolean));
             const servers = [...state.profiles.filter((profile) => !profile.disabled).map((profile) =>
                 profile.kind === 'proxy' ? {...profile, provider: providers.get(profile.node) || profile.provider} : profile),
             ...state.proxyNodes.filter((node) => !node.disabled && !activeNodes.has(node.id))
@@ -2890,11 +2891,13 @@
         function renderProxyCatalog() {
             const tunnelSelect = byId('subscription-tunnel');
             const savedTunnel = state.subscriptionTunnel || {enabled: false, id: ''};
-            const choices = state.profiles.filter((profile) => !profile.disabled && profile.interface &&
-                profile.kind !== 'group' && profile.provider !== 'tor');
+            const choices = routingServers().filter((profile) => profile.kind !== 'group' && profile.provider !== 'tor')
+                .map((profile) => profile.kind === 'proxy' && profile.node
+                    ? {...profile, id: 'proxy-' + profile.node} : profile);
             options(tunnelSelect, choices.sort(compareServers).map(exitChoice), 'Choose a saved tunnel', savedTunnel.id);
             if (savedTunnel.id && !choices.some((profile) => profile.id === savedTunnel.id)) {
-                tunnelSelect.add(new Option('Saved tunnel unavailable', savedTunnel.id));
+                const oldRoute = state.profiles.find((profile) => profile.id === savedTunnel.id);
+                tunnelSelect.add(new Option(oldRoute ? exitChoice(oldRoute).label : 'Saved tunnel unavailable', savedTunnel.id));
             }
             tunnelSelect.value = savedTunnel.id || '';
             byId('subscription-tunnel-enabled').checked = savedTunnel.enabled === true;

@@ -75,6 +75,20 @@ assertProxy(ProxyCatalog::subscriptionTunnel(['subscriptionTunnel' => ['enabled'
     ['enabled' => true, 'id' => 'vpn-a'] &&
     ProxyCatalog::subscriptionTunnel(['nodes' => [], 'feeds' => []]) === ['enabled' => false, 'id' => ''],
     'Subscription-only tunnel selection must be a private, disabled-by-default catalog setting.');
+$subscriptionProxyNode = new ReflectionMethod(ProxyCatalog::class, 'subscriptionProxyNode');
+assertProxy($subscriptionProxyNode->invoke(null, 'proxy-' . $tlsSocks['id'],
+    ['nodes' => [$tlsSocks['id'] => $tlsSocks]]) === $tlsSocks['id'] &&
+    $subscriptionProxyNode->invoke(null, 'vpn-a', ['nodes' => []]) === null,
+    'A saved proxy may be selected by its stable node identity without an assigned device tunnel.');
+foreach ([['disabled' => true] + $tlsSocks, ['provider' => 'tor'] + $tlsSocks] as $unavailable) {
+    try {
+        $subscriptionProxyNode->invoke(null, 'proxy-' . $tlsSocks['id'],
+            ['nodes' => [$tlsSocks['id'] => $unavailable]]);
+        throw new RuntimeException('An unavailable subscription proxy was accepted.');
+    } catch (DomainException) {
+        // A disabled proxy and Tor's internal route are not subscription exits.
+    }
+}
 assertProxy($tlsSocks['config']['username'] === 'test@account' &&
     $tlsSocks['config']['password'] === 'secret:pass' && $tlsSocks['config']['tls'] === true &&
     $tlsSocks['config']['name-cert-verify'] === 'example.com' && $tlsSocks['config']['udp'] === true,
@@ -185,6 +199,11 @@ assertProxy($catalogData['nodes'][$id]['name'] === 'My server' && $catalogData['
 $catalogData['nodes'][$id]['disabled'] = true;
 $replaceNodes->invokeArgs(null, [&$catalogData, 'feed', [$id => $savedNode], []]);
 assertProxy($catalogData['nodes'][$id]['disabled'] === true, 'Subscription refresh must preserve a disabled server.');
+$subscriptionData = ['nodes' => [$id => ['sources' => ['feed']] + $savedNode],
+    'subscriptionTunnel' => ['enabled' => true, 'id' => 'proxy-' . $id]];
+$replaceNodes->invokeArgs(null, [&$subscriptionData, 'feed', [], []]);
+assertProxy(isset($subscriptionData['nodes'][$id]),
+    'A subscription refresh must retain a saved proxy selected for subscription downloads.');
 assertProxy(ProxyCatalog::serverName('  My SOCKS5 server  ') === 'My SOCKS5 server', 'Trim a custom server name.');
 
 $nordIdentity = ['privateKey' => base64_encode(str_repeat('n', 32)), 'address' => '10.5.0.2/32',

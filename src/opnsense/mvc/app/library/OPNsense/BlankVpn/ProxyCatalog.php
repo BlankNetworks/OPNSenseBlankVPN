@@ -69,18 +69,33 @@ final class ProxyCatalog
 
     public static function setSubscriptionTunnel(bool $enabled, string $id): void
     {
-        $routes = Policy::routes(new BlankVpn(), false);
-        if ($enabled && (!isset($routes[$id]) || !in_array($routes[$id]['kind'] ?? '', ['', 'proxy', 'native', 'vpn'], true) ||
-            $id === self::torId())) {
-            throw new DomainException('Select a saved VPN or proxy tunnel for subscriptions.');
-        }
         $data = self::read();
-        if ($enabled && ($routes[$id]['kind'] ?? '') === 'proxy' &&
-            (!isset($data['nodes'][$routes[$id]['node']]) || !empty($data['nodes'][$routes[$id]['node']]['disabled']))) {
-            throw new DomainException('Choose an enabled proxy tunnel for subscriptions.');
+        if ($enabled && self::subscriptionProxyNode($id, $data) === null) {
+            $routes = Policy::routes(new BlankVpn(), false);
+            if (!isset($routes[$id]) || !in_array($routes[$id]['kind'] ?? '', ['', 'proxy', 'native', 'vpn'], true) ||
+                $id === self::torId()) {
+                throw new DomainException('Select a saved VPN or proxy tunnel for subscriptions.');
+            }
+            if (($routes[$id]['kind'] ?? '') === 'proxy' &&
+                (!isset($data['nodes'][$routes[$id]['node']]) || !empty($data['nodes'][$routes[$id]['node']]['disabled']))) {
+                throw new DomainException('Choose an enabled proxy tunnel for subscriptions.');
+            }
         }
         $data['subscriptionTunnel'] = ['enabled' => $enabled, 'id' => $enabled ? $id : ''];
         self::save($data);
+    }
+
+    private static function subscriptionProxyNode(string $id, array $data): ?string
+    {
+        if (preg_match('/^proxy-([a-f0-9]{64})$/D', $id, $match) !== 1) {
+            return null;
+        }
+        $node = $data['nodes'][$match[1]] ?? null;
+        if (!is_array($node) || !empty($node['disabled']) || ($node['provider'] ?? '') === 'tor' ||
+            $match[1] === self::torId()) {
+            throw new DomainException('Choose an enabled saved proxy server for subscriptions.');
+        }
+        return $match[1];
     }
 
     private static function publicNode(array $node): array
@@ -597,6 +612,10 @@ final class ProxyCatalog
 
     private static function replaceNodes(array &$data, string $source, array $nodes, array $pinned): void
     {
+        $choice = self::subscriptionTunnel($data);
+        if ($choice['enabled'] && preg_match('/^proxy-([a-f0-9]{64})$/D', $choice['id'], $match) === 1) {
+            $pinned[] = $match[1];
+        }
         foreach ($data['nodes'] as $id => &$entry) {
             if (!in_array($source, ['manual', self::MANAGED_NORD, self::MANAGED_MYST, self::MANAGED_TOR], true) && !isset($nodes[$id])) {
                 $entry['sources'] = array_values(array_diff($entry['sources'], [$source]));
@@ -701,7 +720,17 @@ final class ProxyCatalog
         if (!function_exists('curl_init')) {
             throw new RuntimeException('The OPNsense PHP cURL extension is unavailable.');
         }
-        $tunnel = self::fetchTunnel($data);
+        $choice = self::subscriptionTunnel($data);
+        $node = $choice['enabled'] ? self::subscriptionProxyNode($choice['id'], $data) : null;
+        if ($node !== null) {
+            return ProxyRuntime::withSubscriptionSocks($node, static fn (int $port): array =>
+                self::fetchThroughTunnel($url, ['proxy' => 'socks5://127.0.0.1:' . $port]));
+        }
+        return self::fetchThroughTunnel($url, self::fetchTunnel($data));
+    }
+
+    private static function fetchThroughTunnel(string $url, ?array $tunnel): array
+    {
         $deadline = microtime(true) + 25;
         for ($redirects = 0; $redirects <= 4; $redirects++) {
             [$host, $port, $urlHost] = self::endpoint($url);

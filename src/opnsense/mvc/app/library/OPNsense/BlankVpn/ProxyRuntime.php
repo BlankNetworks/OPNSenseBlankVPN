@@ -488,6 +488,34 @@ final class ProxyRuntime
         }
     }
 
+    /** Use any saved proxy for a subscription without creating a device route. */
+    public static function withSubscriptionSocks(string $id, callable $download): array
+    {
+        $node = ProxyCatalog::read()['nodes'][$id] ?? null;
+        if (!is_array($node) || !empty($node['disabled']) || ($node['provider'] ?? '') === 'tor' ||
+            $id === ProxyCatalog::torId()) {
+            throw new DomainException('The selected subscription proxy is unavailable. Choose another server.');
+        }
+        $active = self::activeTestRoute($id, self::routes(new BlankVpn()), self::lastStatus()['active']);
+        if ($active !== null && self::ready($active)) {
+            return $download($active['socksPort']);
+        }
+        [$slot, $slotLock] = self::acquireTestSlot();
+        $temporary = self::testRoute($slot, $id, $node);
+        try {
+            self::stop($slot);
+            self::start($temporary, $node, true);
+            return $download($temporary['socksPort']);
+        } finally {
+            try {
+                self::stop($slot);
+            } finally {
+                flock($slotLock, LOCK_UN);
+                fclose($slotLock);
+            }
+        }
+    }
+
     private static function testRoute(int $slot, string $id, array $node): array
     {
         $route = self::route('proxy-test', $slot, $id, $node['name'], $node['core'], $node['protocol']);
