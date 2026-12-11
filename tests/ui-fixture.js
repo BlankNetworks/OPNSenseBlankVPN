@@ -1559,6 +1559,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('subscription-auto').checked, 'auto-refresh should default on for new subscriptions');
     assert([...bv('subscription-tunnel').options].some(option => option.value === 'vpn1'),
         'saved VPNs must be selectable for protected subscription refreshes');
+    const subscriptionVpn = [...bv('subscription-tunnel').options].find(option => option.value === 'vpn1');
+    assert(subscriptionVpn.parentElement.tagName === 'OPTGROUP' &&
+        subscriptionVpn.parentElement.label === 'Mullvad' && subscriptionVpn.textContent.includes('Canada'),
+        'Subscription tunnel choices must use the provider and server names shown in routing selectors.');
     bv('subscription-tunnel').value = 'vpn1';
     bv('subscription-tunnel-enabled').checked = true;
     bv('subscription-tunnel-form').requestSubmit();

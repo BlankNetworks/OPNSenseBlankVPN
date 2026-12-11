@@ -2892,10 +2892,7 @@
             const savedTunnel = state.subscriptionTunnel || {enabled: false, id: ''};
             const choices = state.profiles.filter((profile) => !profile.disabled && profile.interface &&
                 profile.kind !== 'group' && profile.provider !== 'tor');
-            tunnelSelect.replaceChildren(new Option('Choose a saved tunnel', ''));
-            for (const profile of choices) {
-                tunnelSelect.add(new Option(profile.name || profile.relay || profile.id, profile.id));
-            }
+            options(tunnelSelect, choices.sort(compareServers).map(exitChoice), 'Choose a saved tunnel', savedTunnel.id);
             if (savedTunnel.id && !choices.some((profile) => profile.id === savedTunnel.id)) {
                 tunnelSelect.add(new Option('Saved tunnel unavailable', savedTunnel.id));
             }

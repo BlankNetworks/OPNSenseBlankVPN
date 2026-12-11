@@ -1,3 +1,8 @@
+## 0.8.184
+
+- Group **Subscribe through tunnel** choices by VPN provider or proxy service and show the same saved server names used in routing selectors. The selected tunnel and subscription routing behavior are unchanged.
+- On the R86S, a live ZHS subscription added 21 servers through the selected New York WireGuard tunnel. The subscription DNS and HTTPS flows appeared on `wg1`; its fallback block recorded no packets. A separate WAN request to the same DNS provider belonged to another local device.
+
 ## 0.8.183
 
 - Add **Subscribe through tunnel** in Proxy Login with a saved individual VPN or proxy selector, Enable checkbox, and Save. It applies to new subscriptions and manual, scheduled, and boot refreshes without changing device routing.

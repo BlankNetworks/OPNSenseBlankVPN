@@ -1,6 +1,8 @@
-## Subscription-only tunnel selection, 0.8.183
+## Subscription-only tunnel selection, 0.8.184
 
-The Proxy Login browser fixture covers selecting a saved VPN, enabling Subscribe through tunnel, saving, and reloading the saved selection at mobile and desktop widths. The PHP fixture checks that shared-address VPN exits receive disjoint subscription source-port ranges. The backend pins public IPv4 subscription destinations using DNS over the selected tunnel, then uses either the selected proxy's local SOCKS listener or a source-bound VPN flow with a PF pass and fallback block. A failed download retains the preceding subscription nodes. The R86S has not yet run a live subscription refresh through a selected VPN or proxy; that physical path remains unverified.
+The Proxy Login browser fixture covers provider-grouped server choices, selecting a saved VPN, enabling Subscribe through tunnel, saving, and reloading the saved selection at mobile and desktop widths. The PHP fixture checks that shared-address VPN exits receive disjoint subscription source-port ranges. The backend pins public IPv4 subscription destinations using DNS over the selected tunnel, then uses either the selected proxy's local SOCKS listener or a source-bound VPN flow with a PF pass and fallback block. A failed download retains the preceding subscription nodes.
+
+On 2026-12-11 the R86S added a ZHS subscription through the saved New York WireGuard tunnel. It saved 21 nodes with no error. TCP capture on `wg1` showed DNS-over-HTTPS to `1.1.1.1:443` and the provider download to `172.67.219.76:443`, both from the tunnel address and reserved subscription ports. The selected PF pass counted 78 packets; its fallback block counted zero. A direct WAN request to `1.1.1.1` came from a separate local iStoreOS device, not this subscription. A proxy-selected refresh, scheduled refresh, and selected-tunnel outage remain unverified on hardware.
 
 ## Torrent Mode and Kill Switch release acceptance, 2026-12-10
 
