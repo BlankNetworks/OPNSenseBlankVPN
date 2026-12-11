@@ -29,6 +29,7 @@ final class Resolver
     private const DNS_SOURCE_PORTS_PER_LISTENER = 128;
     private const PROBE_SOURCE_PORT_START = 53000;
     private const PROBE_SOURCE_PORTS_PER_PROFILE = 8;
+    private const SUBSCRIPTION_SOURCE_PORT_START = 54000;
 
     private static function vpnPorts(): array
     {
@@ -53,6 +54,16 @@ final class Resolver
             return null;
         }
         $start = self::PROBE_SOURCE_PORT_START + $slot * self::PROBE_SOURCE_PORTS_PER_PROFILE;
+        return [$start, $start + self::PROBE_SOURCE_PORTS_PER_PROFILE - 1];
+    }
+
+    public static function subscriptionSourcePorts(array $profile): ?array
+    {
+        $slot = array_search((int)($profile['dnsPort'] ?? 0), self::vpnPorts(), true);
+        if ($slot === false) {
+            return null;
+        }
+        $start = self::SUBSCRIPTION_SOURCE_PORT_START + $slot * self::PROBE_SOURCE_PORTS_PER_PROFILE;
         return [$start, $start + self::PROBE_SOURCE_PORTS_PER_PROFILE - 1];
     }
 

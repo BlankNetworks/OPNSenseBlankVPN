@@ -75,7 +75,7 @@ const reply = {
     check: {ok:true, cores:installedCores,
         storage:{freeBytes:1073741824,coreBytes:0,catalogBytes:1024,reserveBytes:134217728}},
     account: {ok:true, devices:[{name:'Test router'}], maxDevices:5, expiresAt:'2027-01-01'},
-    proxyCatalog: {nodes:[{id:'proxy-1', name:'Example proxy', serverName:'Example proxy', host:'192.0.2.9', port:1080, core:'mihomo',
+    proxyCatalog: {subscriptionTunnel:{enabled:false,id:''}, nodes:[{id:'proxy-1', name:'Example proxy', serverName:'Example proxy', host:'192.0.2.9', port:1080, core:'mihomo',
         protocol:'socks5', legacy:true, sources:['feed-1'], options:{udp:true, tls:{serverName:'proxy.example.test'}}}], feeds:[{id:'feed-1', name:'Test feed', count:1, auto:true, usage:{upload:1024,download:1024,total:1048576,expire:1798761600}}]},
     torStatus: {ok:true, installed:true, clientEnabled:false, hostEnabled:false, running:false,
         bootstrapProgress:null, orReachable:null, socksPort:9050, orPort:9001, exitCountry:'', exitCountryApplied:false,
@@ -473,6 +473,7 @@ window.jQuery.ajax = async (request) => {
         Object.assign(reply.dashboard.settings, data);
     }
     if (action === 'setSubscriptionAuto') reply.proxyCatalog.feeds[0].auto = data.auto;
+    if (action === 'setSubscriptionTunnel') reply.proxyCatalog.subscriptionTunnel = {enabled:data.enabled,id:data.id};
     if (action === 'disableProxyNode' || action === 'enableProxyExit') {
         reply.proxyCatalog.nodes.find(x => x.id === data.id).disabled = action === 'disableProxyNode';
     }
@@ -1556,6 +1557,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('subscription-list').textContent.includes('Test feed'), 'proxy subscription not displayed');
     assert(bv('subscription-list').textContent.includes('2.0 KiB used / 1.0 MiB'), 'subscription quota not displayed');
     assert(bv('subscription-auto').checked, 'auto-refresh should default on for new subscriptions');
+    assert([...bv('subscription-tunnel').options].some(option => option.value === 'vpn1'),
+        'saved VPNs must be selectable for protected subscription refreshes');
+    bv('subscription-tunnel').value = 'vpn1';
+    bv('subscription-tunnel-enabled').checked = true;
+    bv('subscription-tunnel-form').requestSubmit();
+    await wait();
+    assert(requests.some(x => x.action === 'setSubscriptionTunnel' && x.data.enabled && x.data.id === 'vpn1') &&
+        bv('subscription-tunnel-enabled').checked, 'subscription tunnel selection was not saved');
     bv('subscription-list').querySelectorAll('button')[1].click();
     await wait();
     assert(requests.some(x => x.action === 'setSubscriptionAuto' && x.data.id === 'feed-1' && x.data.auto === false),

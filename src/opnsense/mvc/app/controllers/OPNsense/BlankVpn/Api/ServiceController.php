@@ -3381,6 +3381,15 @@ class ServiceController extends ApiControllerBase
         }), true, true);
     }
 
+    public function setSubscriptionTunnelAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            ProxyCatalog::setSubscriptionTunnel($this->flag('enabled'), $this->input('id', 80));
+            ProxyRuntime::reconcile(new BlankVpn());
+            return [];
+        }), true, true);
+    }
+
     public function refreshSubscriptionAction()
     {
         return $this->respond(fn () => Operations::exclusive(fn () => ProxyCatalog::refreshFeed(

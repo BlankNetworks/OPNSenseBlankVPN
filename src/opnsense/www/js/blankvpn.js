@@ -114,6 +114,7 @@
             groupTests: new Map(),
             proxyNodes: [],
             proxyFeeds: [],
+            subscriptionTunnel: {enabled: false, id: ''},
             proxyCores: {},
             proxyCoreMode: 'blank-release',
             proxyCorePackages: {},
@@ -2747,6 +2748,7 @@
                     }
                 }
                 state.proxyFeeds = array(catalog.feeds);
+                state.subscriptionTunnel = catalog.subscriptionTunnel || {enabled: false, id: ''};
                 state.proxyCatalogLoaded = true;
                 renderProxyCatalog();
                 if (state.settings) {
@@ -2886,6 +2888,19 @@
         }
 
         function renderProxyCatalog() {
+            const tunnelSelect = byId('subscription-tunnel');
+            const savedTunnel = state.subscriptionTunnel || {enabled: false, id: ''};
+            const choices = state.profiles.filter((profile) => !profile.disabled && profile.interface &&
+                profile.kind !== 'group' && profile.provider !== 'tor');
+            tunnelSelect.replaceChildren(new Option('Choose a saved tunnel', ''));
+            for (const profile of choices) {
+                tunnelSelect.add(new Option(profile.name || profile.relay || profile.id, profile.id));
+            }
+            if (savedTunnel.id && !choices.some((profile) => profile.id === savedTunnel.id)) {
+                tunnelSelect.add(new Option('Saved tunnel unavailable', savedTunnel.id));
+            }
+            tunnelSelect.value = savedTunnel.id || '';
+            byId('subscription-tunnel-enabled').checked = savedTunnel.enabled === true;
             renderCoreUsage();
             const missing = ['mihomo', 'tun2socks'].filter((core) => state.proxyCores[core] !== true);
             if (state.proxyCoreMode === 'opnsense-packages') {
@@ -5181,6 +5196,17 @@
                 event.target.reset();
                 void reloadProxyCatalog();
             });
+        });
+        byId('subscription-tunnel-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            const enabled = byId('subscription-tunnel-enabled').checked;
+            const id = byId('subscription-tunnel').value;
+            if (enabled && !id) {
+                notice('Choose a saved VPN or proxy tunnel.', 'danger');
+                return;
+            }
+            void mutate(event.submitter, () => api('setSubscriptionTunnel', {enabled, id}),
+                'Subscription tunnel saved.', () => void reloadProxyCatalog());
         });
         byId('toggle-routing').addEventListener('click', (event) => {
             if (state.settings?.enabled && window.confirm('Disable Local routing and its Kill Switch?')) {

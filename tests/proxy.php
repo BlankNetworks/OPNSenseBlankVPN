@@ -71,6 +71,10 @@ $publicLegacyUr = (new ReflectionMethod(ProxyCatalog::class, 'publicNode'))->inv
 assertProxy(($publicLegacyUr['provider'] ?? '') === 'urnetwork' &&
     !str_contains(json_encode($publicLegacyUr, JSON_THROW_ON_ERROR), 'token.by-us-edge'),
     'Existing URnetwork HTTPS proxies must appear in the URnetwork routing section.');
+assertProxy(ProxyCatalog::subscriptionTunnel(['subscriptionTunnel' => ['enabled' => true, 'id' => 'vpn-a']]) ===
+    ['enabled' => true, 'id' => 'vpn-a'] &&
+    ProxyCatalog::subscriptionTunnel(['nodes' => [], 'feeds' => []]) === ['enabled' => false, 'id' => ''],
+    'Subscription-only tunnel selection must be a private, disabled-by-default catalog setting.');
 assertProxy($tlsSocks['config']['username'] === 'test@account' &&
     $tlsSocks['config']['password'] === 'secret:pass' && $tlsSocks['config']['tls'] === true &&
     $tlsSocks['config']['name-cert-verify'] === 'example.com' && $tlsSocks['config']['udp'] === true,

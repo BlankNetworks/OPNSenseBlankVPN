@@ -1,3 +1,7 @@
+## Subscription-only tunnel selection, 0.8.183
+
+The Proxy Login browser fixture covers selecting a saved VPN, enabling Subscribe through tunnel, saving, and reloading the saved selection at mobile and desktop widths. The PHP fixture checks that shared-address VPN exits receive disjoint subscription source-port ranges. The backend pins public IPv4 subscription destinations using DNS over the selected tunnel, then uses either the selected proxy's local SOCKS listener or a source-bound VPN flow with a PF pass and fallback block. A failed download retains the preceding subscription nodes. The R86S has not yet run a live subscription refresh through a selected VPN or proxy; that physical path remains unverified.
+
 ## Torrent Mode and Kill Switch release acceptance, 2026-12-10
 
 The owner closed both feature checks for the 1.0 release checklist based on two protected IPv4 client paths. A Synology NAS transferred a Debian torrent through a Netherlands WireGuard exit; a bounded link-down test stopped the transfer without Bell WAN fallback and it resumed through the tunnel. Justin iPad used a URnetwork HTTPS proxy with Torrent Mode and Kill Switch enabled; its dedicated DNS listener, tunnel pass, and fallback block were present, and a 68-state sample showed no direct WAN route while CCTV played. Torrent Mode's acceptance criterion is protected routing with no Bypass or ISP fallback; a provider may decline BitTorrent transfers. These results do not certify every protocol, device, public IPv6 path, or failure mode.

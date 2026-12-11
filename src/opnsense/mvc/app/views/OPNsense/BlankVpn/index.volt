@@ -451,6 +451,14 @@
                 <p class="text-muted">Saved subscriptions also refresh once after the router starts. Existing assigned servers remain available while a refresh is pending.</p>
                 <button type="submit" class="btn btn-primary">Add subscription</button>
             </form>
+            <form id="bv-subscription-tunnel-form">
+                <label>Subscribe through tunnel
+                    <select id="bv-subscription-tunnel" class="form-control"></select>
+                </label>
+                <label class="bv-check"><input type="checkbox" id="bv-subscription-tunnel-enabled"> Enable</label>
+                <p class="text-muted">Applies only to subscription downloads, including automatic refresh. If the selected tunnel is unavailable, the refresh fails and saved servers stay available. Device routing is unchanged.</p>
+                <button type="submit" class="btn btn-primary">Save</button>
+            </form>
         </div>
         <details class="bv-panel">
             <summary class="bv-disclosure-link">Add a proxy manually</summary>

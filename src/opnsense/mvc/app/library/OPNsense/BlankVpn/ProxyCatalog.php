@@ -53,10 +53,34 @@ final class ProxyCatalog
         $data = self::read();
         return [
             'nodes' => array_values(array_map(self::publicNode(...), $data['nodes'])),
+            'subscriptionTunnel' => self::subscriptionTunnel($data),
             'feeds' => array_values(array_map(static fn (array $feed): array =>
                 array_intersect_key($feed, array_flip(['id', 'name', 'auto', 'updated', 'error', 'skipped', 'count', 'usage'])),
                 $data['feeds']))
         ];
+    }
+
+    public static function subscriptionTunnel(?array $data = null): array
+    {
+        $saved = ($data ?? self::read())['subscriptionTunnel'] ?? [];
+        return ['enabled' => ($saved['enabled'] ?? false) === true,
+            'id' => is_string($saved['id'] ?? null) ? $saved['id'] : ''];
+    }
+
+    public static function setSubscriptionTunnel(bool $enabled, string $id): void
+    {
+        $routes = Policy::routes(new BlankVpn(), false);
+        if ($enabled && (!isset($routes[$id]) || !in_array($routes[$id]['kind'] ?? '', ['', 'proxy', 'native', 'vpn'], true) ||
+            $id === self::torId())) {
+            throw new DomainException('Select a saved VPN or proxy tunnel for subscriptions.');
+        }
+        $data = self::read();
+        if ($enabled && ($routes[$id]['kind'] ?? '') === 'proxy' &&
+            (!isset($data['nodes'][$routes[$id]['node']]) || !empty($data['nodes'][$routes[$id]['node']]['disabled']))) {
+            throw new DomainException('Choose an enabled proxy tunnel for subscriptions.');
+        }
+        $data['subscriptionTunnel'] = ['enabled' => $enabled, 'id' => $enabled ? $id : ''];
+        self::save($data);
     }
 
     private static function publicNode(array $node): array
@@ -521,7 +545,7 @@ final class ProxyCatalog
 
     private static function refresh(array &$data, array $feed, array $pinned): array
     {
-        $download = self::fetch($feed['url']);
+        $download = self::fetch($feed['url'], $data);
         if (preg_match('/^\s*<(?:!doctype\s+html|html|head|body)(?:[\s>])/i', $download['body'])) {
             throw new DomainException('The provider returned a web page. Copy the direct Clash or Mihomo subscription URL from your provider.');
         }
@@ -672,20 +696,21 @@ final class ProxyCatalog
         return array_values(array_unique($addresses));
     }
 
-    private static function fetch(string $url): array
+    private static function fetch(string $url, array $data): array
     {
         if (!function_exists('curl_init')) {
             throw new RuntimeException('The OPNsense PHP cURL extension is unavailable.');
         }
+        $tunnel = self::fetchTunnel($data);
         $deadline = microtime(true) + 25;
         for ($redirects = 0; $redirects <= 4; $redirects++) {
             [$host, $port, $urlHost] = self::endpoint($url);
-            $addresses = self::publicAddresses($host);
+            $addresses = $tunnel === null ? self::publicAddresses($host) : self::tunnelAddresses($host, $tunnel);
             $remaining = (int)(($deadline - microtime(true)) * 1000);
             if ($remaining <= 0) {
                 throw new RuntimeException('The subscription download timed out.');
             }
-            $reply = self::download($url, $urlHost, $port, $addresses, $remaining);
+            $reply = self::download($url, $urlHost, $port, $addresses, $remaining, $tunnel);
             if ($reply['status'] === 200) {
                 return $reply;
             }
@@ -698,7 +723,84 @@ final class ProxyCatalog
         throw new RuntimeException('The subscription provider redirected the download too many times.');
     }
 
-    private static function download(string $url, string $host, int $port, array $addresses, int $remaining): array
+    private static function fetchTunnel(array $data): ?array
+    {
+        $choice = self::subscriptionTunnel($data);
+        if (!$choice['enabled']) {
+            return null;
+        }
+        $route = Policy::routes(new BlankVpn(), false)[$choice['id']] ?? null;
+        if ($route === null || $choice['id'] === self::torId()) {
+            throw new DomainException('The selected subscription tunnel was removed. Choose another tunnel or turn off Subscribe through tunnel.');
+        }
+        if (($route['kind'] ?? '') === 'proxy') {
+            if (!ProxyRuntime::ready($route)) {
+                throw new RuntimeException('The selected subscription proxy is not running. Check its connection and retry.');
+            }
+            return ['proxy' => 'socks5://127.0.0.1:' . $route['socksPort']];
+        }
+        $ports = Resolver::subscriptionSourcePorts($route);
+        $address = explode('/', $route['address'] ?? '')[0];
+        $rules = Firewall::loadedRules() ?? [];
+        $marker = Policy::marker('subscribe', $choice['id']);
+        if ($ports === null || !filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) ||
+            ($rules[$marker]['action'] ?? '') !== 'pass' ||
+            ($rules[$marker . '_block']['action'] ?? '') !== 'block') {
+            throw new RuntimeException('The selected VPN has no verified subscription route and fallback block. Reapply routing and retry.');
+        }
+        return ['address' => $address, 'ports' => $ports];
+    }
+
+    private static function tunnelAddresses(string $host, array $tunnel): array
+    {
+        if (filter_var($host, FILTER_VALIDATE_IP)) {
+            if (!filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                throw new DomainException('Subscribe through tunnel currently requires an IPv4 subscription origin.');
+            }
+            return self::publicAddresses($host);
+        }
+        $curl = curl_init('https://one.one.one.one/dns-query?name=' . rawurlencode($host) . '&type=A');
+        if ($curl === false) {
+            throw new RuntimeException('The router could not initialize subscription DNS.');
+        }
+        $options = [
+            CURLOPT_RESOLVE => ['one.one.one.one:443:1.1.1.1'], CURLOPT_PROTOCOLS_STR => 'https',
+            CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROXY => $tunnel['proxy'] ?? '', CURLOPT_NOPROXY => '',
+            CURLOPT_IPRESOLVE => CURL_IPRESOLVE_V4, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_HTTPHEADER => ['Accept: application/dns-json'], CURLOPT_CONNECTTIMEOUT => 5,
+            CURLOPT_TIMEOUT => 8, CURLOPT_RETURNTRANSFER => true
+        ];
+        if (isset($tunnel['address'])) {
+            $options[CURLOPT_INTERFACE] = $tunnel['address'];
+            $options[CURLOPT_LOCALPORT] = $tunnel['ports'][0];
+            $options[CURLOPT_LOCALPORTRANGE] = $tunnel['ports'][1] - $tunnel['ports'][0] + 1;
+        }
+        if (!curl_setopt_array($curl, $options)) {
+            throw new RuntimeException('The router could not configure protected subscription DNS.');
+        }
+        $body = curl_exec($curl);
+        if (!is_string($body) || strlen($body) > 16384 || curl_getinfo($curl, CURLINFO_RESPONSE_CODE) !== 200) {
+            throw new RuntimeException('The selected tunnel could not resolve the subscription hostname.');
+        }
+        $reply = json_decode($body, true);
+        $addresses = [];
+        foreach ($reply['Answer'] ?? [] as $answer) {
+            if (($answer['type'] ?? null) === 1 && filter_var($answer['data'] ?? '', FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+                $addresses[] = $answer['data'];
+            }
+        }
+        if (($reply['Status'] ?? null) !== 0 || $addresses === []) {
+            throw new RuntimeException('The selected tunnel could not resolve the subscription hostname.');
+        }
+        foreach ($addresses as $address) {
+            if (!filter_var($address, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 | FILTER_FLAG_GLOBAL_RANGE)) {
+                throw new DomainException('The subscription hostname must resolve only to public unicast addresses.');
+            }
+        }
+        return array_values(array_unique($addresses));
+    }
+
+    private static function download(string $url, string $host, int $port, array $addresses, int $remaining, ?array $tunnel): array
     {
         $curl = curl_init($url);
         if ($curl === false) {
@@ -713,7 +815,9 @@ final class ProxyCatalog
         $oversized = false;
         $options = [
             CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_FOLLOWLOCATION => false, CURLOPT_RESOLVE => $resolve,
-            CURLOPT_PROXY => '', CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_PROXY => $tunnel['proxy'] ?? '', CURLOPT_NOPROXY => '',
+            CURLOPT_IPRESOLVE => $tunnel === null ? CURL_IPRESOLVE_WHATEVER : CURL_IPRESOLVE_V4,
+            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
             CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2, CURLOPT_CONNECTTIMEOUT_MS => min(5000, $remaining),
             CURLOPT_TIMEOUT_MS => $remaining, CURLOPT_ENCODING => '', CURLOPT_USERAGENT => 'Clash.Meta/1.19.34 BlankVPN',
             CURLOPT_HEADERFUNCTION => static function ($handle, string $header) use (&$usage): int {
@@ -733,6 +837,11 @@ final class ProxyCatalog
                 return strlen($chunk);
             }
         ];
+        if (isset($tunnel['address'])) {
+            $options[CURLOPT_INTERFACE] = $tunnel['address'];
+            $options[CURLOPT_LOCALPORT] = $tunnel['ports'][0];
+            $options[CURLOPT_LOCALPORTRANGE] = $tunnel['ports'][1] - $tunnel['ports'][0] + 1;
+        }
         if (!curl_setopt_array($curl, $options)) {
             throw new RuntimeException('The router could not configure a verified HTTPS subscription download.');
         }

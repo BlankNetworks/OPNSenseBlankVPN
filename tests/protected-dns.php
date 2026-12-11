@@ -31,8 +31,9 @@ $otherExit = ['dnsPort' => 46652, 'address' => '10.64.0.9/32', 'dns' => ['10.64.
 [$firstStart, $firstEnd] = Resolver::dnsSourcePorts($base);
 [$secondStart, $secondEnd] = Resolver::dnsSourcePorts($otherExit);
 checkDnsPlan($firstEnd < $secondStart && $firstStart >= 1024 && $secondEnd < 53000 &&
-    Resolver::probeSourcePorts($base)[1] < Resolver::probeSourcePorts($otherExit)[0],
-    'Two exits sharing a tunnel address require disjoint DNS and HTTPS probe source ports.');
+    Resolver::probeSourcePorts($base)[1] < Resolver::probeSourcePorts($otherExit)[0] &&
+    Resolver::subscriptionSourcePorts($base)[1] < Resolver::subscriptionSourcePorts($otherExit)[0],
+    'Two exits sharing a tunnel address require disjoint DNS, HTTPS probe, and subscription source ports.');
 $proxy = ProxyRuntime::route('video', 0, str_repeat('a', 64), 'Video', 'mihomo', 'socks5');
 $profiles = ['base' => $base, 'video' => $proxy];
 $routed = ['id' => 'video', 'profile' => 'video', 'domains' => ['video.example.net']];

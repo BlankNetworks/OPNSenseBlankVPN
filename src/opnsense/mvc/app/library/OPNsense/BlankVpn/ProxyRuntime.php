@@ -98,6 +98,10 @@ final class ProxyRuntime
                 }
             }
         }
+        $subscription = ProxyCatalog::subscriptionTunnel();
+        if ($subscription['enabled']) {
+            $selected[] = $subscription['id'];
+        }
         $routes = self::routes($model);
         $aliases = RouteGroups::aliases($model, Policy::routes($model, false), Firewall::health());
         foreach ($selected as $choice) {
@@ -326,7 +330,13 @@ final class ProxyRuntime
                 syslog(LOG_WARNING, 'Blank VPN proxy test cleanup: ' . $error->getMessage());
             }
         }
-        $desired = Policy::anyEnabled(Policy::settings($model)) ? array_column(self::assignedRoutes($model), null, 'slot') : [];
+        $subscription = ProxyCatalog::subscriptionTunnel();
+        $assigned = self::assignedRoutes($model);
+        $desired = Policy::anyEnabled(Policy::settings($model)) ? array_column($assigned, null, 'slot') : [];
+        if ($subscription['enabled'] && isset($assigned[$subscription['id']])) {
+            $selected = $assigned[$subscription['id']];
+            $desired[$selected['slot']] = $selected;
+        }
         $previous = self::statusRecord();
         $catalog = null;
         $catalogError = null;

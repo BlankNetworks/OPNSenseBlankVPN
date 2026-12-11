@@ -1,3 +1,8 @@
+## 0.8.183
+
+- Add **Subscribe through tunnel** in Proxy Login with a saved individual VPN or proxy selector, Enable checkbox, and Save. It applies to new subscriptions and manual, scheduled, and boot refreshes without changing device routing.
+- Resolve subscription hosts through verified DNS over the selected exit and carry HTTPS through its source-bound VPN firewall route or loopback proxy SOCKS listener. A selected exit that is unavailable fails closed and retains previously saved servers. Tunnel-protected downloads currently require IPv4 origins.
+
 ## 0.8.182
 
 - Place existing and newly imported URnetwork HTTPS proxies under **URnetwork** in server selectors, with a **(Proxy)** label. Active proxy routes now take their provider from the saved proxy catalog.

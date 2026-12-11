@@ -60,6 +60,7 @@ final class Firewall
             self::registerTailnetDnsAccess($firewall);
         }
         $proxyGateways = [];
+        $subscriptionNat = [];
         $pausedCore = $settings['enabled'] ? ProxyCores::pausedCore() : null;
         foreach ($profiles as &$profile) {
             if (!empty($profile['disabled'])) {
@@ -79,6 +80,19 @@ final class Firewall
             $profile['owned'] = ($profile['kind'] ?? '') === 'native'
                 ? $profile['configured'] && $profile['address'] !== ''
                 : WireGuard::check($profile)['ok'];
+            $subscriptionAddress = explode('/', $profile['address'] ?? '')[0];
+            if (Resolver::subscriptionSourcePorts($profile) !== null &&
+                filter_var($subscriptionAddress, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) &&
+                !isset($subscriptionNat[$subscriptionAddress])) {
+                // Outbound NAT precedes filter route-to. Preserve the tunnel
+                // source before the selected subscription flow is routed.
+                self::registerSourceNatRule($firewall, self::PROBE_NO_NAT_PRIORITY, [
+                    'nonat' => true, 'ipprotocol' => 'inet', 'protocol' => 'tcp',
+                    'from' => $subscriptionAddress, 'to' => 'any',
+                    'descr' => 'Blank VPN & Proxy preserves subscription tunnel source'
+                ]);
+                $subscriptionNat[$subscriptionAddress] = true;
+            }
             self::registerProfile($firewall, $profile, $settings['enabled'], isset($settings['scopes']['tailscale']));
         }
         unset($profile);
@@ -1474,6 +1488,24 @@ final class Firewall
         }
 
         $ready = self::gatewayAvailable($firewall, $profile);
+        $subscriptionPorts = Resolver::subscriptionSourcePorts($profile);
+        if ($subscriptionPorts !== null) {
+            $marker = Policy::marker('subscribe', $profile['id']);
+            $flow = [
+                'direction' => 'out', 'ipprotocol' => 'inet', 'protocol' => 'tcp',
+                'from' => $address, 'from_port' => $subscriptionPorts[0] . ':' . $subscriptionPorts[1],
+                'quick' => true, 'disablereplyto' => true
+            ];
+            if ($ready) {
+                $firewall->registerFilterRule(Policy::PRIORITY, [
+                    'type' => 'pass', 'gateway' => $profile['gateway'], 'skip_rules_gw_down' => true,
+                    'statetype' => 'keep', 'label' => $marker, 'tag' => self::VPN_EGRESS_TAG
+                ] + $flow);
+            }
+            $firewall->registerFilterRule(Policy::PRIORITY + 1, [
+                'type' => 'block', 'label' => $marker . '_block'
+            ] + $flow);
+        }
         if ($ready && $tailnet) {
             self::registerTailnetOutput($firewall, $profile, 'inet', self::TAILNET_TUNNEL_TAG);
         }
