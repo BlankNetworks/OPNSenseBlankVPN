@@ -60,6 +60,17 @@ $publicHttps = (new ReflectionMethod(ProxyCatalog::class, 'publicNode'))->invoke
 assertProxy($httpsProxy['config']['type'] === 'http' && $httpsProxy['config']['tls'] === true &&
     $publicHttps['protocol'] === 'https' && !isset($publicHttps['config']),
     'Show an encrypted HTTP proxy as HTTPS without exposing its private configuration.');
+$httpsProxy['provider'] = 'urnetwork';
+$publicUr = (new ReflectionMethod(ProxyCatalog::class, 'publicNode'))->invoke(null, $httpsProxy);
+assertProxy(($publicUr['provider'] ?? '') === 'urnetwork' && !isset($publicUr['config']) &&
+    !str_contains(json_encode($publicUr, JSON_THROW_ON_ERROR), 'token.proxy.example'),
+    'Show the URnetwork provider in routing choices without exposing its proxy credential.');
+$legacyUr = ProxyImport::manual('Old URnetwork', 'https', 'token.by-us-edge.bringyour.com',
+    '443', '', '', '', '');
+$publicLegacyUr = (new ReflectionMethod(ProxyCatalog::class, 'publicNode'))->invoke(null, $legacyUr);
+assertProxy(($publicLegacyUr['provider'] ?? '') === 'urnetwork' &&
+    !str_contains(json_encode($publicLegacyUr, JSON_THROW_ON_ERROR), 'token.by-us-edge'),
+    'Existing URnetwork HTTPS proxies must appear in the URnetwork routing section.');
 assertProxy($tlsSocks['config']['username'] === 'test@account' &&
     $tlsSocks['config']['password'] === 'secret:pass' && $tlsSocks['config']['tls'] === true &&
     $tlsSocks['config']['name-cert-verify'] === 'example.com' && $tlsSocks['config']['udp'] === true,

@@ -1,3 +1,9 @@
+## URnetwork selector and hosted proxy test, 0.8.182
+
+On OPNsense 0.8.181, Linfen, Best Available, and an initial New York URnetwork proxy failed both Proxy Login and Local Network web tests. The router log reported an upstream connection or TLS handshake timeout. A new New York proxy group then passed Test; when assigned to Justin iPad, `tun216` stayed up, a router HTTPS request through its SOCKS listener returned HTTP 200 in 1.28 seconds, and the user confirmed CCTV playback. One sampled iPad UDP flow had `route-to tun216`; this does not establish a full leak audit. The user's complete hosted proxy URL was not added to the repository.
+
+Release 0.8.182 gives existing and newly saved URnetwork HTTPS proxies an explicit URnetwork section in routing selectors and hides the token-bearing endpoint hostname from dashboard responses. PHP and browser fixtures verify the classification and redaction. iStoreOS has matching code and fixtures, but live iStoreOS device routing is still unverified.
+
 ## URnetwork proxy web test, 0.8.181
 
 With 0.8.180 installed on the R86S, the assigned Linfen proxy's DNS listener changed from SERVFAIL to NOERROR for `example.com`, and its generated config included the in-tunnel Alibaba resolver. Requests through the same proxy still failed for Example, Baidu, Bilibili, and QQ after about five seconds; the Alibaba DNS endpoint continued to answer. Direct WAN NAT states for Justin iPad were not seen in the samples, and its saved Kill Switch and Torrent Mode remained on. The selected URnetwork provider was therefore not verified as a usable web exit.

@@ -67,7 +67,17 @@ final class ProxyCatalog
         if (($public['protocol'] ?? '') === 'http' && !empty($node['config']['tls'])) {
             $public['protocol'] = 'https';
         }
+        if (($node['provider'] ?? '') === 'urnetwork' ||
+            (in_array($public['protocol'] ?? '', ['http', 'https'], true) &&
+                preg_match('/(?:^|\\.)bringyour\\.com$/iD', (string)($node['host'] ?? '')) === 1)) {
+            $public['provider'] = 'urnetwork';
+        }
         $public['serverName'] = self::originalServerName($node);
+        if (($public['provider'] ?? '') === 'urnetwork') {
+            // The first hostname label is a bearer token; routing only needs the provider label.
+            $public['host'] = 'Private endpoint';
+            $public['serverName'] = 'URnetwork hosted proxy';
+        }
         if (self::isManagedVpn($node)) {
             $public += array_intersect_key($node, array_flip(['provider', 'providerLocation', 'providerServer']));
         }

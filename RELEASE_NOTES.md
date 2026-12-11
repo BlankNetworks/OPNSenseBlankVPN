@@ -1,3 +1,9 @@
+## 0.8.182
+
+- Place existing and newly imported URnetwork HTTPS proxies under **URnetwork** in server selectors, with a **(Proxy)** label. Active proxy routes now take their provider from the saved proxy catalog.
+- Hide the credential-bearing URnetwork endpoint hostname in dashboard responses. The private saved endpoint and active tunnel are unchanged.
+- The R86S confirmed the new URnetwork New York group could return HTTP 200 through its assigned tunnel and play CCTV on Justin iPad. Linfen and Best Available attempts failed the corrected web test; the selected New York group is the verified route.
+
 ## 0.8.181
 
 - Require an actual HTTPS web response for Proxy Login **Test**. A China proxy that reaches only a DNS endpoint now reports failure instead of a misleading latency value. Tests cover Google, Example, and Baidu web endpoints so both international and China exits have a representative target.

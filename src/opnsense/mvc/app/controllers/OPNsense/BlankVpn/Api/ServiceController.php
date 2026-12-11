@@ -3303,6 +3303,7 @@ class ServiceController extends ApiControllerBase
             $node = ProxyImport::manual($endpoint['name'], $endpoint['protocol'] ?? 'https', $endpoint['host'],
                 (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
+            $node['provider'] = 'urnetwork';
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
         }), true, true, true);
@@ -3317,6 +3318,7 @@ class ServiceController extends ApiControllerBase
             $node = ProxyImport::manual($endpoint['name'], $endpoint['protocol'] ?? 'https', $endpoint['host'],
                 (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
+            $node['provider'] = 'urnetwork';
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
         }), true, true, true);
