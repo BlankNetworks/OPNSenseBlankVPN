@@ -1,3 +1,9 @@
+## URnetwork proxy web test, 0.8.181
+
+With 0.8.180 installed on the R86S, the assigned Linfen proxy's DNS listener changed from SERVFAIL to NOERROR for `example.com`, and its generated config included the in-tunnel Alibaba resolver. Requests through the same proxy still failed for Example, Baidu, Bilibili, and QQ after about five seconds; the Alibaba DNS endpoint continued to answer. Direct WAN NAT states for Justin iPad were not seen in the samples, and its saved Kill Switch and Torrent Mode remained on. The selected URnetwork provider was therefore not verified as a usable web exit.
+
+Release 0.8.181 removes DNS-only endpoints from Proxy Login's passing probes and uses web requests to Google, Example, and Baidu. A live test of a second URnetwork location and the new **Test** result remains open. The iStoreOS port has matching fixtures; hardware traffic is still unverified.
+
 ## URnetwork China proxy DNS, 0.8.180
 
 On the R86S with 0.8.179, a newly selected URnetwork Linfen hosted HTTPS proxy passed Proxy Login before assignment. Justin iPad at `10.0.0.159` then used the saved route with Kill Switch and Torrent Mode. The assigned route used `tun216`, and sampled PF states showed no direct WAN NAT for that iPad. Its browser and assigned-proxy HTTPS checks failed. The same saved proxy returned HTTP 200 from Alibaba's `223.5.5.5/resolve`, while Cloudflare and Google checks ended after about five seconds. The saved Mihomo upstream was already `type: http` with `tls: true`, matching Mihomo's HTTPS proxy syntax; Proxy Login incorrectly displayed it as HTTP.

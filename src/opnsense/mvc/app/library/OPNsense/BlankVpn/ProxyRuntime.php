@@ -34,9 +34,9 @@ final class ProxyRuntime
     private const RETRY_LIMIT = 900;
     private const STATUS_FILE = 'proxy-status.json';
     private const PROBE_TARGETS = [
-        'https://1.1.1.1/dns-query?name=example.com&type=A' => [200, 3000],
-        'https://223.5.5.5/resolve?name=example.com&type=A' => [200, 3000],
-        'https://www.gstatic.com/generate_204' => [204, 2000]
+        'https://www.gstatic.com/generate_204' => [204, 2000],
+        'https://example.com/' => [200, 3000],
+        'https://www.baidu.com/' => [200, 3000]
     ];
     private const BIN = [
         'mihomo' => '/usr/local/libexec/blankvpn/mihomo',

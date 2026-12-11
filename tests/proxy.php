@@ -429,8 +429,9 @@ assertProxy(str_contains($probeFailure->invoke(null, CURLE_SSL_CACERT, 0), 'cert
 $targets = (new ReflectionClassConstant(ProxyRuntime::class, 'PROBE_TARGETS'))->getValue();
 assertProxy(count($targets) === 3 && array_sum(array_column($targets, 1)) === 8000 &&
     count(array_unique(array_map(static fn (string $url): string => (string)parse_url($url, PHP_URL_HOST),
-        array_keys($targets)))) === 3,
-    'Scheduled proxy tests cover independent HTTPS destinations within their existing time budget.');
+        array_keys($targets)))) === 3 && array_filter(array_keys($targets), static fn (string $url): bool =>
+        str_contains($url, 'dns-query') || str_contains($url, '/resolve?')) === [],
+    'Scheduled proxy tests require web reachability rather than counting a DNS-only endpoint as a pass.');
 
 $hasListeners = new ReflectionMethod(ProxyRuntime::class, 'hasListeners');
 $listeners = [47220 => [300, 'tcp4'], 47200 => [300, 'udp4'], 47240 => [301, 'tcp4']];

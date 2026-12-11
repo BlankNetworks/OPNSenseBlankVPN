@@ -1,3 +1,8 @@
+## 0.8.181
+
+- Require an actual HTTPS web response for Proxy Login **Test**. A China proxy that reaches only a DNS endpoint now reports failure instead of a misleading latency value. Tests cover Google, Example, and Baidu web endpoints so both international and China exits have a representative target.
+- This changes test reporting only. The saved route, credentials, and 0.8.180 in-tunnel DNS fallback remain intact.
+
 ## 0.8.180
 
 - Show TLS-enabled HTTP proxy entries as **HTTPS** in Proxy Login, including already saved URnetwork entries. Mihomo continues to use its documented `type: http` with `tls: true` transport.
