@@ -294,6 +294,9 @@ assertProxy(ProxyRuntime::activeTestRoute($route['node'], [
 ], [$route['id']]) === $route &&
     ProxyRuntime::activeTestRoute($route['node'], [$route['id'] => $route], []) === null,
     'Proxy catalog tests reuse only an active route for the matching saved node.');
+assertProxy(ProxyRuntime::assignedTestRoute($route['node'], [$route['id'] => $route], []) === $route &&
+    ProxyRuntime::assignedTestRoute(str_repeat('c', 64), [$route['id'] => $route], []) === null,
+    'An assigned but stopped proxy must be tested as the selected tunnel, never in a temporary slot.');
 $dedicatedTor = ProxyRuntime::route('tor-exit', ProxyRuntime::TOR_SLOT, ProxyCatalog::torId(),
     'Tor network', 'mihomo', 'socks5');
 assertProxy($dedicatedTor['interface'] === 'tun211' && $dedicatedTor['dnsPort'] === 46671 &&

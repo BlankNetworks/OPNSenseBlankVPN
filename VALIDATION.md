@@ -3,6 +3,12 @@
 - R86S 0.8.177: Justin iPhone over Tailscale with a full URnetwork HTTPS proxy route and Kill Switch showed the home ISP address at whatismyipaddress.com. PF showed UDP/443 to that site's address through both `tun216` and the WAN NAT path. A direct SOCKS request through the local proxy returned a different exit address. This is a confirmed leak on the old build.
 - Mihomo's rule engine continues to the next rule when a proxy cannot carry UDP. The generated configuration had only `MATCH,blankvpn-upstream`, allowing implicit direct fallback. The new final `MATCH,REJECT` is covered by configuration fixtures on both platforms. Router validation after installing 0.8.178 remains open.
 
+## Assigned proxy test mismatch, 0.8.179
+
+On the R86S with 0.8.178, Justin iPad at `10.0.0.159` had All traffic through the saved URnetwork China HTTPS proxy with Kill Switch and Torrent Mode enabled. PF routed its public IPv4 through `tun216`, redirected DNS to the proxy listener, installed a public IPv6 guard, and excluded the iPad from the Bypass source table. No direct WAN NAT state for that iPad appeared in the sampled state table. The router's HTTPS requests through the assigned proxy SOCKS listener failed during TLS while its DNS listener answered. The user reported that Proxy Login showed a passing server test while the iPad's routed test failed. The browser result could not be reproduced through the Opera automation host, so the exact UI response remains unconfirmed.
+
+The code audit found that a catalog test could start a temporary proxy session whenever the assigned tunnel was absent from the active status record. Release 0.8.179 selects the assigned tunnel even if its worker is down and checks its DNS listener before reporting a pass. The fixture covers selection of a stopped assigned tunnel. Installation and a fresh Proxy Login versus iPad test remain pending; the URnetwork upstream itself may still be unavailable.
+
 # Blank VPN & Proxy validation
 
 ## URnetwork free account and naming, 0.8.177

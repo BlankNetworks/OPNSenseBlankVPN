@@ -1,3 +1,8 @@
+## 0.8.179
+
+- Make Proxy Login test an assigned proxy through its saved tunnel and DNS listener. If that tunnel is down, report a failure instead of starting a separate temporary session that could pass while routed devices remain offline.
+- Keep temporary test sessions for proxies that have no active assignment. This release does not change saved routes, Kill Switch, Torrent Mode, or provider credentials.
+
 ## 0.8.178
 
 - Reject traffic that a selected proxy cannot carry. In particular, an HTTPS proxy must not send iPhone QUIC/UDP directly through the router WAN when All traffic and Kill Switch are selected.

@@ -421,9 +421,18 @@ final class ProxyRuntime
             throw new DomainException('The saved proxy server is missing. Import it again before testing.');
         }
         if ($route === null) {
-            $route = self::activeTestRoute($id, self::routes(new BlankVpn()), self::lastStatus()['active']);
+            $route = self::assignedTestRoute($id, self::assignedRoutes(new BlankVpn()),
+                self::lastStatus()['active']);
         }
-        if ($route !== null && self::ready($route)) {
+        if ($route !== null) {
+            if (!self::ready($route)) {
+                return ['reachable' => false, 'detail' => 'The assigned proxy tunnel is not running.',
+                    'milliseconds' => null];
+            }
+            if (!self::clientDnsReady((int)$route['proxyDns'])) {
+                return ['reachable' => false, 'detail' => 'The assigned proxy DNS is not responding through the proxy.',
+                    'milliseconds' => null];
+            }
             $result = self::testSocks($route['socksPort'], $node, 3000, false);
             if (!$result['reachable']) {
                 // A newly selected live exit can have a bound SOCKS listener
@@ -488,6 +497,20 @@ final class ProxyRuntime
         $active = array_fill_keys($activeIds, true);
         foreach ($routes as $route) {
             if (($route['node'] ?? null) === $id && isset($active[$route['id'] ?? ''])) {
+                return $route;
+            }
+        }
+        return null;
+    }
+
+    public static function assignedTestRoute(string $id, array $routes, array $activeIds): ?array
+    {
+        $active = self::activeTestRoute($id, $routes, $activeIds);
+        if ($active !== null) {
+            return $active;
+        }
+        foreach ($routes as $route) {
+            if (($route['node'] ?? null) === $id) {
                 return $route;
             }
         }
