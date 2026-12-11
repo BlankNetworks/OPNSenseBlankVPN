@@ -36,13 +36,13 @@ On a fresh install, **LAN** is preselected, **Default Connection** is Local ISP,
 
 ### Download packages directly
 
-Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.179) has the verified manual install commands. The SSH installer above makes this choice automatically.
+Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.180) has the verified manual install commands. The SSH installer above makes this choice automatically.
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
-| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-aarch64.pkg.sha256) |
-| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-26.1-aarch64.pkg.sha256) |
-| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.179/os-blank-vpn-0.8.179-25.7-aarch64.pkg.sha256) |
+| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.180/os-blank-vpn-0.8.180-25.7-aarch64.pkg.sha256) |
 
 ## Compatibility
 
@@ -82,10 +82,10 @@ For Tailscale, the DNS override changes DNS for every device in the tailnet, inc
 
 To pin this release instead, use the following command. It also checks the installer digest before running it.
 
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.179** on a supported amd64 or aarch64 OPNsense router.
+Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.180** on a supported amd64 or aarch64 OPNsense router.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.179.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.179/scripts/install.sh && sha256 -c dfd2bb309f3f9bbe41f91522cb5d393fdf5765b621ddf25200ffaf7504b1219b /tmp/blankvpn-install-0.8.179.sh && sh /tmp/blankvpn-install-0.8.179.sh'
+ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.180.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.180/scripts/install.sh && sha256 -c 6b4858adddf017c5abfcd821d097c559f61e783f26dab8df5c85bdf4f6ccad7a /tmp/blankvpn-install-0.8.180.sh && sh /tmp/blankvpn-install-0.8.180.sh'
 ```
 
 The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
@@ -94,7 +94,7 @@ The latest-release command remains the same for future releases. Each release pa
 
 The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
-1. Open the [0.8.179 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.179), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
+1. Open the [0.8.180 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.180), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
 2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
 3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
 
@@ -263,6 +263,8 @@ The dashboard reads the router's selected language and supports all 20 OPNsense 
 | URnetwork | In **VPN Login → URnetwork**, save an API key, search for a city or use Best Available, and name a new hosted connection. Choose an existing connection when available. **Add to Proxies** saves an HTTPS proxy on Free; hosted WireGuard VPN and SOCKS5 require UR Pro. The Free account permits one active hosted connection, even when it is not used by Blank VPN. Remove that connection at UR.io to free the slot. The free native app VPN is a separate protocol. You can also import a downloaded WireGuard `.conf`. Hosted connections do not include native app post-quantum encryption. [URnetwork hosted proxies](https://ur.io/docs/hosted-proxies) |
 | AirVPN, hide.me, OVPN, Windscribe | Generate a compatible WireGuard profile in the provider portal, then use **Import WireGuard**. You can also attach an existing OPNsense VPN gateway. |
 | ExpressVPN, VyprVPN, Other VPN | Use **VPN Login → OpenVPN** for a supported `.ovpn` client profile or complete manual client setup. You can also attach a compatible OpenVPN or WireGuard tunnel already configured in OPNsense with an IPv4 gateway. |
+
+URnetwork's HTTPS proxy uses Mihomo's HTTP proxy type with TLS enabled; Proxy Login labels that combination **HTTPS**. A passing unassigned proxy test checks a few endpoints and does not prove every site is reachable from the chosen country. Assign it to a device and test the sites you intend to use. Client DNS uses encrypted resolvers through the selected proxy, including a resolver reachable from some China exits.
 
 ### OpenVPN client setup
 

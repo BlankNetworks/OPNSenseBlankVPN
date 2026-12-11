@@ -2120,7 +2120,7 @@
 
         function routingServers() {
             const proxyProvider = (node) => node.provider ||
-                (node.protocol === 'http' && /(?:^|\.)bringyour\.com$/i.test(node.host || '') ? 'urnetwork' : '');
+                (['http', 'https'].includes(node.protocol) && /(?:^|\.)bringyour\.com$/i.test(node.host || '') ? 'urnetwork' : '');
             const providers = new Map(state.proxyNodes.map((node) => [node.id, proxyProvider(node)]));
             const activeNodes = new Set(state.profiles.map((profile) => profile.node).filter(Boolean));
             const servers = [...state.profiles.filter((profile) => !profile.disabled).map((profile) =>

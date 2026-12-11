@@ -64,6 +64,9 @@ final class ProxyCatalog
         $public = array_intersect_key($node, array_flip([
             'id', 'name', 'core', 'protocol', 'host', 'port', 'legacy', 'sources', 'disabled',
         ]));
+        if (($public['protocol'] ?? '') === 'http' && !empty($node['config']['tls'])) {
+            $public['protocol'] = 'https';
+        }
         $public['serverName'] = self::originalServerName($node);
         if (self::isManagedVpn($node)) {
             $public += array_intersect_key($node, array_flip(['provider', 'providerLocation', 'providerServer']));

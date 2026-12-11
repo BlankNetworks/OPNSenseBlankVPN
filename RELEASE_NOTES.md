@@ -1,3 +1,9 @@
+## 0.8.180
+
+- Show TLS-enabled HTTP proxy entries as **HTTPS** in Proxy Login, including already saved URnetwork entries. Mihomo continues to use its documented `type: http` with `tls: true` transport.
+- Add Alibaba's RFC 8484 DNS endpoint as an in-tunnel resolver option for proxy exits where Quad9 and Google are unreachable. Rebuild active proxy workers on update. DNS still uses the selected proxy; Kill Switch and Torrent Mode rules do not change.
+- On the R86S, a URnetwork China exit reached Alibaba DNS while requests to Quad9, Google, and ordinary sites failed. Client recovery after installing this release still requires a live test.
+
 ## 0.8.179
 
 - Make Proxy Login test an assigned proxy through its saved tunnel and DNS listener. If that tunnel is down, report a failure instead of starting a separate temporary session that could pass while routed devices remain offline.

@@ -55,6 +55,11 @@ $plainSocks = proxyNode('socks5://192.0.2.8:1080');
 assertProxy($plainSocks['id'] === proxyNode('socks5h://192.0.2.8:1080')['id'],
     'Remote DNS SOCKS links must keep the existing node identity.');
 $tlsSocks = proxyNode('socks5://test%40account:secret%3Apass@192.0.2.8:443?tls=true&sni=example.com&udp=1');
+$httpsProxy = ProxyImport::manual('URnetwork · Test', 'https', 'token.proxy.example', '443', '', '', '', '');
+$publicHttps = (new ReflectionMethod(ProxyCatalog::class, 'publicNode'))->invoke(null, $httpsProxy);
+assertProxy($httpsProxy['config']['type'] === 'http' && $httpsProxy['config']['tls'] === true &&
+    $publicHttps['protocol'] === 'https' && !isset($publicHttps['config']),
+    'Show an encrypted HTTP proxy as HTTPS without exposing its private configuration.');
 assertProxy($tlsSocks['config']['username'] === 'test@account' &&
     $tlsSocks['config']['password'] === 'secret:pass' && $tlsSocks['config']['tls'] === true &&
     $tlsSocks['config']['name-cert-verify'] === 'example.com' && $tlsSocks['config']['udp'] === true,
@@ -374,7 +379,8 @@ assertProxy($ssConfig['mihomo']['dns']['default-nameserver'] === ['tls://1.1.1.1
 assertProxy($ssConfig['mihomo']['dns']['ipv6'] === false &&
     $ssConfig['mihomo']['dns']['nameserver'] === [
         'https://9.9.9.9/dns-query#blankvpn-upstream',
-        'https://8.8.8.8/dns-query#blankvpn-upstream'
+        'https://8.8.8.8/dns-query#blankvpn-upstream',
+        'https://223.5.5.5/dns-query#blankvpn-upstream'
     ],
     'Do not offer unsupported client IPv6 answers, and keep independent client DNS upstreams inside the proxy.');
 $dnsResponse = new ReflectionMethod(ProxyRuntime::class, 'clientDnsResponseOk');

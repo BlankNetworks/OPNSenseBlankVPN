@@ -30,7 +30,7 @@ final class ProxyRuntime
         return false;
     }
 
-    private const CONFIG_VERSION = 6;
+    private const CONFIG_VERSION = 7;
     private const RETRY_LIMIT = 900;
     private const STATUS_FILE = 'proxy-status.json';
     private const PROBE_TARGETS = [
@@ -273,7 +273,8 @@ final class ProxyRuntime
                         ? ['https://1.1.1.1/dns-query#blankvpn-upstream']
                         : [
                             'https://9.9.9.9/dns-query#blankvpn-upstream',
-                            'https://8.8.8.8/dns-query#blankvpn-upstream'
+                            'https://8.8.8.8/dns-query#blankvpn-upstream',
+                            'https://223.5.5.5/dns-query#blankvpn-upstream'
                         ]
                 ]
             ]
