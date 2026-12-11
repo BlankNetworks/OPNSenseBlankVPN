@@ -661,8 +661,12 @@ namespace {
     $alternateProbe = Policy::marker('probe', 'jp' . $alternateTarget);
     $probeOnly = new Plugin();
     (new ReflectionMethod(Firewall::class, 'registerProfile'))->invoke(null, $probeOnly, $profiles['jp'], false);
-    checkRouting(array_keys($probeOnly->rules) === [$probe, $probe . '_block', $alternateProbe, $alternateProbe . '_block'],
-        'A VPN test while routing is off installs two independent router test paths.');
+    $subscription = Policy::marker('subscribe', 'jp');
+    checkRouting(array_keys($probeOnly->rules) === [$subscription, $subscription . '_block',
+        $probe, $probe . '_block', $alternateProbe, $alternateProbe . '_block'] &&
+        $probeOnly->rules[$subscription]['gateway'] === 'VPN' &&
+        $probeOnly->rules[$subscription . '_block']['type'] === 'block',
+        'A VPN test while routing is off installs two independent probes and a guarded subscription path.');
     checkRouting(count($probeOnly->nat) === count(Policy::PROBE_TARGETS), 'Install one source NAT exception per probe.');
     foreach ($probeOnly->nat as $index => $exception) {
         checkRouting($exception['nonat'] === true && $exception['priority'] < 100 && !isset($exception['interface']) &&
