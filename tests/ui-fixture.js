@@ -724,6 +724,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         groupChoiceLabel(bv('group-vpn-list'), 'nord-group') === 'Nord Chicago (NordVPN)' &&
         groupChoiceLabel(bv('group-proxy-list'), 'proxy-proxy-1') === 'Example proxy',
         'Group Lists must identify each VPN company without changing proxy labels.');
+    const servicesBeforeAssignedGroup = structuredClone(reply.dashboard.services);
+    reply.dashboard.services.push({id:'assigned-myst-service', name:'Assigned Mysterium',
+        profile:'mysterium-group', scope:'both', domains:['myst.example']});
+    bv('dashboard-retry').click();
+    await wait();
+    assert([...bv('group-vpn-list').querySelectorAll('[data-group-choice]')].some(choice =>
+        choice.value === 'mysterium-group'),
+        'A Mysterium server already assigned to Multi-Path must still be available for a group.');
+    reply.dashboard.services = servicesBeforeAssignedGroup;
     reply.dashboard.profiles = originalGroupProfiles;
     bv('dashboard-retry').click();
     await wait();

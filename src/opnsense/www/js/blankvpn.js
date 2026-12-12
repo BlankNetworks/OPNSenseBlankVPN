@@ -2146,7 +2146,9 @@
             byId('group-catalog-status').textContent = state.proxyCatalogLoaded ? ''
                 : 'Loading saved VPN and proxy servers…';
             const servers = routingServers().filter((item) => item.kind !== 'group' && item.provider !== 'tor');
-            const vpnIds = new Set(vpnServers().map((server) => server.id));
+            const vpnIds = new Set([...vpnServers().map((server) => server.id),
+                ...state.proxyNodes.filter((node) => ['nord', 'mysterium'].includes(node.provider))
+                    .map((node) => 'proxy-' + node.id)]);
             const groupServerName = (server) => {
                 if (!server) return '';
                 const name = server.name || server.relay || server.id;

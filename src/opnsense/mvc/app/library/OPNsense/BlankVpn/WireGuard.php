@@ -399,6 +399,20 @@ final class WireGuard
         return self::checkProfile($profile, self::routeInterface(...));
     }
 
+    /** Validate saved ownership without requiring a reachable provider endpoint. */
+    public static function configured(array $profile): bool
+    {
+        if (!empty($profile['disabled'])) {
+            return false;
+        }
+        try {
+            self::ownedObjects($profile);
+            return true;
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
     public static function checkProfiles(array $profiles): array
     {
         $routeInterface = self::routeLookup();

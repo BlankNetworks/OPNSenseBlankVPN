@@ -380,6 +380,16 @@ final class SmartRouting
         return $name === $suffix || str_ends_with($name, '.' . $suffix);
     }
 
+    /** Existing same-class destinations already passed overlap validation. */
+    public static function needsOverlapCheck(?array $previous, string $profile, array $destinations): bool
+    {
+        $old = $previous['profile'] ?? '';
+        return $previous === null || $old === '' ||
+            (($old === self::BYPASS) !== ($profile === self::BYPASS)) ||
+            ($previous['scope'] ?? 'both') !== 'both' ||
+            ($previous['domains'] ?? null) !== $destinations;
+    }
+
     public static function checkOverlap(array $services, string $editedId, array $destinations,
         string $editedName = 'This list'): void
     {

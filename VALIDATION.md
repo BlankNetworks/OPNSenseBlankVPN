@@ -1,3 +1,7 @@
+## Multi-Path group selection and save, 0.8.186
+
+The OPNsense browser fixture checks that a Mysterium server assigned to Multi-Path remains selectable for a group and that a group can be saved as a list destination. PHP fixtures cover selecting a group when an earlier Mysterium proxy member is unavailable, ordered failover that holds the working member, and overlap checks retained for changed entries or Bypass class. The destination-only same-class path skips the redundant large-list overlap scan. A live Mysterium provider outage and save-time measurement on the R86S remain unverified; the user's routes were not changed for this fixture test.
+
 ## Full saved-tunnel selection, 0.8.185
 
 The browser fixture checks that an unassigned proxy and a saved URnetwork proxy appear in **Subscribe through tunnel** alongside VPNs, with provider labels. PHP fixtures check stable proxy IDs, reject disabled or Tor nodes, and retain a selected proxy through subscription replacement. The selected unassigned proxy is started on a locked, temporary loopback SOCKS port for the download and then stopped; device routing is unchanged. A live proxy-selected subscription refresh on the R86S remains unverified.

@@ -3112,14 +3112,22 @@ class ServiceController extends ApiControllerBase
                 $bypass = $profileId === SmartRouting::BYPASS;
                 $sameMode = array_filter(SmartRouting::boundServices($services), static fn (array $service): bool =>
                     ($service['profile'] === SmartRouting::BYPASS) === $bypass);
-                SmartRouting::checkOverlap($sameMode, $id,
-                    $previous !== null && $profileId === $previous['profile']
-                        ? array_values(array_diff($domains, $previous['domains'])) : $domains,
-                    $name ?? (string)($previous['name'] ?? 'This list'));
+                $previousProfile = $previous['profile'] ?? '';
+                if (SmartRouting::needsOverlapCheck($previous, $profileId, $domains)) {
+                    SmartRouting::checkOverlap($sameMode, $id,
+                        $previous !== null && $profileId === $previousProfile
+                            ? array_values(array_diff($domains, $previous['domains'])) : $domains,
+                        $name ?? (string)($previous['name'] ?? 'This list'));
+                }
                 if (!$bypass) {
                     $profileId = $this->resolveProxyChoice($model, $profileId);
-                    $profile = Policy::routes($model)[$profileId] ?? [];
-                    if ($profile === [] || !self::routeConfigured($profile)) {
+                    $routes = Policy::routes($model);
+                    $profile = $routes[$profileId] ?? [];
+                    $group = RouteGroups::all($model)[$profileId] ?? null;
+                    $configured = $group === null ? $profile !== [] && self::savedRouteConfigured($profile)
+                        : RouteGroups::hasConfiguredMember($group['members'], $routes,
+                            self::savedRouteConfigured(...));
+                    if (!$configured) {
                         throw new \DomainException('Select a configured VPN or proxy server.');
                     }
                     if (SmartRouting::hasDomains($domains) && !SmartRouting::canResolve($profile)) {
@@ -3539,6 +3547,18 @@ class ServiceController extends ApiControllerBase
             'proxy' => isset(ProxyCatalog::read()['nodes'][$profile['node']]),
             'native' => $profile['configured'],
             default => WireGuard::check($profile)['ok']
+        };
+    }
+
+    private static function savedRouteConfigured(array $profile): bool
+    {
+        if (($profile['kind'] ?? '') === 'proxy') {
+            $node = ProxyCatalog::read()['nodes'][$profile['node'] ?? ''] ?? null;
+            return empty($profile['disabled']) && is_array($node) && empty($node['disabled']);
+        }
+        return match ($profile['kind'] ?? '') {
+            'native' => !empty($profile['configured']) && empty($profile['disabled']),
+            default => WireGuard::configured($profile)
         };
     }
 

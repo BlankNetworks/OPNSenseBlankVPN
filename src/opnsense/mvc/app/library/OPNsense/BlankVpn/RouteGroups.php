@@ -71,6 +71,18 @@ final class RouteGroups
         return ['name' => $name, 'members' => array_keys($ordered)];
     }
 
+    /** A group can be selected while a provider is down if a saved member can carry the list. */
+    public static function hasConfiguredMember(array $members, array $routes, callable $configured): bool
+    {
+        foreach ($members as $member) {
+            $route = $routes[$member] ?? null;
+            if (is_array($route) && SmartRouting::canResolve($route) && $configured($route)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     public static function save(BlankVpn $model, ?string $id, string $name, array $members, array $routes): string
     {
         $groups = self::all($model);

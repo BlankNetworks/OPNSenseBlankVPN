@@ -880,6 +880,30 @@ namespace {
         $torGroupRejected = str_contains($error->getMessage(), 'independent route');
     }
     checkRouting($torGroupRejected, 'Tor cannot be saved as a Group Lists member.');
+    checkRouting(RouteGroups::hasConfiguredMember(['myst-one', 'myst-two'], [
+        'myst-one' => ['kind' => 'proxy', 'proxyDns' => 47201],
+        'myst-two' => ['kind' => 'proxy', 'proxyDns' => 47202]
+    ], static fn (array $route): bool => ($route['proxyDns'] ?? 0) === 47202) &&
+        !RouteGroups::hasConfiguredMember(['myst-one'], [
+            'myst-one' => ['kind' => 'proxy', 'proxyDns' => 47201]
+        ], static fn (array $route): bool => false),
+        'A Mysterium proxy group can be selected when a later saved member is configured despite an earlier outage.');
+    $mystMembers = ['myst-one', 'myst-two', 'myst-three'];
+    $mystRoutes = array_fill_keys($mystMembers, ['kind' => 'proxy', 'proxyDns' => 47201]);
+    checkRouting(RouteGroups::nextUsable($mystMembers, $mystRoutes,
+        ['myst-one' => ['reachable' => false]], 'myst-one') === 'myst-two' &&
+        RouteGroups::nextUsable($mystMembers, $mystRoutes,
+            ['myst-one' => ['reachable' => true]], 'myst-two') === 'myst-two' &&
+        RouteGroups::nextUsable($mystMembers, $mystRoutes,
+            ['myst-one' => ['reachable' => false], 'myst-two' => ['reachable' => false]], 'myst-two') === 'myst-three',
+        'A Mysterium group advances past failed nodes and holds the working node until it fails.');
+    checkRouting(!SmartRouting::needsOverlapCheck(
+        ['profile' => 'first', 'domains' => ['example.com'], 'scope' => 'both'], 'second', ['example.com']) &&
+        SmartRouting::needsOverlapCheck(
+            ['profile' => 'first', 'domains' => ['example.com'], 'scope' => 'both'], 'bypass', ['example.com']) &&
+        SmartRouting::needsOverlapCheck(
+            ['profile' => 'first', 'domains' => ['example.com'], 'scope' => 'both'], 'second', ['other.example']),
+        'Changing only a bound Multi-Path server skips repeated overlap scans while changed routes or entries remain checked.');
     $groupHealth = ['jp' => ['reachable' => false]];
     $groupRoute = RouteGroups::aliases($groupModel, $backupProfiles, $groupHealth, false, false)[$groupId] ?? [];
     $groupPolicies = $backupProfiles + [$groupId => $groupRoute];

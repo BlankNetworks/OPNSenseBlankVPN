@@ -1,3 +1,9 @@
+## 0.8.186
+
+- Allow a Multi-Path list to select a saved VPN or proxy group while a provider member is temporarily unreachable. Saving validates the stored tunnel configuration; group health still chooses the active member and blocks traffic when none works.
+- Keep servers available in Group Lists after assignment to a device or Multi-Path list. Unassigned Mysterium and Nord servers also appear with VPN group choices.
+- Avoid repeating the full destination-overlap scan when an already bound Multi-Path list changes only to another server of the same routing class. Entry edits and Bypass changes still receive the full check.
+
 ## 0.8.185
 
 - Show every enabled saved VPN and proxy server in **Subscribe through tunnel**, including unassigned URnetwork and imported proxy servers. Choices use the same provider groups and names as device routing.
