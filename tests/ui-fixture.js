@@ -5,6 +5,7 @@ const recoveryAccess = {canManageUpdates:true, canWriteUpdates:false};
 let exitTestError = null;
 let proxyTestSuccess = false;
 let proxyRequestError = false;
+let bulkProxyErrorId = '';
 let bulkRemoveError = null;
 let registerError = null;
 let coreStatusError = false;
@@ -432,6 +433,7 @@ window.jQuery.ajax = async (request) => {
         peakProxyPingRequests = Math.max(peakProxyPingRequests, activeProxyPingRequests);
         await new Promise(resolve => setTimeout(resolve, 15));
         activeProxyPingRequests--;
+        if (data.id === bulkProxyErrorId) return {ok:false, error:'Temporary test failure for this server.'};
         if (proxyRequestError) return {ok:false, error:'A Blank VPN & Proxy change is running. Try again shortly.'};
         return data.id === 'sort-fast' ? {ok:true, reachable:true, milliseconds:8.4}
             : data.id === 'proxy-1' && proxyTestSuccess ? {ok:true, reachable:true, milliseconds:18.6}
@@ -1643,6 +1645,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         peakProxyPingRequests === 4 &&
         JSON.stringify([...bv('proxy-list').rows].map(row => row.cells[1].textContent)) === JSON.stringify(proxyOrder),
         'Proxy Test All must test four at once even when a proxy has a saved route.');
+    bulkProxyErrorId = 'extra-one';
+    const beforeIsolatedTest = requests.length;
+    bv('proxy-ping-all').click();
+    await wait();
+    assert(bv('proxy-ping-status').textContent.includes('Tested 4 of 4 servers.') &&
+        bv('proxy-ping-status').textContent.includes('1 unverified') &&
+        requests.slice(beforeIsolatedTest).some(x => x.action === 'testProxyNode' && x.data.id === 'extra-two'),
+        'A proxy request error must not stop later tests in the same concurrent batch.');
+    bulkProxyErrorId = '';
     reply.proxyCatalog.nodes = reply.proxyCatalog.nodes.filter(node =>
         !['extra-one', 'extra-two'].includes(node.id));
     buttonByText('subscription-list', 'Refresh').click();

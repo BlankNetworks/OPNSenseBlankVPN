@@ -503,6 +503,15 @@ assertProxy($ssConfig['mihomo']['profile'] === ['store-selected' => false, 'stor
     'One selected upstream and redir-host DNS do not need a persistent Mihomo routing cache.');
 
 $nextRetry = new ReflectionMethod(ProxyRuntime::class, 'nextRetry');
+$abandonedTun = new ReflectionMethod(ProxyRuntime::class, 'abandonedTun');
+$emptyTun = "tun201: flags=8010<POINTOPOINT,MULTICAST> metric 0 mtu 1500\n\tgroups: tun\n";
+assertProxy($abandonedTun->invoke(null, 'tun201', $emptyTun) &&
+    !$abandonedTun->invoke(null, 'tun202', $emptyTun) &&
+    !$abandonedTun->invoke(null, 'tun201', str_replace('POINTOPOINT', 'UP,POINTOPOINT', $emptyTun)) &&
+    !$abandonedTun->invoke(null, 'tun201', $emptyTun . "\tinet 198.19.254.5 netmask 0xfffffffc\n") &&
+    !$abandonedTun->invoke(null, 'tun201', $emptyTun . "\tOpened by PID 1234\n") &&
+    !$abandonedTun->invoke(null, 'tun201', $emptyTun . "\tdescription: OtherService\n"),
+    'Only an unaddressed, down, unowned TUN clone may be reclaimed.');
 $waiting = new ReflectionMethod(ProxyRuntime::class, 'waitingToRetry');
 $when = 1760000000;
 $retry = [];

@@ -3028,6 +3028,7 @@ class ServiceController extends ApiControllerBase
                         $resolved[] = $this->resolveProxyChoice($model, $member, $resolved);
                     }
                 }
+                $resolved = array_values(array_unique($resolved));
                 $routes = Policy::routes($model, false);
                 $previous = $id === '' ? null : (RouteGroups::all($model)[$id]['members'] ?? null);
                 $groupId = RouteGroups::save($model, $id === '' ? null : $id, $name, $resolved, $routes);

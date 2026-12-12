@@ -3758,7 +3758,7 @@
             }
         }
 
-        async function testConnection(action, id, key, proxy) {
+        async function testConnection(action, id, key, proxy, retryBusy = false) {
             if (state.tests.get(key)?.kind === 'pending') {
                 return;
             }
@@ -3774,7 +3774,17 @@
                 state.proxyTestRunning = true;
             }
             try {
-                const result = await api(action, relay ? {relay: id} : {id});
+                let result;
+                for (let attempt = 0; ; attempt++) {
+                    try {
+                        result = await api(action, relay ? {relay: id} : {id});
+                        break;
+                    } catch (error) {
+                        if (!retryBusy || attempt >= 2 || !/change is running|test slots are busy|finishing another operation/i
+                            .test(errorMessage(error, ''))) throw error;
+                        await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
+                    }
+                }
                 if (action === 'testDeviceRoute' || action === 'testTailnetBase') {
                     const target = action === 'testTailnetBase' ? 'Base server'
                         : result.usingBackup ? 'Backup server' : 'Assigned server';
@@ -5124,12 +5134,21 @@
                             status.textContent = 'Testing ' + (checked + 1) + ' of ' + items.length + ' servers…';
                             const id = action === 'testProxyNode' ? item.node || item.id : item.id;
                             const key = action === 'testProxyNode' ? 'proxy:' + (item.node || item.id) : 'exit:' + item.id;
-                            await testConnection(action, id, key, action === 'testProxyNode');
-                            checked++;
-                            const outcome = state.tests.get(key)?.kind;
-                            if (outcome === 'pass') passed++;
-                            else if (outcome === 'fail') failed++;
-                            else unverified++;
+                            try {
+                                await testConnection(action, id, key, action === 'testProxyNode', true);
+                            } catch (error) {
+                                // A failed row must never reject the worker and skip later rows.
+                                state.tests.set(key, {kind: 'unverified',
+                                    text: errorMessage(error, 'The connection test could not be completed.')});
+                                refreshConnectionTests(key, action === 'testProxyNode');
+                            } finally {
+                                checked++;
+                                const outcome = state.tests.get(key)?.kind;
+                                if (outcome === 'pass') passed++;
+                                else if (outcome === 'fail') failed++;
+                                else unverified++;
+                                status.textContent = 'Testing ' + checked + ' of ' + items.length + ' servers…';
+                            }
                         }
                     };
                     await Promise.all(Array.from({length: Math.min(parallel, pool.length)}, runWorker));

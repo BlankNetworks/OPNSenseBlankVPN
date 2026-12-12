@@ -1,3 +1,9 @@
+## 0.8.187
+
+- Keep each VPN and proxy Test All result independent. A failed request no longer stops its worker; transient configuration or proxy slot contention is retried for that server without marking later servers failed.
+- Accept FreeBSD on demand TUN cloning and reclaim only down, unaddressed, unowned TUN clones left by a failed proxy startup. This repairs Mysterium routes that pass a temporary test but fail after device assignment. Normalize duplicate proxy choices after resolving saved route IDs, and distinguish unavailable members from actual duplicates.
+- Release temporary proxy test slots even if setup fails before a listener starts.
+
 ## 0.8.186
 
 - Allow a Multi-Path list to select a saved VPN or proxy group while a provider member is temporarily unreachable. Saving validates the stored tunnel configuration; group health still chooses the active member and blocks traffic when none works.

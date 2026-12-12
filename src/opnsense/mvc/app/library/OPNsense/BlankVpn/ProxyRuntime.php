@@ -460,8 +460,8 @@ final class ProxyRuntime
         // Use loopback listeners only, on a locked port set reserved for tests.
         // No tunnel interface, gateway, or client firewall rule is created.
         [$slot, $slotLock] = self::acquireTestSlot();
-        $test = self::testRoute($slot, $id, $node);
         try {
+            $test = self::testRoute($slot, $id, $node);
             self::stop($slot);
             self::start($test, $node, true);
             // A loopback listener may bind before its upstream DNS and TLS path is warm.
@@ -501,8 +501,8 @@ final class ProxyRuntime
             return $download($active['socksPort']);
         }
         [$slot, $slotLock] = self::acquireTestSlot();
-        $temporary = self::testRoute($slot, $id, $node);
         try {
+            $temporary = self::testRoute($slot, $id, $node);
             self::stop($slot);
             self::start($temporary, $node, true);
             return $download($temporary['socksPort']);
@@ -803,10 +803,13 @@ final class ProxyRuntime
 
     public static function prepareTunnelDriver(): void
     {
-        if (!file_exists('/dev/tun')) {
-            Resolver::command(['/sbin/kldload', '-n', 'if_tuntap'], false);
+        // FreeBSD can clone tun devices on demand without a permanent /dev/tun.
+        if (trim(Resolver::command(['/sbin/sysctl', '-n', 'net.link.tun.devfs_cloning'], false)) === '1') {
+            return;
         }
-        if (!file_exists('/dev/tun')) {
+        Resolver::command(['/sbin/kldload', '-n', 'if_tuntap'], false);
+        if (!file_exists('/dev/tun') &&
+            trim(Resolver::command(['/sbin/sysctl', '-n', 'net.link.tun.devfs_cloning'], false)) !== '1') {
             throw new DomainException('The FreeBSD TUN device is unavailable. Check if_tuntap and net.link.tun.devfs_cloning.');
         }
     }
@@ -818,7 +821,12 @@ final class ProxyRuntime
         $interface = $route['interface'];
         if (!$testOnly) {
             self::prepareTunnelDriver();
-            if (self::ifconfig($interface) !== '') {
+            $existing = self::ifconfig($interface);
+            if (self::abandonedTun($interface, $existing)) {
+                Resolver::command(['/sbin/ifconfig', $interface, 'destroy']);
+                $existing = self::ifconfig($interface);
+            }
+            if ($existing !== '') {
                 throw new DomainException('A non-Blank VPN & Proxy interface is using this proxy slot.');
             }
             foreach (Policy::localNetworks(['localNetworks' => []]) as $network) {
@@ -1006,6 +1014,15 @@ final class ProxyRuntime
         return preg_match('/^\s*description:\s+BlankVPN-' . preg_quote($route['id'], '/') . '\s*$/m', $state) === 1;
     }
 
+    /** An earlier failed startup can leave an empty clone before its owner description is set. */
+    private static function abandonedTun(string $interface, string $state): bool
+    {
+        return preg_match('/^tun[0-9]+$/D', $interface) === 1 &&
+            preg_match('/^' . preg_quote($interface, '/') . ': flags=[^<]*<([^>]*)>/m', $state, $flags) === 1 &&
+            !in_array('UP', explode(',', $flags[1]), true) &&
+            preg_match('/^\s*(?:description:|inet6?\s|Opened by PID)/mi', $state) !== 1;
+    }
+
     private static function stop(int $slot): void
     {
         $paths = self::path($slot);
@@ -1035,7 +1052,8 @@ final class ProxyRuntime
         }
         if ((in_array($slot, self::savedSlots(), true) || $slot === self::TOR_SLOT) && is_string($owner['id'] ?? null)) {
             $device = 'tun' . (200 + $slot);
-            if (self::ownedInterface(['id' => $owner['id']], self::ifconfig($device))) {
+            $state = self::ifconfig($device);
+            if (self::ownedInterface(['id' => $owner['id']], $state) || self::abandonedTun($device, $state)) {
                 Resolver::command(['/sbin/ifconfig', $device, 'destroy']);
             }
         }

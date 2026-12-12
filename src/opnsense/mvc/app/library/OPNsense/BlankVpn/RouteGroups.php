@@ -56,8 +56,11 @@ final class RouteGroups
         }
         $ordered = [];
         foreach ($members as $member) {
-            if (!is_string($member) || !isset($routes[$member]) || isset($ordered[$member])) {
-                throw new DomainException('A group contains a duplicate or unavailable server. Refresh the list and try again.');
+            if (!is_string($member) || !isset($routes[$member])) {
+                throw new DomainException('A group contains a server that is no longer available. Refresh the server list and try again.');
+            }
+            if (isset($ordered[$member])) {
+                throw new DomainException('A server was selected more than once in this group. Remove the duplicate and try again.');
             }
             $route = $routes[$member];
             if (($route['node'] ?? '') === ProxyCatalog::torId()) {
@@ -86,6 +89,7 @@ final class RouteGroups
     public static function save(BlankVpn $model, ?string $id, string $name, array $members, array $routes): string
     {
         $groups = self::all($model);
+        $group = self::validate($name, $members, $routes);
         if ($id === null || $id === '') {
             if (count($groups) >= self::MAX_GROUPS) {
                 throw new DomainException('The maximum of 128 saved groups has been reached.');
@@ -97,7 +101,6 @@ final class RouteGroups
         } else {
             $node = $model->groups->group->getChild(substr($id, strlen(self::PREFIX)));
         }
-        $group = self::validate($name, $members, $routes);
         $node->name = $group['name'];
         $node->members = json_encode($group['members'], JSON_THROW_ON_ERROR);
         return $id;

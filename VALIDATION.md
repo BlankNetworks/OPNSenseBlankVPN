@@ -1,3 +1,7 @@
+## Independent bulk tests and proxy group setup, 0.8.187
+
+The four viewport OPNsense dashboard fixtures pass, including a four request proxy batch with a failed middle request and a later server still tested. The R86S reports `net.link.tun.devfs_cloning=1` while `/dev/tun` is absent, confirming that the previous preflight rejected a valid on demand TUN setup. Its proxy runtime also records two assigned routes blocked by unowned reserved TUN interfaces; read only `ifconfig` shows those interfaces down, without addresses or owners. The proxy PHP fixture checks that only this exact idle state can be reclaimed. A live Birmingham Multi-Path save and mixed Trinidad group save after installation remain to be verified. Existing routes were not changed during this investigation.
+
 ## Multi-Path group selection and save, 0.8.186
 
 The OPNsense browser fixture checks that a Mysterium server assigned to Multi-Path remains selectable for a group and that a group can be saved as a list destination. PHP fixtures cover selecting a group when an earlier Mysterium proxy member is unavailable, ordered failover that holds the working member, and overlap checks retained for changed entries or Bypass class. The destination-only same-class path skips the redundant large-list overlap scan. A live Mysterium provider outage and save-time measurement on the R86S remain unverified; the user's routes were not changed for this fixture test.
