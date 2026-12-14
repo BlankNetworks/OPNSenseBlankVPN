@@ -630,6 +630,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             section === 'tailscale' ? bv('tailscale-page') : bv('system-page');
         assert(!panel.hidden && button.getAttribute('aria-pressed') === 'true',
             'Lookout must keep ' + section + ' available from navigation.');
+        for (const scroll of panel.querySelectorAll('.bv-scroll')) {
+            if (scroll.getBoundingClientRect().width > 0) {
+                assert(scroll.scrollWidth <= scroll.clientWidth + 1,
+                    'Lookout ' + section + ' must not require sideways scrolling.');
+            }
+        }
         if (section === 'proxies') {
             const forms = ['proxy-import', 'subscription-form', 'subscription-tunnel-form']
                 .map(id => bv(id).getBoundingClientRect());
