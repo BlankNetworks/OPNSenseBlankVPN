@@ -601,9 +601,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('appearance').dispatchEvent(new Event('change'));
     assert(!bv('lookout-preview').hidden && localStorage.getItem('blankvpn-appearance') === 'lookout' &&
         bv('lookout-preview-frame').getAttribute('sandbox') === 'allow-scripts' &&
-        bv('lookout-preview-frame').getAttribute('src') === '/ui/blankvpn/lookout-preview.html' &&
-        bv('lookout-preview').textContent.includes('sample data'),
-        'Appearance must open the sandboxed Lookout visual preview.');
+        bv('lookout-preview-frame').getAttribute('src') === '/ui/blankvpn/lookout-preview.html#vpn-page' &&
+        bv('lookout-preview').textContent.includes('sample VPN Login') &&
+        Array.from(bv('appearance').options).some(option => option.value === 'lookout' &&
+            option.textContent.includes('VPN Login sample')),
+        'Appearance must open the sandboxed VPN Login visual preview.');
     bv('appearance').value = 'day';
     bv('appearance').dispatchEvent(new Event('change'));
     assert(bv('lookout-preview').hidden && !bv('tunnels').hidden,

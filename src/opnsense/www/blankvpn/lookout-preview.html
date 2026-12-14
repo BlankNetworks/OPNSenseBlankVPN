@@ -28,8 +28,8 @@
   </header>
   <div class="shell">
     <nav class="rail" aria-label="Concept pages">
-      <button class="on" type="button" data-open="overview-page" data-tip="Overview"><svg><use href="#overview"/></svg><span class="label">Home</span></button>
-      <button type="button" data-open="vpn-page" data-tip="VPN Login"><svg><use href="#shield"/></svg><span class="label">VPN</span></button>
+      <button type="button" data-open="overview-page" data-tip="Overview"><svg><use href="#overview"/></svg><span class="label">Home</span></button>
+      <button class="on" type="button" data-open="vpn-page" data-tip="VPN Login"><svg><use href="#shield"/></svg><span class="label">VPN</span></button>
       <button type="button" data-open="proxy-page" data-tip="Proxy Login"><svg><use href="#proxy"/></svg><span class="label">Proxy</span></button>
       <button type="button" data-open="tor-page" data-tip="TOR Login"><svg><use href="#tor"/></svg><span class="label">Tor</span></button>
       <button type="button" data-open="groups-page" data-tip="Group Lists"><svg><use href="#groups"/></svg><span class="label">Groups</span></button>
@@ -40,7 +40,7 @@
       <button type="button" data-open="system-page" data-tip="System Settings"><svg><use href="#settings"/></svg><span class="label">System</span></button>
     </nav>
     <main>
-      <section class="page on" id="overview-page">
+      <section class="page" id="overview-page">
         <div class="eyebrow">Visual concept / Overview</div>
         <div class="heading"><div><h1>Network at a glance</h1><p class="lead">A quieter way to see where Blank VPN is sending traffic.</p></div><div class="actions"><span class="badge green"><span class="dot"></span> All paths healthy</span><button class="btn" data-demo-action="Refresh" type="button">Refresh</button></div></div>
         <div class="grid four">
@@ -60,10 +60,42 @@
         <div class="card sectiongap"><div class="cardhead"><div><h2>Recent routing decisions</h2><p class="small faint">Example destinations to show the visual treatment</p></div><span class="badge">Last few minutes</span></div><div class="tablewrap"><table><thead><tr><th>Service</th><th>Rule</th><th>Destination</th><th>Status</th><th class="right">Checked</th></tr></thead><tbody><tr><td>Streaming example</td><td>Multi-Path list</td><td>United Kingdom</td><td><span class="badge green">Routed</span></td><td class="right faint">Just now</td></tr><tr><td>Messaging example</td><td>Default connection</td><td>Canada</td><td><span class="badge green">Routed</span></td><td class="right faint">1 min ago</td></tr><tr><td>Local service</td><td>Local bypass</td><td>Direct</td><td><span class="badge blue">Direct</span></td><td class="right faint">2 min ago</td></tr></tbody></table></div></div>
       </section>
 
-      <section class="page" id="vpn-page">
-        <div class="eyebrow">Connection setup</div><div class="heading"><div><h1>VPN Login</h1><p class="lead">The existing provider flow in a Lookout-inspired card layout.</p></div><div class="actions"><button class="btn" data-demo-action="Choose routing" type="button">Choose routing</button><button class="btn primary" data-demo-action="Add server" type="button">Add server</button></div></div>
-        <div class="grid two"><div class="card pad"><div class="row between"><h2>VPN Service</h2><span class="badge blue">STEP 1</span></div><p class="muted sectiongap">Choose a provider, sign in, then add a server to your saved list.</p><div class="formgrid sectiongap"><label class="field">VPN service<select><option>Mullvad</option><option>NordVPN</option><option>Proton VPN</option><option>OpenVPN</option><option>Other VPN</option></select></label><label class="field">Country<select><option>United Kingdom</option><option>Canada</option><option>Automatic</option></select></label><label class="field">City<select><option>London</option><option>Any city</option></select></label></div><div class="actions sectiongap"><button class="btn" data-demo-action="Test connection" type="button">Test connection</button><button class="btn primary" data-demo-action="Save server" type="button">Save server</button></div><div class="preview-note">Provider details and controls are sample visuals. No login or tunnel is created.</div></div><div class="card pad"><div class="row between"><h2>Selected connection</h2><span class="badge green"><span class="dot"></span> Ready</span></div><div class="sectiongap stack"><div class="listitem"><span class="muted">Provider</span><strong>Mullvad</strong></div><div class="listitem"><span class="muted">Location</span><strong>London, United Kingdom</strong></div><div class="listitem"><span class="muted">Protocol</span><strong>WireGuard</strong></div><div class="listitem"><span class="muted">Last test</span><strong>42 ms</strong></div></div></div></div>
-        <div class="card sectiongap"><div class="cardhead"><div><h2>VPN Servers</h2><p class="small faint">Saved servers in the same table style as the overview</p></div><div class="actions"><button class="btn" data-demo-action="Test all VPN servers" type="button">Test All</button><button class="btn" data-demo-action="Test and sort VPN servers" type="button">Test &amp; Sort</button></div></div><div class="tablewrap"><table><thead><tr><th>Name</th><th>Provider</th><th>Location</th><th>Status</th><th class="right">Latency</th></tr></thead><tbody><tr><td><strong>United Kingdom</strong></td><td>Mullvad</td><td>London</td><td><span class="badge green">Connected</span></td><td class="right">42 ms</td></tr><tr><td><strong>Canada</strong></td><td>Proton VPN</td><td>Toronto</td><td><span class="badge green">Connected</span></td><td class="right">18 ms</td></tr><tr><td><strong>Backup path</strong></td><td>Other VPN</td><td>Automatic</td><td><span class="badge amber">Standby</span></td><td class="right">—</td></tr></tbody></table></div></div>
+      <section class="page on" id="vpn-page">
+        <div class="eyebrow">Blank VPN / visual sample</div>
+        <div class="heading">
+          <div><h1>VPN Login</h1><p class="lead">The current OPNsense provider and server flow, presented in the Lookout-inspired visual style.</p></div>
+          <div class="actions"><span class="badge amber">SAMPLE DATA</span><button class="btn" data-demo-action="Choose routing" type="button">Choose routing</button></div>
+        </div>
+        <div class="grid two">
+          <div class="card pad">
+            <div class="row between"><h2>VPN Service</h2><span class="badge blue">1 · PROVIDER</span></div>
+            <div class="row wrap sectiongap"><label class="field">VPN service<select><option>Mullvad</option><option>NordVPN</option><option>Proton VPN</option><option>OpenVPN</option><option>Other VPN</option></select></label><button class="btn" data-demo-action="Apply provider" type="button">Apply</button></div>
+            <div class="subline"></div>
+            <div class="row between"><h3>Mullvad VPN</h3><span class="badge amber">Sign-in sample</span></div>
+            <p class="muted sectiongap">Sign in to browse locations. This preview never accepts an account number.</p>
+            <label class="field sectiongap">Mullvad account number<span class="fake-input" aria-label="Sample account number placeholder">•••• •••• •••• ••••</span></label>
+            <div class="row wrap sectiongap"><button class="btn primary" data-demo-action="Sign in" type="button">Sign in</button><span class="checkline"><span class="checkmark">✓</span> Save login on this router</span></div>
+            <div class="preview-note">This is a visual sample. No provider sign-in or credential storage occurs here.</div>
+          </div>
+          <div class="card pad">
+            <div class="row between"><h2>Choose a server</h2><span class="badge blue">2 · LOCATION</span></div>
+            <div class="formgrid sectiongap"><label class="field">Country<select><option>United Kingdom</option><option>Canada</option><option>All countries</option></select></label><label class="field">City<select><option>London</option><option>All cities</option></select></label><label class="field">Server<select><option>Example UK relay</option><option>Example CA relay</option></select></label></div>
+            <div class="row wrap sectiongap"><button class="btn" data-demo-action="Test server" type="button">Test</button><span class="badge green">Illustrative result · 42 ms</span></div>
+            <div class="subline"></div>
+            <div class="formgrid sectiongap"><label class="field">Tunnel name<span class="fake-input">Example UK</span></label><label class="field">WireGuard port (UDP)<select><option>51820 (default)</option><option>53</option></select></label></div>
+            <div class="actions sectiongap"><button class="btn primary" data-demo-action="Add server" type="button">Add server</button></div>
+            <p class="small faint sectiongap">Assign saved servers from Local Network or Tailscale Network.</p>
+          </div>
+        </div>
+        <div class="card sectiongap">
+          <div class="cardhead"><div><h2>Saved VPN servers</h2><p class="small faint">Example rows showing the current OPNsense table in the new visual treatment</p></div><div class="actions"><button class="btn" data-demo-action="Test all VPN servers" type="button">Test All</button><button class="btn" data-demo-action="Test and sort VPN servers" type="button">Test &amp; Sort</button></div></div>
+          <div class="tablewrap"><table><thead><tr><th>Profile</th><th>VPN service and server</th><th>Status</th><th>Port</th><th>Test result</th><th>Actions</th></tr></thead><tbody>
+            <tr><td><strong>Example UK</strong></td><td>Mullvad · London</td><td><span class="badge green">Ready</span></td><td>51820</td><td>42 ms</td><td><button class="btn quiet" data-demo-action="Edit example server" type="button">Edit</button></td></tr>
+            <tr><td><strong>Example CA</strong></td><td>Proton VPN · Toronto</td><td><span class="badge green">Ready</span></td><td>51820</td><td>18 ms</td><td><button class="btn quiet" data-demo-action="Edit example server" type="button">Edit</button></td></tr>
+            <tr><td><strong>Example backup</strong></td><td>Other VPN · Automatic</td><td><span class="badge amber">Standby</span></td><td>—</td><td>Not tested</td><td><button class="btn quiet" data-demo-action="Edit example server" type="button">Edit</button></td></tr>
+          </tbody></table></div>
+        </div>
+        <div class="card pad sectiongap"><div class="row between wrap"><div><h2>Other ways to add a VPN</h2><p class="small faint sectiongap">Import a configuration · Use an existing interface · Set up OpenVPN manually</p></div><span class="badge">UNCHANGED FUNCTIONS</span></div></div>
       </section>
 
       <section class="page" id="proxy-page"><div class="eyebrow">Connection setup</div><div class="heading"><div><h1>Proxy Login</h1><p class="lead">Proxy inventory and core status, shown with quieter hierarchy.</p></div><div class="actions"><button class="btn primary" data-demo-action="Import proxies" type="button">Import proxies</button></div></div><div class="grid three"><div class="card metric"><div class="label">SAVED PROXIES</div><div class="value">6</div><div class="foot">2 active · 4 available</div></div><div class="card metric"><div class="label">SUBSCRIPTIONS</div><div class="value">2</div><div class="foot">Last refreshed today</div></div><div class="card metric"><div class="label">PROXY CORES</div><div class="value">Ready</div><div class="foot">Mihomo · Xray · sing-box</div></div></div><div class="card sectiongap"><div class="cardhead"><h2>Proxy Servers</h2><div class="actions"><button class="btn" data-demo-action="Test all proxies" type="button">Test All</button><button class="btn" data-demo-action="Test and sort proxies" type="button">Test &amp; Sort</button></div></div><div class="tablewrap"><table><thead><tr><th>Name</th><th>Type</th><th>Endpoint</th><th>Status</th><th class="right">Last test</th></tr></thead><tbody><tr><td>Streaming proxy</td><td>SOCKS5</td><td class="mono">example.invalid:1080</td><td><span class="badge green">Ready</span></td><td class="right">36 ms</td></tr><tr><td>Backup proxy</td><td>HTTPS</td><td class="mono">backup.invalid:443</td><td><span class="badge amber">Standby</span></td><td class="right">—</td></tr></tbody></table></div></div></section>

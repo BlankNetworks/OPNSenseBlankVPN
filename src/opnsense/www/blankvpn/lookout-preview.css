@@ -132,3 +132,7 @@ footer { margin-top:25px; color:var(--faint); font-size:10px; }
 .spark i:nth-child(7n+5) { height:58%; }
 .spark i:nth-child(7n+6) { height:72%; }
 .spark i:nth-child(7n) { height:51%; }
+.subline { height:1px; background:var(--line); margin:18px 0; }
+.fake-input { display:flex; align-items:center; min-height:35px; padding:6px 10px; border:1px solid var(--line2); border-radius:8px; background:var(--surface); color:var(--faint); font-weight:500; letter-spacing:.05em; }
+.checkline { display:inline-flex; align-items:center; gap:7px; color:var(--muted); font-size:11px; }
+.checkmark { display:grid; place-items:center; width:15px; height:15px; border-radius:4px; background:var(--blue); color:white; font-size:11px; font-weight:800; }

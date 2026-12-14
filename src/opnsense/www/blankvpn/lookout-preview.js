@@ -14,8 +14,12 @@
       var target = button.getAttribute('data-open');
       nav.forEach(function (item) { item.classList.toggle('on', item === button); });
       pages.forEach(function (page) { page.classList.toggle('on', page.id === target); });
-      window.scrollTo({ top:0, behavior:'instant' });
+      window.scrollTo(0, 0);
     });
+  });
+  var requestedPage = window.location.hash.slice(1) || 'vpn-page';
+  nav.forEach(function (button) {
+    if (button.getAttribute('data-open') === requestedPage) button.click();
   });
   document.getElementById('theme').addEventListener('click', function () {
     var root = document.documentElement;
