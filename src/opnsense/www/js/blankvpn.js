@@ -1272,6 +1272,10 @@
                 const identity = [assignment?.mac || device?.mac, assignment?.alternateMac || '',
                     device?.arpConfirmed === false ? 'DHCP lease' : ''];
                 const deviceCell = cell(row, name, 'Device', tailnet ? 'Tailscale' : identity.filter(Boolean).join(' · '));
+                const deviceTitle = document.createElement('span');
+                deviceTitle.className = 'bv-device-card-title';
+                deviceTitle.textContent = name;
+                deviceCell.firstChild.replaceWith(deviceTitle);
                 if (!tailnet) deviceCell.title = identity.filter(Boolean).join(' · ');
                 setOfflineBadge(deviceCell, offline, tailnet);
                 if (state.canManage) {

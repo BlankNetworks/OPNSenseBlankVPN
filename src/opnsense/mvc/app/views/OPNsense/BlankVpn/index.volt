@@ -1,6 +1,6 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187-theme2" rel="stylesheet">
-<link href="{{ cache_safe('/ui/css/blankvpn-lookout.css') }}&blankvpn=0.8.187-theme2" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187-theme2" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187-theme3" rel="stylesheet">
+<link href="{{ cache_safe('/ui/css/blankvpn-lookout.css') }}&blankvpn=0.8.187-theme3" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187-theme3" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -575,8 +575,8 @@
         <section class="bv-panel" aria-labelledby="bv-tor-browser-title">
             <h2 id="bv-tor-browser-title">Tor SOCKS5 access</h2>
             <p>Enter the host and port for your current network in a SOCKS5-capable app. Send hostname lookups through the proxy for onion sites. No username or password is required. In Blank Browser, select this SOCKS5 profile and leave <strong>Allow direct fallback if proxy fails</strong> off.</p>
-            <div class="bv-grid">
-                <section class="bv-panel" aria-labelledby="bv-tor-lan-title">
+            <div class="bv-grid bv-tor-widgets">
+                <section class="bv-panel bv-tor-widget" aria-labelledby="bv-tor-lan-title">
                     <h3 id="bv-tor-lan-title">Local Wi-Fi</h3>
                     <p id="bv-tor-lan-status" role="status" aria-live="polite"></p>
                     <div class="bv-fields bv-tor-endpoint-fields">
@@ -586,7 +586,7 @@
                     <p>Credentials: None. Use on this router's LAN Wi-Fi. Turn Tailscale off when testing this path.</p>
                     <p id="bv-tor-lan-network" class="text-muted"></p>
                 </section>
-                <section class="bv-panel" aria-labelledby="bv-tor-tailnet-title">
+                <section class="bv-panel bv-tor-widget" aria-labelledby="bv-tor-tailnet-title">
                     <h3 id="bv-tor-tailnet-title">Tailscale</h3>
                     <p id="bv-tor-tailnet-status" role="status" aria-live="polite"></p>
                     <div class="bv-fields bv-tor-endpoint-fields">

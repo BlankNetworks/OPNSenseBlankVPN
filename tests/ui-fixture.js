@@ -630,6 +630,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             section === 'tailscale' ? bv('tailscale-page') : bv('system-page');
         assert(!panel.hidden && button.getAttribute('aria-pressed') === 'true',
             'Lookout must keep ' + section + ' available from navigation.');
+        assert(document.documentElement.scrollWidth <= window.innerWidth + 1,
+            'Lookout ' + section + ' must fit the viewport without sideways scrolling.');
         for (const scroll of panel.querySelectorAll('.bv-scroll')) {
             if (scroll.getBoundingClientRect().width > 0) {
                 assert(scroll.scrollWidth <= scroll.clientWidth + 1,
@@ -647,12 +649,37 @@ document.addEventListener('DOMContentLoaded', async () => {
                     firstControls.every(rect => Math.abs(rect.bottom - firstControls[0].bottom) <= 2))),
                 'Lookout Proxy forms and their first controls must align when space allows.');
         }
+        if (section === 'tor') {
+            const widgets = [...panel.querySelectorAll('.bv-tor-widget')];
+            const surfaces = widgets.map(widget => getComputedStyle(widget));
+            assert(widgets.length === 2 && widgets.every(widget => widget.getBoundingClientRect().width > 0) &&
+                surfaces.every(style => style.borderTopWidth === '4px' && style.borderTopLeftRadius === '14px') &&
+                surfaces[0].backgroundColor !== surfaces[1].backgroundColor &&
+                (widgets[0].getBoundingClientRect().top !== widgets[1].getBoundingClientRect().top ||
+                    Math.abs(widgets[0].getBoundingClientRect().height - widgets[1].getBoundingClientRect().height) <= 2),
+                'Lookout Local Wi-Fi and Tailscale Tor access must use matching, distinct widgets.');
+        }
+        if (section === 'groups') {
+            const widgets = [...bv('group-form').querySelectorAll('.bv-group-columns > section')];
+            const surfaces = widgets.map(widget => getComputedStyle(widget));
+            assert(widgets.length === 3 && surfaces.every(style =>
+                style.borderTopWidth === '4px' && style.borderTopLeftRadius === '14px') &&
+                new Set(surfaces.map(style => style.backgroundColor)).size === 3,
+                'Lookout Group Lists must present VPN, proxy, and editor as shaped colored widgets.');
+        }
         if (section === 'network' || section === 'tailscale') {
             const table = section === 'network' ? bv('device-list').closest('table') :
                 bv('tailnet-device-list').closest('table');
             const scroll = table.closest('.bv-scroll');
             assert(scroll.scrollWidth <= scroll.clientWidth + 1 && table.scrollWidth <= scroll.clientWidth + 1,
                 'Lookout ' + section + ' devices must fit without sideways scrolling.');
+            const nameCell = table.querySelector('tbody td[data-label="Device"]');
+            const name = section === 'network' ? '<b>Device rule</b>' : 'Remote iPad';
+            assert(nameCell?.querySelector('.bv-device-card-title')?.textContent === name &&
+                getComputedStyle(nameCell, '::before').content === 'none' &&
+                nameCell.querySelector('.bv-device-card-title').getBoundingClientRect().top <=
+                    nameCell.getBoundingClientRect().top + 24,
+                'Lookout ' + section + ' must show each device name as the card heading.');
         }
     }
     bv('theme-shortcut').click();
@@ -663,6 +690,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(themedRoot.dataset.appearance === 'system' && bv('theme-shortcut').hidden &&
         localStorage.getItem('blankvpn-theme-v2') === 'system',
         'The original system theme must remain available.');
+    bv('appearance').value = 'day';
+    bv('appearance').dispatchEvent(new Event('change'));
     sectionButton('vpns').click();
     assert(!bv('tunnels').hidden, 'Switching themes must preserve the working dashboard.');
     assert(!bv('tunnels').hidden && !bv('login-form').hidden && bv('register-form').hidden, 'login is not the starting page');
@@ -830,6 +859,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('group-editor-title').textContent === 'Edit Group' && bv('group-name').value === 'Test failover' &&
         bv('group-members').children.length === 2,
         'A saved group must remain in the editor, appear in Groups, and enter routing selections immediately.');
+    const appearanceBeforeSavedWidget = bv('appearance').value;
+    bv('appearance').value = 'lookout';
+    bv('appearance').dispatchEvent(new Event('change'));
+    const savedWidget = bv('saved-groups').querySelector('.bv-group-saved');
+    assert(savedWidget && getComputedStyle(savedWidget).borderTopWidth === '4px' &&
+        getComputedStyle(savedWidget).borderTopLeftRadius === '14px' &&
+        getComputedStyle(savedWidget).backgroundColor !== 'rgba(0, 0, 0, 0)',
+        'Lookout saved groups must be shaped widgets with their own background.');
+    bv('appearance').value = appearanceBeforeSavedWidget;
+    bv('appearance').dispatchEvent(new Event('change'));
     assert(!bv('profile-list').textContent.includes('Test failover') &&
         !bv('proxy-list').textContent.includes('Test failover'),
         'Groups must stay out of VPN Login and Proxy Login server lists.');

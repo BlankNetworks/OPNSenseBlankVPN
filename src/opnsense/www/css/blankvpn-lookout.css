@@ -148,6 +148,131 @@
     box-shadow: none;
 }
 
+.blankvpn[data-appearance="lookout"] .bv-grid.bv-tor-widgets {
+    align-items: stretch;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-panel.bv-tor-widget {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    min-width: 0;
+    height: 100%;
+    margin: 0;
+    border: 1px solid #cbdcfc;
+    border-top: 4px solid #4d80e8;
+    border-radius: 14px;
+    background: #f2f6ff;
+    box-shadow: 0 4px 14px #174a9b12;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-panel.bv-tor-widget:nth-child(2) {
+    border-color: #d7cef5;
+    border-top-color: #8263d6;
+    background: #f8f5ff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-tor-widget h3,
+.blankvpn[data-appearance="lookout"] .bv-group-columns > section h3 {
+    margin: 0;
+    color: var(--bv-ink);
+}
+
+.blankvpn[data-appearance="lookout"] .bv-tor-widget p {
+    margin: 0;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-tor-widget .bv-tor-endpoint-fields {
+    align-items: end;
+    margin: 0;
+    padding: 11px;
+    border: 1px solid #dbe5f8;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-tor-widget:nth-child(2) .bv-tor-endpoint-fields {
+    border-color: #e6ddf8;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-tor-widget > p:last-child {
+    margin-top: auto;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-group-columns > section {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    border-top: 4px solid #4d80e8;
+    border-radius: 14px;
+    background: #f2f6ff;
+    box-shadow: 0 4px 14px #174a9b12;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-group-columns > section:nth-child(2) {
+    border-top-color: #31a48b;
+    background: #effaf6;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-group-columns > section:nth-child(3) {
+    border-top-color: #8263d6;
+    background: #f8f5ff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-group-columns .bv-check,
+.blankvpn[data-appearance="lookout"] #bv-group-members li,
+.blankvpn[data-appearance="lookout"] .bv-group-saved {
+    min-width: 0;
+    margin: 0 0 7px;
+    padding: 10px 11px;
+    border: 1px solid var(--bv-line);
+    border-radius: 10px;
+    background: #fff;
+    box-shadow: 0 1px 3px #14213b0b;
+    overflow-wrap: anywhere;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-group-columns .bv-check:has(input:checked) {
+    border-color: #9dbcf5;
+    background: #eaf1ff;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-group-members {
+    min-width: 0;
+    padding-left: 0;
+    list-style-position: inside;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-group-members li span {
+    flex: 1 1 100%;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-saved-groups {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+    gap: 12px;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-group-saved {
+    align-content: start;
+    margin: 0;
+    padding: 14px;
+    border-top: 4px solid #8263d6;
+    border-radius: 14px;
+    background: #f8f5ff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-group-saved strong {
+    flex: 1 1 100%;
+    font-size: 15px;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-group-saved p {
+    padding: 9px 10px;
+    border-radius: 8px;
+    background: #fff;
+}
+
 .blankvpn[data-appearance="lookout"] h2 {
     font-size: 19px;
     font-weight: 710;
@@ -373,6 +498,45 @@
     font-size: 11px;
     font-weight: 700;
     letter-spacing: .02em;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-devices tbody td[data-label="Device"] {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 5px 8px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--bv-line);
+}
+
+.blankvpn[data-appearance="lookout"] .bv-devices tbody td[data-label="Device"]::before {
+    display: none;
+    content: none;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-device-card-title {
+    order: 1;
+    flex: 1 1 60%;
+    min-width: 0;
+    color: var(--bv-ink);
+    font-size: 16px;
+    font-weight: 720;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-devices td[data-label="Device"] .bv-offline {
+    order: 2;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-devices td[data-label="Device"] .bv-device-pin {
+    order: 3;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-devices td[data-label="Device"] small {
+    order: 4;
+    flex: 1 1 100%;
+    min-width: 0;
 }
 
 .blankvpn[data-appearance="lookout"] .bv-devices tbody td:nth-child(1),
