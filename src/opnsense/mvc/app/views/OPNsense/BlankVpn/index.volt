@@ -1,5 +1,5 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187-lookout2" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187-lookout2" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -1032,8 +1032,13 @@
                 </label>
             </div>
             <div id="bv-lookout-preview" class="bv-lookout-preview" hidden>
-                <p>The preview opens on a sample VPN Login page. Use its sidebar to see other sample screens. Its controls cannot change routing, DNS, or this router. Choose another Appearance option to return to Blank VPN.</p>
-                <p><a href="/ui/blankvpn/lookout-preview.html#vpn-page" target="_blank" rel="noopener noreferrer">Open the preview in a full window</a></p>
+                <div class="bv-lookout-preview-toolbar">
+                    <div><strong>Blank VPN visual preview</strong><span>Sample VPN Login and other sample screens. Controls cannot change this router.</span></div>
+                    <div class="bv-lookout-preview-actions">
+                        <a href="/ui/blankvpn/lookout-preview.html#vpn-page" target="_blank" rel="noopener noreferrer">Open full window</a>
+                        <button type="button" id="bv-lookout-return" class="btn btn-default">Return to Blank VPN</button>
+                    </div>
+                </div>
                 <iframe id="bv-lookout-preview-frame" title="Blank VPN Lookout-inspired VPN Login visual preview" data-src="/ui/blankvpn/lookout-preview.html#vpn-page" sandbox="allow-scripts" loading="lazy"></iframe>
             </div>
         </section>

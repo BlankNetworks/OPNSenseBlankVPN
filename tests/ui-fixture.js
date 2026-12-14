@@ -585,6 +585,8 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('system-page').contains(bv('appearance')) &&
         !document.querySelector('.bv-hero').contains(bv('appearance')) && bv('system-page').hidden,
         'Appearance must be located in System Settings.');
+    sectionButton('system').click();
+    assert(!bv('system-page').hidden, 'System Settings must open before Appearance changes.');
     assert(bv('device-list').textContent.includes('<b>Device rule</b>'), 'device name should remain literal text');
     assert(!bv('device-list').querySelector('b'), 'device name injected HTML');
     assert(bv('device-list').textContent.includes('10.0.0.21') &&
@@ -600,16 +602,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('appearance').value = 'lookout';
     bv('appearance').dispatchEvent(new Event('change'));
     assert(!bv('lookout-preview').hidden && localStorage.getItem('blankvpn-appearance') === 'lookout' &&
+        getComputedStyle(bv('lookout-preview')).position === 'fixed' &&
         bv('lookout-preview-frame').getAttribute('sandbox') === 'allow-scripts' &&
         bv('lookout-preview-frame').getAttribute('src') === '/ui/blankvpn/lookout-preview.html#vpn-page' &&
-        bv('lookout-preview').textContent.includes('sample VPN Login') &&
+        bv('lookout-preview').textContent.toLowerCase().includes('sample vpn login') &&
         Array.from(bv('appearance').options).some(option => option.value === 'lookout' &&
             option.textContent.includes('VPN Login sample')),
         'Appearance must open the sandboxed VPN Login visual preview.');
-    bv('appearance').value = 'day';
-    bv('appearance').dispatchEvent(new Event('change'));
-    assert(bv('lookout-preview').hidden && !bv('tunnels').hidden,
-        'Leaving the visual preview must preserve the working dashboard.');
+    bv('lookout-return').click();
+    assert(bv('lookout-preview').hidden && bv('appearance').value === 'system' &&
+        localStorage.getItem('blankvpn-appearance') === 'system',
+        'Return to Blank VPN must close the visual preview.');
+    sectionButton('vpns').click();
+    assert(!bv('tunnels').hidden, 'Leaving the visual preview must preserve the working dashboard.');
     assert(!bv('tunnels').hidden && !bv('login-form').hidden && bv('register-form').hidden, 'login is not the starting page');
     assert(document.querySelector('[data-bv-section="vpns"]').textContent === 'VPN Login' &&
         bv('vpn-page-title').textContent.trim() === 'VPN Service (Choose routing)' &&

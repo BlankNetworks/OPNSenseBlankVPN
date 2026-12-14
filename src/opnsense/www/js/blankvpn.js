@@ -5525,6 +5525,7 @@
         }
         const applyAppearance = () => {
             const preview = appearance.value === 'lookout';
+            if (preview && state.section !== 'system') showSection('system');
             root.dataset.appearance = preview ? 'system' : appearance.value;
             root.dataset.visualPreview = preview ? 'lookout' : '';
             lookoutPreview.hidden = !preview;
@@ -5540,6 +5541,11 @@
             } catch {
                 // The current theme still applies when browser storage is unavailable.
             }
+        });
+        byId('lookout-return').addEventListener('click', () => {
+            appearance.value = 'system';
+            appearance.dispatchEvent(new Event('change'));
+            appearance.focus();
         });
         byId('dashboard-retry').addEventListener('click', () => void refreshDashboard());
         void refreshDashboard().then(() => refreshUrStatus());
