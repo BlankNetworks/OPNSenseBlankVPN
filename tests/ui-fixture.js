@@ -596,6 +596,18 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('appearance').value = 'day';
     bv('appearance').dispatchEvent(new Event('change'));
     assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'light', 'day theme did not apply');
+    assert(bv('lookout-preview').hidden, 'The sample-data preview must start hidden.');
+    bv('appearance').value = 'lookout';
+    bv('appearance').dispatchEvent(new Event('change'));
+    assert(!bv('lookout-preview').hidden && localStorage.getItem('blankvpn-appearance') === 'lookout' &&
+        bv('lookout-preview-frame').getAttribute('sandbox') === 'allow-scripts' &&
+        bv('lookout-preview-frame').getAttribute('src') === '/ui/blankvpn/lookout-preview.html' &&
+        bv('lookout-preview').textContent.includes('sample data'),
+        'Appearance must open the sandboxed Lookout visual preview.');
+    bv('appearance').value = 'day';
+    bv('appearance').dispatchEvent(new Event('change'));
+    assert(bv('lookout-preview').hidden && !bv('tunnels').hidden,
+        'Leaving the visual preview must preserve the working dashboard.');
     assert(!bv('tunnels').hidden && !bv('login-form').hidden && bv('register-form').hidden, 'login is not the starting page');
     assert(document.querySelector('[data-bv-section="vpns"]').textContent === 'VPN Login' &&
         bv('vpn-page-title').textContent.trim() === 'VPN Service (Choose routing)' &&

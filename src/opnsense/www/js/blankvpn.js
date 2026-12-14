@@ -5513,17 +5513,28 @@
         });
 
         const appearance = byId('appearance');
+        const lookoutPreview = byId('lookout-preview');
+        const lookoutFrame = byId('lookout-preview-frame');
         try {
             const saved = localStorage.getItem('blankvpn-appearance');
-            if (['system', 'day', 'night'].includes(saved)) {
+            if (['system', 'day', 'night', 'lookout'].includes(saved)) {
                 appearance.value = saved;
             }
         } catch {
             appearance.value = 'system';
         }
-        root.dataset.appearance = appearance.value;
+        const applyAppearance = () => {
+            const preview = appearance.value === 'lookout';
+            root.dataset.appearance = preview ? 'system' : appearance.value;
+            root.dataset.visualPreview = preview ? 'lookout' : '';
+            lookoutPreview.hidden = !preview;
+            if (preview && !lookoutFrame.getAttribute('src')) {
+                lookoutFrame.src = lookoutFrame.dataset.src;
+            }
+        };
+        applyAppearance();
         appearance.addEventListener('change', () => {
-            root.dataset.appearance = appearance.value;
+            applyAppearance();
             try {
                 localStorage.setItem('blankvpn-appearance', appearance.value);
             } catch {

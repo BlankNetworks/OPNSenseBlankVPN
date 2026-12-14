@@ -1027,8 +1027,14 @@
                         <option value="system">System theme</option>
                         <option value="day">Day</option>
                         <option value="night">Night</option>
+                        <option value="lookout">Lookout visual preview (sample data)</option>
                     </select>
                 </label>
+            </div>
+            <div id="bv-lookout-preview" class="bv-lookout-preview" hidden>
+                <p>This visual preview uses sample data. Its controls cannot change routing, DNS, or this router. Choose another Appearance option to return to Blank VPN.</p>
+                <p><a href="/ui/blankvpn/lookout-preview.html" target="_blank" rel="noopener noreferrer">Open the preview in a full window</a></p>
+                <iframe id="bv-lookout-preview-frame" title="Blank VPN Lookout-inspired visual preview" data-src="/ui/blankvpn/lookout-preview.html" sandbox="allow-scripts" loading="lazy"></iframe>
             </div>
         </section>
         <section id="bv-system-updates" class="bv-panel" aria-labelledby="bv-update-title" hidden>
