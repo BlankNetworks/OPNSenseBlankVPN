@@ -53,7 +53,7 @@ def main():
         sandbox_flags = ["--no-sandbox"] if args.no_sandbox else []
         if args.no_sandbox and platform.system() == "Darwin":
             sandbox_flags.append("--single-process")
-        for size in ("320,800", "390,844", "900,900", "1280,900"):
+        for size in ("320,800", "390,844", "900,900", "1280,900", "1440,900"):
             result = subprocess.run(
                 [args.chromium, *sandbox_flags, "--headless", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run",
                  "--no-default-browser-check", f"--user-data-dir={root / ('profile-' + size.replace(',', '-'))}",

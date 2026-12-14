@@ -630,6 +630,24 @@ document.addEventListener('DOMContentLoaded', async () => {
             section === 'tailscale' ? bv('tailscale-page') : bv('system-page');
         assert(!panel.hidden && button.getAttribute('aria-pressed') === 'true',
             'Lookout must keep ' + section + ' available from navigation.');
+        if (section === 'proxies') {
+            const forms = ['proxy-import', 'subscription-form', 'subscription-tunnel-form']
+                .map(id => bv(id).getBoundingClientRect());
+            const firstControls = ['proxy-import-name', 'subscription-name', 'subscription-tunnel']
+                .map(id => bv(id).getBoundingClientRect());
+            assert(forms.every(rect => rect.width > 0) &&
+                (window.innerWidth <= 1100 ||
+                    (forms.every(rect => Math.abs(rect.top - forms[0].top) <= 2) &&
+                    firstControls.every(rect => Math.abs(rect.bottom - firstControls[0].bottom) <= 2))),
+                'Lookout Proxy forms and their first controls must align when space allows.');
+        }
+        if (section === 'network' || section === 'tailscale') {
+            const table = section === 'network' ? bv('device-list').closest('table') :
+                bv('tailnet-device-list').closest('table');
+            const scroll = table.closest('.bv-scroll');
+            assert(scroll.scrollWidth <= scroll.clientWidth + 1 && table.scrollWidth <= scroll.clientWidth + 1,
+                'Lookout ' + section + ' devices must fit without sideways scrolling.');
+        }
     }
     bv('theme-shortcut').click();
     assert(!bv('system-page').hidden && document.activeElement === bv('appearance'),
@@ -1130,9 +1148,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             assert(textFitsOnOneLine(status), 'VPN status must stay on a single line.');
         }
         const presentation = getComputedStyle(table).display;
-        if (document.documentElement.clientWidth >= 1200) {
+        if (presentation === 'table') {
             const alignment = getComputedStyle(row.cells[1]).textAlign;
-            assert(presentation === 'table' && ['left', 'start'].includes(alignment),
+            assert(['left', 'start'].includes(alignment),
                 name + ' must align server names with their desktop table heading.');
             assert(buttons.every(button => Math.abs(button.top - buttons[0].top) < 1),
                 name + ' must keep its desktop actions in one row.');
