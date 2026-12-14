@@ -584,9 +584,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     sectionButton('vpns').click();
     assert(bv('system-page').contains(bv('appearance')) &&
         !document.querySelector('.bv-hero').contains(bv('appearance')) && bv('system-page').hidden,
-        'Appearance must be located in System Settings.');
+        'Theme must be located in System Settings.');
     sectionButton('system').click();
-    assert(!bv('system-page').hidden, 'System Settings must open before Appearance changes.');
+    assert(!bv('system-page').hidden && bv('appearance').value === 'system' &&
+        bv('theme-shortcut').hidden, 'The original system theme must be the default.');
     assert(bv('device-list').textContent.includes('<b>Device rule</b>'), 'device name should remain literal text');
     assert(!bv('device-list').querySelector('b'), 'device name injected HTML');
     assert(bv('device-list').textContent.includes('10.0.0.21') &&
@@ -594,27 +595,52 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('tailnet-device-list').textContent.includes('Online'), 'LAN and Tailscale addresses must be shown in separate lists');
     bv('appearance').value = 'night';
     bv('appearance').dispatchEvent(new Event('change'));
-    assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'dark', 'night theme did not apply');
+    assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'dark', 'original dark theme did not apply');
     bv('appearance').value = 'day';
     bv('appearance').dispatchEvent(new Event('change'));
-    assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'light', 'day theme did not apply');
-    assert(bv('lookout-preview').hidden, 'The sample-data preview must start hidden.');
+    assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'light', 'original light theme did not apply');
     bv('appearance').value = 'lookout';
     bv('appearance').dispatchEvent(new Event('change'));
-    assert(!bv('lookout-preview').hidden && localStorage.getItem('blankvpn-appearance') === 'lookout' &&
-        getComputedStyle(bv('lookout-preview')).position === 'fixed' &&
-        bv('lookout-preview-frame').getAttribute('sandbox') === 'allow-scripts' &&
-        bv('lookout-preview-frame').getAttribute('src') === '/ui/blankvpn/lookout-preview.html#vpn-page' &&
-        bv('lookout-preview').textContent.toLowerCase().includes('sample vpn login') &&
-        Array.from(bv('appearance').options).some(option => option.value === 'lookout' &&
-            option.textContent.includes('VPN Login sample')),
-        'Appearance must open the sandboxed VPN Login visual preview.');
-    bv('lookout-return').click();
-    assert(bv('lookout-preview').hidden && bv('appearance').value === 'system' &&
-        localStorage.getItem('blankvpn-appearance') === 'system',
-        'Return to Blank VPN must close the visual preview.');
+    const themedRoot = document.getElementById('blankvpn');
+    assert(themedRoot.dataset.appearance === 'lookout' && !bv('theme-shortcut').hidden &&
+        !bv('tunnels').hidden && localStorage.getItem('blankvpn-theme-v2') === 'lookout' &&
+        getComputedStyle(themedRoot).colorScheme === 'light' &&
+        getComputedStyle(document.querySelector('.bv-navigation')).display === 'flex',
+        'Lookout must style the working VPN page and keep its navigation.');
+    const providerControl = bv('provider').getBoundingClientRect();
+    const applyControl = bv('provider-picker').querySelector('button[type="submit"]').getBoundingClientRect();
+    const accountControl = bv('account').getBoundingClientRect();
+    const signInControl = bv('inspect-account').getBoundingClientRect();
+    const alignedIfAdjacent = (a, b) =>
+        a.top >= b.bottom || b.top >= a.bottom || Math.abs(a.bottom - b.bottom) <= 2;
+    assert(providerControl.width > 0 && accountControl.width > 0 &&
+        alignedIfAdjacent(providerControl, applyControl) &&
+        alignedIfAdjacent(accountControl, signInControl),
+        'Lookout must align adjacent inputs and buttons.');
+    assert(document.documentElement.scrollWidth <= window.innerWidth,
+        'Lookout must not create page-level horizontal overflow.');
+    for (const section of ['proxies', 'tor', 'groups', 'smart', 'network', 'tailscale', 'system']) {
+        const button = sectionButton(section);
+        button.click();
+        const panel = section === 'proxies' ? bv('proxies') :
+            section === 'tor' ? bv('tor-page') :
+            section === 'groups' ? bv('groups-page') :
+            section === 'smart' ? bv('smart-page') :
+            section === 'network' ? bv('network-page') :
+            section === 'tailscale' ? bv('tailscale-page') : bv('system-page');
+        assert(!panel.hidden && button.getAttribute('aria-pressed') === 'true',
+            'Lookout must keep ' + section + ' available from navigation.');
+    }
+    bv('theme-shortcut').click();
+    assert(!bv('system-page').hidden && document.activeElement === bv('appearance'),
+        'The Lookout Theme shortcut must return to the switcher.');
+    bv('appearance').value = 'system';
+    bv('appearance').dispatchEvent(new Event('change'));
+    assert(themedRoot.dataset.appearance === 'system' && bv('theme-shortcut').hidden &&
+        localStorage.getItem('blankvpn-theme-v2') === 'system',
+        'The original system theme must remain available.');
     sectionButton('vpns').click();
-    assert(!bv('tunnels').hidden, 'Leaving the visual preview must preserve the working dashboard.');
+    assert(!bv('tunnels').hidden, 'Switching themes must preserve the working dashboard.');
     assert(!bv('tunnels').hidden && !bv('login-form').hidden && bv('register-form').hidden, 'login is not the starting page');
     assert(document.querySelector('[data-bv-section="vpns"]').textContent === 'VPN Login' &&
         bv('vpn-page-title').textContent.trim() === 'VPN Service (Choose routing)' &&
@@ -2787,14 +2813,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         !x.action.startsWith('tor')),
         'System Settings must be visible and update status must wait until the page is opened.');
     system.click();
-    assert(!bv('system-page').hidden && bv('network-page').hidden && bv('appearance').labels[0].textContent.includes('Appearance') &&
+    assert(!bv('system-page').hidden && bv('network-page').hidden && bv('appearance').labels[0].textContent.includes('Theme') &&
         bv('system-updates').hidden && bv('system-backups').hidden && system.getAttribute('aria-pressed') === 'true',
-        'The System tab must preserve appearance controls and hide unprivileged update and backup controls.');
+        'The System tab must preserve theme controls and hide unprivileged update and backup controls.');
     bv('appearance').value = 'night';
     bv('appearance').dispatchEvent(new Event('change'));
-    assert(localStorage.getItem('blankvpn-appearance') === 'night' &&
+    assert(localStorage.getItem('blankvpn-theme-v2') === 'night' &&
         getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'dark',
-        'Changing appearance in System Settings must apply and persist the theme.');
+        'Changing Theme in System Settings must apply and persist.');
     bv('appearance').value = 'day';
     bv('appearance').dispatchEvent(new Event('change'));
     reply.dashboard.canManageUpdates = true;

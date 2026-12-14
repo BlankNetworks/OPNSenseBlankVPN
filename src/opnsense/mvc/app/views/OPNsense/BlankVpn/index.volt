@@ -1,9 +1,11 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187-lookout2" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187-lookout2" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187-theme1" rel="stylesheet">
+<link href="{{ cache_safe('/ui/css/blankvpn-lookout.css') }}&blankvpn=0.8.187-theme1" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187-theme1" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
         <h1>Blank VPN &amp; Proxy <span id="bv-router-address" class="bv-router-address" hidden></span></h1>
+        <button id="bv-theme-shortcut" type="button" class="btn btn-default" hidden>Theme</button>
     </header>
 
     <dialog id="bv-ping-dialog" class="bv-panel bv-ping-dialog" aria-labelledby="bv-ping-dialog-title">
@@ -17,6 +19,7 @@
         <button id="bv-close-mode-help" type="button" class="btn btn-default">Close</button>
     </dialog>
 
+    <div class="bv-workspace">
     <nav class="bv-navigation" aria-label="Blank VPN &amp; Proxy pages">
         <button type="button" data-bv-section="vpns" aria-controls="bv-tunnels" aria-pressed="true">VPN Login</button>
         <button type="button" data-bv-section="proxies" aria-controls="bv-proxies" aria-pressed="false" data-manage-only>Proxy Login</button>
@@ -27,6 +30,7 @@
         <button type="button" data-bv-section="tailscale" aria-controls="bv-network-page bv-tailscale-page" aria-pressed="false">Tailscale Network</button>
         <button type="button" data-bv-section="system" aria-controls="bv-system-page" aria-pressed="false">System Settings</button>
     </nav>
+    <div class="bv-content">
 
     <div id="bv-message" hidden>
         <div role="status" aria-live="polite" aria-atomic="true">
@@ -1022,25 +1026,16 @@
         <section class="bv-panel">
             <h2 id="bv-system-title">System Settings</h2>
             <div class="bv-fields">
-                <label for="bv-appearance">Appearance
+                <label for="bv-appearance">Theme
                     <select id="bv-appearance" class="form-control">
-                        <option value="system">System theme</option>
-                        <option value="day">Day</option>
-                        <option value="night">Night</option>
-                        <option value="lookout">Lookout visual preview — VPN Login sample</option>
+                        <option value="system">Original (system default)</option>
+                        <option value="day">Original (light)</option>
+                        <option value="night">Original (dark)</option>
+                        <option value="lookout">Lookout</option>
                     </select>
                 </label>
             </div>
-            <div id="bv-lookout-preview" class="bv-lookout-preview" hidden>
-                <div class="bv-lookout-preview-toolbar">
-                    <div><strong>Blank VPN visual preview</strong><span>Sample VPN Login and other sample screens. Controls cannot change this router.</span></div>
-                    <div class="bv-lookout-preview-actions">
-                        <a href="/ui/blankvpn/lookout-preview.html#vpn-page" target="_blank" rel="noopener noreferrer">Open full window</a>
-                        <button type="button" id="bv-lookout-return" class="btn btn-default">Return to Blank VPN</button>
-                    </div>
-                </div>
-                <iframe id="bv-lookout-preview-frame" title="Blank VPN Lookout-inspired VPN Login visual preview" data-src="/ui/blankvpn/lookout-preview.html#vpn-page" sandbox="allow-scripts" loading="lazy"></iframe>
-            </div>
+            <p class="text-muted">Lookout changes the visual style of these same controls. Use System Settings or the Theme button to switch back. Visual style inspired by <a href="https://github.com/TheRohit/lookout" target="_blank" rel="noopener noreferrer">lookout by Rohit Meshram</a>.</p>
         </section>
         <section id="bv-system-updates" class="bv-panel" aria-labelledby="bv-update-title" hidden>
             <h2 id="bv-update-title">Package updates</h2>
@@ -1092,4 +1087,6 @@
             </div>
         </section>
     </section>
+    </div>
+    </div>
 </div>

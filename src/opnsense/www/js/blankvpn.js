@@ -5513,10 +5513,9 @@
         });
 
         const appearance = byId('appearance');
-        const lookoutPreview = byId('lookout-preview');
-        const lookoutFrame = byId('lookout-preview-frame');
+        const themeShortcut = byId('theme-shortcut');
         try {
-            const saved = localStorage.getItem('blankvpn-appearance');
+            const saved = localStorage.getItem('blankvpn-theme-v2');
             if (['system', 'day', 'night', 'lookout'].includes(saved)) {
                 appearance.value = saved;
             }
@@ -5524,27 +5523,21 @@
             appearance.value = 'system';
         }
         const applyAppearance = () => {
-            const preview = appearance.value === 'lookout';
-            if (preview && state.section !== 'system') showSection('system');
-            root.dataset.appearance = preview ? 'system' : appearance.value;
-            root.dataset.visualPreview = preview ? 'lookout' : '';
-            lookoutPreview.hidden = !preview;
-            if (preview && !lookoutFrame.getAttribute('src')) {
-                lookoutFrame.src = lookoutFrame.dataset.src;
-            }
+            root.dataset.appearance = appearance.value;
+            themeShortcut.hidden = appearance.value !== 'lookout';
         };
         applyAppearance();
         appearance.addEventListener('change', () => {
             applyAppearance();
             try {
-                localStorage.setItem('blankvpn-appearance', appearance.value);
+                localStorage.setItem('blankvpn-theme-v2', appearance.value);
             } catch {
                 // The current theme still applies when browser storage is unavailable.
             }
+            if (appearance.value === 'lookout') showSection('vpns');
         });
-        byId('lookout-return').addEventListener('click', () => {
-            appearance.value = 'system';
-            appearance.dispatchEvent(new Event('change'));
+        themeShortcut.addEventListener('click', () => {
+            showSection('system');
             appearance.focus();
         });
         byId('dashboard-retry').addEventListener('click', () => void refreshDashboard());
