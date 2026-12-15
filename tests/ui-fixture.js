@@ -679,7 +679,8 @@ document.addEventListener('DOMContentLoaded', async () => {
             const surfaces = widgets.map(widget => getComputedStyle(widget));
             assert(widgets.length === 3 && surfaces.every(style =>
                 style.borderTopWidth === '4px' && style.borderTopLeftRadius === '14px') &&
-                new Set(surfaces.map(style => style.backgroundColor)).size === 3,
+                new Set(surfaces.map(style => style.backgroundColor)).size === 3 &&
+                surfaces[2].backgroundColor === 'rgb(255, 247, 232)',
                 'Lookout Group Lists must present VPN, proxy, and editor as shaped colored widgets.');
         }
         if (section === 'smart') {
@@ -707,6 +708,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                 getComputedStyle(deviceCard).borderTopWidth === '4px' &&
                 getComputedStyle(deviceCard).backgroundColor !== 'rgb(255, 255, 255)',
                 'Lookout ' + section + ' must use colored routing and device widgets.');
+            const amberPanel = section === 'network' ? bv('default-connection') : routePanel;
+            assert(getComputedStyle(amberPanel).backgroundColor === 'rgb(255, 247, 232)' &&
+                getComputedStyle(amberPanel).borderTopColor === 'rgb(184, 117, 34)',
+                'Lookout ' + section + ' must include a contrasting amber widget.');
         }
         if (section === 'system') {
             const settingsWidget = panel.querySelector(':scope > .bv-panel');
@@ -2459,12 +2464,19 @@ document.addEventListener('DOMContentLoaded', async () => {
     const serviceCards = [...bv('service-list').rows];
     const serviceScroll = bv('service-list').closest('.bv-scroll');
     const multiPathBackground = getComputedStyle(bv('smart-page')).backgroundColor;
+    const managedActions = serviceCards.find(row => row.querySelector('[aria-label^="Update "]'))
+        ?.querySelector('td.bv-service-actions');
     assert(serviceCards.length >= 5 && serviceCards.every(row =>
         getComputedStyle(row).display === 'grid' && row.scrollWidth <= row.clientWidth + 1 &&
         getComputedStyle(row).backgroundColor !== multiPathBackground) &&
         serviceScroll.scrollWidth <= serviceScroll.clientWidth + 1 &&
         document.documentElement.scrollWidth <= window.innerWidth + 1,
         'Lookout Multi-Path must fit several built-in and custom rule widgets without sideways scrolling.');
+    assert(managedActions && getComputedStyle(managedActions, '::before').content === '"Actions"' &&
+        getComputedStyle(managedActions, '::before').flexBasis === '100%' &&
+        [...managedActions.querySelectorAll('button')].every(button =>
+            button.getBoundingClientRect().top > managedActions.getBoundingClientRect().top + 15),
+        'Lookout Multi-Path must put the Actions heading above Test, Edit, and Update.');
     bv('appearance').value = appearanceBeforeManyServices;
     bv('appearance').dispatchEvent(new Event('change'));
     sectionButton('smart').click();

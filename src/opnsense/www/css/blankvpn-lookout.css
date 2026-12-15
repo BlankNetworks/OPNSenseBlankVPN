@@ -205,8 +205,8 @@
 }
 
 .blankvpn[data-appearance="lookout"] .bv-group-columns > section:nth-child(3) {
-    border-top-color: #8263d6;
-    background: #f8f5ff;
+    border-top-color: #b87522;
+    background: #fff7e8;
 }
 
 .blankvpn[data-appearance="lookout"] .bv-group-columns .bv-check,
@@ -480,8 +480,8 @@
 }
 
 .blankvpn[data-appearance="lookout"] .bv-devices tbody tr:nth-child(3n) {
-    border-top: 4px solid #8263d6;
-    background: #f8f5ff;
+    border-top: 4px solid #b87522;
+    background: #fff7e8;
 }
 
 .blankvpn[data-appearance="lookout"] .bv-devices tbody td {
@@ -587,16 +587,20 @@
 }
 
 .blankvpn[data-appearance="lookout"] #bv-tunnels > .bv-panel:last-child,
-.blankvpn[data-appearance="lookout"] #bv-network-page > #bv-default-connection,
 .blankvpn[data-appearance="lookout"] #bv-tailscale-page > .bv-panel,
 .blankvpn[data-appearance="lookout"] #bv-system-updates {
     border-top-color: #31a48b;
     background: #effaf6;
 }
 
-.blankvpn[data-appearance="lookout"] :is(#bv-smart-page, #bv-tailnet-coverage-panel, #bv-system-backups) {
+.blankvpn[data-appearance="lookout"] :is(#bv-smart-page, #bv-system-backups) {
     border-top-color: #8263d6;
     background: #f8f5ff;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-network-page > :is(#bv-default-connection, #bv-tailnet-coverage-panel) {
+    border-top-color: #b87522;
+    background: #fff7e8;
 }
 
 .blankvpn[data-appearance="lookout"] #bv-tor-page > .bv-panel:nth-child(2) {
@@ -805,6 +809,12 @@
     flex-wrap: wrap;
     gap: 7px;
     max-width: 100%;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody td.bv-service-actions::before {
+    flex: 0 0 100%;
+    width: 100%;
+    margin-bottom: 0;
 }
 
 .blankvpn[data-appearance="lookout"] .bv-services .bv-service-destination select {
