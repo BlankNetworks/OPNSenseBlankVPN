@@ -619,10 +619,11 @@ document.addEventListener('DOMContentLoaded', async () => {
         'Lookout must align adjacent inputs and buttons.');
     assert(document.documentElement.scrollWidth <= window.innerWidth,
         'Lookout must not create page-level horizontal overflow.');
-    for (const section of ['proxies', 'tor', 'groups', 'smart', 'network', 'tailscale', 'system']) {
+    for (const section of ['vpns', 'proxies', 'tor', 'groups', 'smart', 'network', 'tailscale', 'system']) {
         const button = sectionButton(section);
         button.click();
-        const panel = section === 'proxies' ? bv('proxies') :
+        const panel = section === 'vpns' ? bv('tunnels') :
+            section === 'proxies' ? bv('proxies') :
             section === 'tor' ? bv('tor-page') :
             section === 'groups' ? bv('groups-page') :
             section === 'smart' ? bv('smart-page') :
@@ -638,6 +639,14 @@ document.addEventListener('DOMContentLoaded', async () => {
                     'Lookout ' + section + ' must not require sideways scrolling.');
             }
         }
+        if (section === 'vpns') {
+            const surfaces = [...panel.querySelectorAll(':scope > .bv-panel')].map(item => getComputedStyle(item));
+            assert(surfaces.length === 2 && surfaces.every(style =>
+                style.borderTopWidth === '4px' && style.borderTopLeftRadius === '14px') &&
+                surfaces[0].backgroundColor !== surfaces[1].backgroundColor &&
+                getComputedStyle(bv('provider-picker')).borderTopWidth === '4px',
+                'Lookout VPN Login must use distinct service, provider, and saved-server widgets.');
+        }
         if (section === 'proxies') {
             const forms = ['proxy-import', 'subscription-form', 'subscription-tunnel-form']
                 .map(id => bv(id).getBoundingClientRect());
@@ -648,6 +657,10 @@ document.addEventListener('DOMContentLoaded', async () => {
                     (forms.every(rect => Math.abs(rect.top - forms[0].top) <= 2) &&
                     firstControls.every(rect => Math.abs(rect.bottom - firstControls[0].bottom) <= 2))),
                 'Lookout Proxy forms and their first controls must align when space allows.');
+            assert(forms.every((_, index) => getComputedStyle(
+                ['proxy-import', 'subscription-form', 'subscription-tunnel-form'].map(id => bv(id))[index]
+            ).borderTopWidth === '4px'),
+                'Lookout Proxy Login forms must use the shared widget styling.');
         }
         if (section === 'tor') {
             const widgets = [...panel.querySelectorAll('.bv-tor-widget')];
@@ -667,6 +680,12 @@ document.addEventListener('DOMContentLoaded', async () => {
                 new Set(surfaces.map(style => style.backgroundColor)).size === 3,
                 'Lookout Group Lists must present VPN, proxy, and editor as shaped colored widgets.');
         }
+        if (section === 'smart') {
+            assert(getComputedStyle(panel).borderTopWidth === '4px' &&
+                getComputedStyle(bv('service-form')).borderTopWidth === '4px' &&
+                getComputedStyle(bv('service-form')).borderTopLeftRadius === '14px',
+                'Lookout Multi-Path editor must use the same colored widget styling.');
+        }
         if (section === 'network' || section === 'tailscale') {
             const table = section === 'network' ? bv('device-list').closest('table') :
                 bv('tailnet-device-list').closest('table');
@@ -680,6 +699,18 @@ document.addEventListener('DOMContentLoaded', async () => {
                 nameCell.querySelector('.bv-device-card-title').getBoundingClientRect().top <=
                     nameCell.getBoundingClientRect().top + 24,
                 'Lookout ' + section + ' must show each device name as the card heading.');
+            const routePanel = section === 'network' ? bv('local-routing') : bv('tailnet-coverage-panel');
+            const deviceCard = nameCell.closest('tr');
+            assert(getComputedStyle(routePanel).borderTopWidth === '4px' &&
+                getComputedStyle(deviceCard).borderTopWidth === '4px' &&
+                getComputedStyle(deviceCard).backgroundColor !== 'rgb(255, 255, 255)',
+                'Lookout ' + section + ' must use colored routing and device widgets.');
+        }
+        if (section === 'system') {
+            const settingsWidget = panel.querySelector(':scope > .bv-panel');
+            assert(getComputedStyle(settingsWidget).borderTopWidth === '4px' &&
+                getComputedStyle(settingsWidget).borderTopLeftRadius === '14px',
+                'Lookout System Settings must use colored widgets.');
         }
     }
     bv('theme-shortcut').click();
@@ -1430,6 +1461,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         x.data.domains === importedEntries) && bv('service-list').querySelector('select').value === '' &&
         bv('service-list').textContent.includes('6 entries'),
         'Multi-Path must keep mixed domain and IP entries before a destination is assigned.');
+    const appearanceBeforeServiceWidget = bv('appearance').value;
+    bv('appearance').value = 'lookout';
+    bv('appearance').dispatchEvent(new Event('change'));
+    sectionButton('smart').click();
+    const serviceWidget = bv('service-list').rows[0];
+    assert(serviceWidget.cells[0].querySelector('.bv-service-card-title')?.textContent === 'Media' &&
+        getComputedStyle(serviceWidget).display === 'grid' &&
+        getComputedStyle(serviceWidget).borderTopWidth === '4px' &&
+        getComputedStyle(serviceWidget.cells[0], '::before').content === 'none' &&
+        serviceWidget.closest('.bv-scroll').scrollWidth <= serviceWidget.closest('.bv-scroll').clientWidth + 1,
+        'Lookout Multi-Path rules must be named widgets that fit without sideways scrolling.');
+    bv('appearance').value = appearanceBeforeServiceWidget;
+    bv('appearance').dispatchEvent(new Event('change'));
+    sectionButton('smart').click();
     const originalServices = reply.dashboard.services;
     reply.dashboard.services = [{id:'large-list',name:'Large list',profile:'',scope:'both',
         stored:true,entryCount:10000,domains:[]}];
@@ -2405,6 +2450,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         !netflixCustomRow.querySelector('[aria-label="Update Netflix"]') &&
         netflixCustomRow.querySelector('[aria-label="Remove Netflix"]'),
         'China and YouTube stay managed while Netflix becomes a normal editable list.');
+    const appearanceBeforeManyServices = bv('appearance').value;
+    bv('appearance').value = 'lookout';
+    bv('appearance').dispatchEvent(new Event('change'));
+    sectionButton('smart').click();
+    const serviceCards = [...bv('service-list').rows];
+    const serviceScroll = bv('service-list').closest('.bv-scroll');
+    assert(serviceCards.length >= 5 && serviceCards.every(row =>
+        getComputedStyle(row).display === 'grid' && row.scrollWidth <= row.clientWidth + 1) &&
+        serviceScroll.scrollWidth <= serviceScroll.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= window.innerWidth + 1,
+        'Lookout Multi-Path must fit several built-in and custom rule widgets without sideways scrolling.');
+    bv('appearance').value = appearanceBeforeManyServices;
+    bv('appearance').dispatchEvent(new Event('change'));
+    sectionButton('smart').click();
     assert([...bv('service-preset').options].map(option => option.textContent).join('|') ===
         'Custom list|Hulu|WhatsApp', 'Only Hulu and WhatsApp should be editable presets.');
     let chinaRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('China Rules'));

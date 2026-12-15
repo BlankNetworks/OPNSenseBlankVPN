@@ -479,6 +479,21 @@
     box-shadow: var(--bv-shadow);
 }
 
+.blankvpn[data-appearance="lookout"] .bv-devices tbody tr:nth-child(3n + 1) {
+    border-top: 4px solid #4d80e8;
+    background: #f2f6ff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-devices tbody tr:nth-child(3n + 2) {
+    border-top: 4px solid #31a48b;
+    background: #effaf6;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-devices tbody tr:nth-child(3n) {
+    border-top: 4px solid #8263d6;
+    background: #f8f5ff;
+}
+
 .blankvpn[data-appearance="lookout"] .bv-devices tbody td {
     display: block;
     width: auto !important;
@@ -571,6 +586,246 @@
     min-height: 34px;
     padding: 6px 9px;
     white-space: normal;
+}
+
+.blankvpn[data-appearance="lookout"] :is(#bv-tunnels, #bv-network-page, #bv-tailscale-page, #bv-system-page, #bv-tor-page) > .bv-panel,
+.blankvpn[data-appearance="lookout"] :is(#bv-proxies, #bv-smart-page) {
+    border-top: 4px solid #4d80e8;
+    border-radius: 14px;
+    background: #f2f6ff;
+    box-shadow: 0 4px 14px #174a9b12;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-tunnels > .bv-panel:last-child,
+.blankvpn[data-appearance="lookout"] #bv-network-page > #bv-default-connection,
+.blankvpn[data-appearance="lookout"] #bv-tailscale-page > .bv-panel,
+.blankvpn[data-appearance="lookout"] #bv-system-updates {
+    border-top-color: #31a48b;
+    background: #effaf6;
+}
+
+.blankvpn[data-appearance="lookout"] :is(#bv-smart-page, #bv-tailnet-coverage-panel, #bv-system-backups) {
+    border-top-color: #8263d6;
+    background: #f8f5ff;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-tor-page > .bv-panel:nth-child(2) {
+    border-top-color: #8263d6;
+    background: #f8f5ff;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-tor-page > .bv-panel:nth-child(3) {
+    border-top-color: #31a48b;
+    background: #effaf6;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-tunnels :is(#bv-provider-picker, .bv-vpn-provider, #bv-register-form),
+.blankvpn[data-appearance="lookout"] :is(#bv-settings-form, #bv-default-connection-form, #bv-tailnet-coverage-form) .bv-interface-group,
+.blankvpn[data-appearance="lookout"] #bv-system-backups #bv-private-backups {
+    min-width: 0;
+    padding: 15px;
+    border: 1px solid #dbe5f8;
+    border-radius: 11px;
+    background: #fff;
+    box-shadow: 0 1px 3px #14213b0b;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-tunnels .bv-vpn-provider {
+    margin-top: 14px;
+    border-top: 4px solid #8263d6;
+    background: #f8f5ff;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-tunnels #bv-register-form {
+    border-top: 4px solid #31a48b;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-tunnels #bv-provider-picker {
+    border-top: 4px solid #4d80e8;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-proxies > .bv-grid > form {
+    border-top: 4px solid #4d80e8;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 1px 3px #14213b0b;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-proxies > .bv-grid > form:nth-child(2) {
+    border-top-color: #31a48b;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-proxies > .bv-grid > form:nth-child(3) {
+    border-top-color: #8263d6;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-tunnels .bv-server-scroll,
+.blankvpn[data-appearance="lookout"] #bv-proxies > .bv-server-scroll {
+    padding: 10px;
+    border: 1px solid var(--bv-line);
+    border-radius: 11px;
+    background: #fff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-server-table tbody tr:nth-child(odd) {
+    background: #f7faff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-server-table tbody tr:nth-child(even) {
+    background: #f2faf7;
+}
+
+.blankvpn[data-appearance="lookout"] :is(#bv-settings-form, #bv-default-connection-form, #bv-tailnet-coverage-form) .bv-coverage-choice,
+.blankvpn[data-appearance="lookout"] :is(#bv-settings-form, #bv-default-connection-form, #bv-tailnet-coverage-form) .bv-fields {
+    max-width: none;
+    margin: 10px 0;
+    padding: 13px;
+    border: 1px solid #dbe5f8;
+    border-radius: 10px;
+    background: #fff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-interface-list label {
+    border-radius: 10px;
+    box-shadow: 0 1px 3px #14213b0b;
+}
+
+.blankvpn[data-appearance="lookout"] :is(#bv-advanced, #bv-tailnet-coverage-panel .bv-advanced, #bv-tailscale-page .bv-advanced) {
+    padding: 12px 14px;
+    border: 1px solid var(--bv-line);
+    border-radius: 10px;
+    background: #fff;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-smart-page #bv-service-form,
+.blankvpn[data-appearance="lookout"] #bv-smart-page #bv-managed-service-form {
+    min-width: 0;
+    margin: 15px 0;
+    padding: 17px;
+    border: 1px solid #d7cef5;
+    border-top: 4px solid #8263d6;
+    border-radius: 14px;
+    background: #fff;
+    box-shadow: 0 1px 3px #14213b0b;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-smart-page #bv-service-format {
+    padding: 12px;
+    border-radius: 9px;
+    background: #f8f5ff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services,
+.blankvpn[data-appearance="lookout"] .bv-services tbody {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    table-layout: auto;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services thead,
+.blankvpn[data-appearance="lookout"] .bv-services colgroup {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr));
+    gap: 12px;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody tr {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-content: start;
+    gap: 0 12px;
+    min-width: 0;
+    margin: 0;
+    padding: 14px;
+    border: 1px solid #cbdcfc;
+    border-top: 4px solid #4d80e8;
+    border-radius: 14px;
+    background: #f2f6ff;
+    box-shadow: 0 4px 14px #174a9b12;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody tr:nth-child(3n + 2) {
+    border-color: #cfe9df;
+    border-top-color: #31a48b;
+    background: #effaf6;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody tr:nth-child(3n) {
+    border-color: #d7cef5;
+    border-top-color: #8263d6;
+    background: #f8f5ff;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody td {
+    display: block;
+    width: auto;
+    min-width: 0;
+    padding: 8px 0;
+    border: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody td:first-child,
+.blankvpn[data-appearance="lookout"] .bv-services tbody td:nth-child(2),
+.blankvpn[data-appearance="lookout"] .bv-services tbody td:last-child,
+.blankvpn[data-appearance="lookout"] .bv-services tbody td[colspan] {
+    grid-column: 1 / -1;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody td:first-child {
+    border-bottom: 1px solid var(--bv-line);
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 4px;
+    color: var(--bv-muted);
+    font-size: 11px;
+    font-weight: 700;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services tbody td:first-child::before {
+    display: none;
+    content: none;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-service-card-title {
+    display: block;
+    margin-bottom: 5px;
+    color: var(--bv-ink);
+    font-size: 16px;
+    font-weight: 720;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services .bv-service-destination,
+.blankvpn[data-appearance="lookout"] .bv-services .bv-service-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    max-width: 100%;
+}
+
+.blankvpn[data-appearance="lookout"] .bv-services .bv-service-destination select {
+    flex: 1 1 12rem;
+    width: auto;
+    max-width: none;
+}
+
+.blankvpn[data-appearance="lookout"] #bv-system-backups #bv-private-backups {
+    margin-top: 16px;
+    border-top: 4px solid #8263d6;
 }
 
 .blankvpn[data-appearance="lookout"] .bv-ur-search-row,

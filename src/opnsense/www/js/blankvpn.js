@@ -2433,6 +2433,10 @@
                         : entryCount + (entryCount === 1 ? ' entry' : ' entries');
                     cell(row, serviceName, 'Service', managedDetail);
                     const serviceCell = row.cells[0];
+                    const serviceTitle = document.createElement('span');
+                    serviceTitle.className = 'bv-service-card-title';
+                    serviceTitle.textContent = serviceName;
+                    serviceCell.firstChild.replaceWith(serviceTitle);
                     {
                         const download = document.createElement('a');
                         download.href = '#';
