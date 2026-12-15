@@ -4857,7 +4857,7 @@
             status.textContent = 'Saving group…';
             let saved = false;
             void mutate(event.submitter || byId('group-save'), () => api('saveGroup', payload), 'Server group saved.', (result) => {
-                const group = {id: result.id, name: draft.name, members: [...draft.members]};
+                const group = {id: result.id, name: draft.name, members: array(result.members)};
                 const index = state.groups.findIndex((item) => item.id === group.id);
                 if (index < 0) state.groups.push(group);
                 else state.groups[index] = group;

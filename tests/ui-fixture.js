@@ -213,7 +213,7 @@ window.jQuery.ajax = async (request) => {
         const existing = reply.dashboard.groups.findIndex(item => item.id === group.id);
         if (existing >= 0) reply.dashboard.groups[existing] = group;
         else reply.dashboard.groups.push(group);
-        return {ok:true, id:group.id};
+        return {ok:true, id:group.id, members:group.members};
     }
     if (action === 'removeGroup') {
         reply.dashboard.groups = reply.dashboard.groups.filter(group => group.id !== data.id);
