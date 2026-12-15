@@ -20,6 +20,7 @@ def main():
     view = (ROOT / "src/opnsense/mvc/app/views/OPNsense/BlankVpn/index.volt").read_text()
     view = re.sub(r"<link[^>]+>\s*|<script\s+src=[^>]+>\s*</script>\s*", "", view)
     css = (ROOT / "src/opnsense/www/css/blankvpn.css").read_text()
+    lookout_css = (ROOT / "src/opnsense/www/css/blankvpn-lookout.css").read_text()
     app = (ROOT / "src/opnsense/www/js/blankvpn.js").read_text()
     fixture = (ROOT / "tests/ui-fixture.js").read_text()
     legacy_terms = re.compile(r"\b(?:full|smart)[ -]+rout(?:e|ing)\b", re.IGNORECASE)
@@ -31,7 +32,7 @@ def main():
     document = (
         '<!doctype html><meta charset="utf-8"><meta name="viewport" '
         'content="width=device-width, initial-scale=1">'
-        f"<style>{css}</style>"
+        f"<style>{css}</style><style>{lookout_css}</style>"
         "<style>html { font-size:62.5%; } body { margin:0; padding-inline:8px;"
         "font:14px/1.42857 sans-serif; }"
         "@media (min-width:850px) { body { padding-inline-start:208px; } }"
@@ -52,7 +53,7 @@ def main():
         sandbox_flags = ["--no-sandbox"] if args.no_sandbox else []
         if args.no_sandbox and platform.system() == "Darwin":
             sandbox_flags.append("--single-process")
-        for size in ("320,800", "390,844", "900,900", "1280,900"):
+        for size in ("320,800", "390,844", "900,900", "1280,900", "1440,900"):
             result = subprocess.run(
                 [args.chromium, *sandbox_flags, "--headless", "--disable-gpu", "--disable-dev-shm-usage", "--no-first-run",
                  "--no-default-browser-check", f"--user-data-dir={root / ('profile-' + size.replace(',', '-'))}",

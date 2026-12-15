@@ -3023,9 +3023,24 @@ class ServiceController extends ApiControllerBase
             }
             return Operations::change(function (BlankVpn $model) use ($id, $name, $members) {
                 $resolved = [];
+                // A new proxy route may need to reuse a full slot. Protect every
+                // selected saved route, including choices represented by a catalog
+                // node, before resolving the first new member.
+                $selected = array_values(array_filter($members, 'is_string'));
+                $selectedNodes = [];
+                foreach ($selected as $member) {
+                    if (preg_match('/^proxy-([a-f0-9]{64})$/D', $member, $match)) {
+                        $selectedNodes[$match[1]] = true;
+                    }
+                }
+                foreach (ProxyRuntime::routes($model) as $route) {
+                    if (isset($selectedNodes[$route['node']])) {
+                        $selected[] = $route['id'];
+                    }
+                }
                 foreach ($members as $member) {
                     if (is_string($member)) {
-                        $resolved[] = $this->resolveProxyChoice($model, $member, $resolved);
+                        $resolved[] = $this->resolveProxyChoice($model, $member, [...$selected, ...$resolved]);
                     }
                 }
                 $resolved = array_values(array_unique($resolved));
@@ -3045,7 +3060,8 @@ class ServiceController extends ApiControllerBase
                 return [
                     'reload' => Policy::anyEnabled(Policy::settings($model)),
                     'killSwitchReset' => Policy::segmentNetworks(array_values(array_unique($interfaces))),
-                    'id' => $groupId
+                    'id' => $groupId,
+                    'members' => $resolved
                 ];
             });
         }), true, true);

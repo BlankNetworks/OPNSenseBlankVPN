@@ -1272,6 +1272,10 @@
                 const identity = [assignment?.mac || device?.mac, assignment?.alternateMac || '',
                     device?.arpConfirmed === false ? 'DHCP lease' : ''];
                 const deviceCell = cell(row, name, 'Device', tailnet ? 'Tailscale' : identity.filter(Boolean).join(' · '));
+                const deviceTitle = document.createElement('span');
+                deviceTitle.className = 'bv-device-card-title';
+                deviceTitle.textContent = name;
+                deviceCell.firstChild.replaceWith(deviceTitle);
                 if (!tailnet) deviceCell.title = identity.filter(Boolean).join(' · ');
                 setOfflineBadge(deviceCell, offline, tailnet);
                 if (state.canManage) {
@@ -2429,6 +2433,10 @@
                         : entryCount + (entryCount === 1 ? ' entry' : ' entries');
                     cell(row, serviceName, 'Service', managedDetail);
                     const serviceCell = row.cells[0];
+                    const serviceTitle = document.createElement('span');
+                    serviceTitle.className = 'bv-service-card-title';
+                    serviceTitle.textContent = serviceName;
+                    serviceCell.firstChild.replaceWith(serviceTitle);
                     {
                         const download = document.createElement('a');
                         download.href = '#';
@@ -4849,7 +4857,7 @@
             status.textContent = 'Saving group…';
             let saved = false;
             void mutate(event.submitter || byId('group-save'), () => api('saveGroup', payload), 'Server group saved.', (result) => {
-                const group = {id: result.id, name: draft.name, members: [...draft.members]};
+                const group = {id: result.id, name: draft.name, members: array(result.members)};
                 const index = state.groups.findIndex((item) => item.id === group.id);
                 if (index < 0) state.groups.push(group);
                 else state.groups[index] = group;
@@ -5513,22 +5521,32 @@
         });
 
         const appearance = byId('appearance');
+        const themeShortcut = byId('theme-shortcut');
         try {
-            const saved = localStorage.getItem('blankvpn-appearance');
-            if (['system', 'day', 'night'].includes(saved)) {
+            const saved = localStorage.getItem('blankvpn-theme-v2');
+            if (['system', 'day', 'night', 'lookout'].includes(saved)) {
                 appearance.value = saved;
             }
         } catch {
             appearance.value = 'system';
         }
-        root.dataset.appearance = appearance.value;
-        appearance.addEventListener('change', () => {
+        const applyAppearance = () => {
             root.dataset.appearance = appearance.value;
+            themeShortcut.hidden = appearance.value !== 'lookout';
+        };
+        applyAppearance();
+        appearance.addEventListener('change', () => {
+            applyAppearance();
             try {
-                localStorage.setItem('blankvpn-appearance', appearance.value);
+                localStorage.setItem('blankvpn-theme-v2', appearance.value);
             } catch {
                 // The current theme still applies when browser storage is unavailable.
             }
+            if (appearance.value === 'lookout') showSection('vpns');
+        });
+        themeShortcut.addEventListener('click', () => {
+            showSection('system');
+            appearance.focus();
         });
         byId('dashboard-retry').addEventListener('click', () => void refreshDashboard());
         void refreshDashboard().then(() => refreshUrStatus());

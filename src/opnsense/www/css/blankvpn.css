@@ -374,6 +374,77 @@
     }
 }
 
+.blankvpn .bv-lookout-preview {
+    margin-top: 1rem;
+    padding-top: 1rem;
+    border-top: 1px solid var(--bv-line);
+}
+
+.blankvpn .bv-lookout-preview p {
+    color: var(--bv-muted);
+}
+
+.blankvpn .bv-lookout-preview iframe {
+    display: block;
+    width: 100%;
+    height: min(72vh, 780px);
+    min-height: 480px;
+    margin-top: .8rem;
+    border: 1px solid var(--bv-line);
+    border-radius: .75rem;
+    background: #fcfcfc;
+}
+
+.blankvpn[data-visual-preview="lookout"] .bv-lookout-preview {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    flex-direction: column;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: var(--bv-surface);
+}
+
+.blankvpn .bv-lookout-preview-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: .65rem 1.5rem;
+    padding: .7rem 1rem;
+    border-bottom: 1px solid var(--bv-line);
+    background: var(--bv-surface);
+}
+
+.blankvpn .bv-lookout-preview-toolbar > div:first-child,
+.blankvpn .bv-lookout-preview-actions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: .4rem 1rem;
+}
+
+.blankvpn .bv-lookout-preview-actions {
+    margin-left: auto;
+}
+
+.blankvpn[data-visual-preview="lookout"] .bv-lookout-preview iframe {
+    flex: 1 1 auto;
+    height: auto;
+    min-height: 0;
+    margin: 0;
+    border: 0;
+    border-radius: 0;
+}
+
+.blankvpn[data-visual-preview="lookout"] #bv-system-updates,
+.blankvpn[data-visual-preview="lookout"] #bv-system-backups,
+.blankvpn[data-visual-preview="lookout"] #bv-system-private-backups {
+    display: none !important;
+}
+
 .blankvpn .bv-relay-heading h4 {
     margin: 0;
 }

@@ -1,9 +1,11 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187-theme6" rel="stylesheet">
+<link href="{{ cache_safe('/ui/css/blankvpn-lookout.css') }}&blankvpn=0.8.187-theme6" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187-theme6" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
         <h1>Blank VPN &amp; Proxy <span id="bv-router-address" class="bv-router-address" hidden></span></h1>
+        <button id="bv-theme-shortcut" type="button" class="btn btn-default" hidden>Theme</button>
     </header>
 
     <dialog id="bv-ping-dialog" class="bv-panel bv-ping-dialog" aria-labelledby="bv-ping-dialog-title">
@@ -17,6 +19,7 @@
         <button id="bv-close-mode-help" type="button" class="btn btn-default">Close</button>
     </dialog>
 
+    <div class="bv-workspace">
     <nav class="bv-navigation" aria-label="Blank VPN &amp; Proxy pages">
         <button type="button" data-bv-section="vpns" aria-controls="bv-tunnels" aria-pressed="true">VPN Login</button>
         <button type="button" data-bv-section="proxies" aria-controls="bv-proxies" aria-pressed="false" data-manage-only>Proxy Login</button>
@@ -27,6 +30,7 @@
         <button type="button" data-bv-section="tailscale" aria-controls="bv-network-page bv-tailscale-page" aria-pressed="false">Tailscale Network</button>
         <button type="button" data-bv-section="system" aria-controls="bv-system-page" aria-pressed="false">System Settings</button>
     </nav>
+    <div class="bv-content">
 
     <div id="bv-message" hidden>
         <div role="status" aria-live="polite" aria-atomic="true">
@@ -571,8 +575,8 @@
         <section class="bv-panel" aria-labelledby="bv-tor-browser-title">
             <h2 id="bv-tor-browser-title">Tor SOCKS5 access</h2>
             <p>Enter the host and port for your current network in a SOCKS5-capable app. Send hostname lookups through the proxy for onion sites. No username or password is required. In Blank Browser, select this SOCKS5 profile and leave <strong>Allow direct fallback if proxy fails</strong> off.</p>
-            <div class="bv-grid">
-                <section class="bv-panel" aria-labelledby="bv-tor-lan-title">
+            <div class="bv-grid bv-tor-widgets">
+                <section class="bv-panel bv-tor-widget" aria-labelledby="bv-tor-lan-title">
                     <h3 id="bv-tor-lan-title">Local Wi-Fi</h3>
                     <p id="bv-tor-lan-status" role="status" aria-live="polite"></p>
                     <div class="bv-fields bv-tor-endpoint-fields">
@@ -582,7 +586,7 @@
                     <p>Credentials: None. Use on this router's LAN Wi-Fi. Turn Tailscale off when testing this path.</p>
                     <p id="bv-tor-lan-network" class="text-muted"></p>
                 </section>
-                <section class="bv-panel" aria-labelledby="bv-tor-tailnet-title">
+                <section class="bv-panel bv-tor-widget" aria-labelledby="bv-tor-tailnet-title">
                     <h3 id="bv-tor-tailnet-title">Tailscale</h3>
                     <p id="bv-tor-tailnet-status" role="status" aria-live="polite"></p>
                     <div class="bv-fields bv-tor-endpoint-fields">
@@ -1022,14 +1026,16 @@
         <section class="bv-panel">
             <h2 id="bv-system-title">System Settings</h2>
             <div class="bv-fields">
-                <label for="bv-appearance">Appearance
+                <label for="bv-appearance">Theme
                     <select id="bv-appearance" class="form-control">
-                        <option value="system">System theme</option>
-                        <option value="day">Day</option>
-                        <option value="night">Night</option>
+                        <option value="system">Original (system default)</option>
+                        <option value="day">Original (light)</option>
+                        <option value="night">Original (dark)</option>
+                        <option value="lookout">Lookout</option>
                     </select>
                 </label>
             </div>
+            <p class="text-muted">Lookout changes the visual style of these same controls. Use System Settings or the Theme button to switch back. Visual style inspired by <a href="https://github.com/TheRohit/lookout" target="_blank" rel="noopener noreferrer">lookout by Rohit Meshram</a>.</p>
         </section>
         <section id="bv-system-updates" class="bv-panel" aria-labelledby="bv-update-title" hidden>
             <h2 id="bv-update-title">Package updates</h2>
@@ -1081,4 +1087,6 @@
             </div>
         </section>
     </section>
+    </div>
+    </div>
 </div>
