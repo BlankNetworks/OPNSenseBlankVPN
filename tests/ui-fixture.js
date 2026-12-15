@@ -667,10 +667,12 @@ document.addEventListener('DOMContentLoaded', async () => {
             const surfaces = widgets.map(widget => getComputedStyle(widget));
             assert(widgets.length === 2 && widgets.every(widget => widget.getBoundingClientRect().width > 0) &&
                 surfaces.every(style => style.borderTopWidth === '4px' && style.borderTopLeftRadius === '14px') &&
-                surfaces[0].backgroundColor !== surfaces[1].backgroundColor &&
+                surfaces[0].backgroundColor === surfaces[1].backgroundColor &&
+                surfaces[0].borderTopColor === surfaces[1].borderTopColor &&
+                surfaces[0].backgroundColor !== getComputedStyle(widgets[0].closest('.bv-panel:not(.bv-tor-widget)')).backgroundColor &&
                 (widgets[0].getBoundingClientRect().top !== widgets[1].getBoundingClientRect().top ||
                     Math.abs(widgets[0].getBoundingClientRect().height - widgets[1].getBoundingClientRect().height) <= 2),
-                'Lookout Local Wi-Fi and Tailscale Tor access must use matching, distinct widgets.');
+                'Lookout Local Wi-Fi and Tailscale Tor access must use matching blue widgets on the purple panel.');
         }
         if (section === 'groups') {
             const widgets = [...bv('group-form').querySelectorAll('.bv-group-columns > section')];
@@ -2456,8 +2458,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     sectionButton('smart').click();
     const serviceCards = [...bv('service-list').rows];
     const serviceScroll = bv('service-list').closest('.bv-scroll');
+    const multiPathBackground = getComputedStyle(bv('smart-page')).backgroundColor;
     assert(serviceCards.length >= 5 && serviceCards.every(row =>
-        getComputedStyle(row).display === 'grid' && row.scrollWidth <= row.clientWidth + 1) &&
+        getComputedStyle(row).display === 'grid' && row.scrollWidth <= row.clientWidth + 1 &&
+        getComputedStyle(row).backgroundColor !== multiPathBackground) &&
         serviceScroll.scrollWidth <= serviceScroll.clientWidth + 1 &&
         document.documentElement.scrollWidth <= window.innerWidth + 1,
         'Lookout Multi-Path must fit several built-in and custom rule widgets without sideways scrolling.');

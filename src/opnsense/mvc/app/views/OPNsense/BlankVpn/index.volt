@@ -1,6 +1,6 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187-theme4" rel="stylesheet">
-<link href="{{ cache_safe('/ui/css/blankvpn-lookout.css') }}&blankvpn=0.8.187-theme4" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187-theme4" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187-theme5" rel="stylesheet">
+<link href="{{ cache_safe('/ui/css/blankvpn-lookout.css') }}&blankvpn=0.8.187-theme5" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187-theme5" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
