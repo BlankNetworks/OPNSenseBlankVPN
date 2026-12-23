@@ -84,12 +84,17 @@ final class TorService
         $lanConfigured = self::lanConfigured($general);
         $tailnet = self::tailnetEndpoint((int)(string)$general->socks_listen_port);
         $running = str_contains((new Backend())->configdRun('tor status', false, 8), 'is running');
+        $socksPort = (int)(string)$general->socks_listen_port;
+        $localSocksReady = $running && self::socksReady('127.0.0.1', $socksPort);
+        $lanSocksReady = $running && $lanConfigured && $lan['host'] !== '' &&
+            self::socksReady($lan['host'], $socksPort);
         $control = $running ? self::controlStatus($general) : [];
         $exitCountry = self::exitCountry();
         return [
             'installed' => true, 'clientEnabled' => self::clientEnabled(),
             'hostEnabled' => (string)$relay->enabled === '1' && (string)$relay->exitenabled === '1',
-            'running' => $running, 'socksPort' => (int)(string)$general->socks_listen_port,
+            'running' => $running, 'socksPort' => $socksPort,
+            'localSocksReady' => $localSocksReady,
             'orPort' => (int)(string)$relay->port, 'nickname' => (string)$relay->nick,
             'contact' => (string)$relay->contact_info, 'address' => (string)$relay->address,
             'bandwidth' => (int)(string)$relay->bandwithrate,
@@ -99,11 +104,11 @@ final class TorService
             'exitCountry' => $exitCountry,
             'exitCountryApplied' => $running ? self::activeExitCountry($general) === $exitCountry : false,
             'lanSocksConfigured' => $lanConfigured,
-            'lanSocksEnabled' => $running && $lanConfigured && $lan['host'] !== '',
+            'lanSocksEnabled' => $lanSocksReady,
             'lanSocksHost' => $lan['host'], 'lanSocksNetwork' => $lan['network'],
             'lanSocksPort' => (int)(string)$general->socks_listen_port,
             'lanLinkUp' => $lan['linkUp'],
-            'tailnetSocksEnabled' => self::clientEnabled() && $running && $tailnet['enabled'],
+            'tailnetSocksEnabled' => self::clientEnabled() && $localSocksReady && $tailnet['enabled'],
             'tailnetSocksConflict' => $tailnet['conflict'],
             'tailnetSocksHost' => $tailnet['host'], 'tailnetSocksPort' => 19050
         ];
@@ -165,6 +170,35 @@ final class TorService
         $output = stream_get_contents($pipes[1], 8192);
         fclose($pipes[1]);
         return proc_close($process) === 0 && is_string($output) ? $output : null;
+    }
+
+    /** A TCP accept alone can be another service; require Tor's SOCKS5 greeting. */
+    private static function socksReady(string $host, int $port): bool
+    {
+        if (!filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) || $port < 1 || $port > 65535) {
+            return false;
+        }
+        $socket = @stream_socket_client('tcp://' . $host . ':' . $port, $errno, $error, 0.75);
+        if ($socket === false) {
+            return false;
+        }
+        try {
+            stream_set_timeout($socket, 0, 750000);
+            if (@fwrite($socket, "\x05\x01\x00") !== 3) {
+                return false;
+            }
+            $reply = '';
+            while (strlen($reply) < 2) {
+                $part = fread($socket, 2 - strlen($reply));
+                if ($part === false || $part === '') {
+                    return false;
+                }
+                $reply .= $part;
+            }
+            return $reply === "\x05\x00";
+        } finally {
+            fclose($socket);
+        }
     }
 
     private static function configureLanAccess(bool $enabled, General $general, BlankVpn $model,
@@ -613,17 +647,6 @@ final class TorService
         }
         $general = new General();
         $enabled = self::clientEnabled();
-        $restartFile = Policy::STATE_DIR . '/tor-last-restart-at';
-        $lastRestart = (int)@file_get_contents($restartFile, false, null, 0, 32);
-        if (($enabled || self::hostConfig()['enabled']) && time() - $lastRestart >= 300 &&
-            !str_contains((new Backend())->configdRun('tor status', false, 8), 'is running')) {
-            Policy::writeState('tor-last-restart-at', (string)time());
-            $backend = new Backend();
-            $backend->configdRun('tor start', false, 20);
-            if (!str_contains($backend->configdRun('tor status', false, 8), 'is running')) {
-                syslog(LOG_WARNING, 'Blank VPN could not restart the enabled Tor service.');
-            }
-        }
         $model = new BlankVpn();
         $lan = self::lanEndpoint();
         $configured = self::lanConfigured($general);
@@ -634,8 +657,27 @@ final class TorService
             self::saveModels($general, socksPolicy: $policy, blankVpn: $model);
             self::apply(true);
             self::reconcileExitCountry();
+            $general = new General();
+            $configured = self::lanConfigured($general);
         }
-        self::reconcileTailnetAccess($enabled, (int)(string)$general->socks_listen_port);
+        $port = (int)(string)$general->socks_listen_port;
+        $backend = new Backend();
+        $running = str_contains($backend->configdRun('tor status', false, 8), 'is running');
+        $listenerFailed = $running && (!self::socksReady('127.0.0.1', $port) ||
+            ($enabled && $configured && $lan['host'] !== '' && !self::socksReady($lan['host'], $port)));
+        $restartFile = Policy::STATE_DIR . '/tor-last-restart-at';
+        $lastRestart = (int)@file_get_contents($restartFile, false, null, 0, 32);
+        if (($enabled || self::hostConfig()['enabled']) && time() - $lastRestart >= 300 &&
+            (!$running || $listenerFailed)) {
+            Policy::writeState('tor-last-restart-at', (string)time());
+            $backend->configdRun($running ? 'tor restart' : 'tor start', false, 20);
+            $running = str_contains($backend->configdRun('tor status', false, 8), 'is running');
+            if (!$running || !self::socksReady('127.0.0.1', $port) ||
+                ($enabled && $configured && $lan['host'] !== '' && !self::socksReady($lan['host'], $port))) {
+                syslog(LOG_WARNING, 'Blank VPN could not restore the enabled Tor SOCKS listeners.');
+            }
+        }
+        self::reconcileTailnetAccess($enabled, $port);
     }
 
     private static function requirePlugin(): void
