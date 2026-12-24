@@ -24,7 +24,7 @@ If saving a Multi-Path destination reports an overlap, open **Details** in the e
 
 ## Install by SSH
 
-Save an OPNsense configuration backup, replace `root@ROUTER` with your router's SSH address, and run this command **on your computer**. The installer selects the matching OPNsense series and CPU architecture, verifies the package checksum, checks required packages, and saves another protected configuration backup before installing.
+Save an OPNsense configuration backup, replace `root@ROUTER` with your router's SSH address, and run this command **on your computer**. The installer selects the matching OPNsense series and CPU architecture, verifies the signed FreeBSD package catalog and package digest against a pinned public key, checks required packages, and saves another protected configuration backup before installing.
 
 ```sh
 ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'
@@ -36,7 +36,7 @@ On a fresh install, **LAN** is preselected, **Default Connection** is Local ISP,
 
 ### Download packages directly
 
-Choose the package that matches `opnsense-version -a` and `pkg config ABI` on your router. Download its checksum file with the package; the [release page](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.187) has the verified manual install commands. The SSH installer above makes this choice automatically.
+The [0.8.187 release assets](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.187) remain available for inspection. That release predates signed first installation. For a new install or upgrade, use the signed repository installer above after this change is published.
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
@@ -88,20 +88,11 @@ Replace `root@ROUTER` with your router's SSH target. This command installs relea
 ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.187.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.187/scripts/install.sh && sha256 -c 550ceb6d311d649147d79c3af3f6199ea397f6637081eae28d536f41520e0a64 /tmp/blankvpn-install-0.8.187.sh && sh /tmp/blankvpn-install-0.8.187.sh'
 ```
 
-The latest-release command remains the same for future releases. Each release page also provides its own pinned command and manual package steps.
+The latest-release command remains the same for future releases. The pinned public key is checked before the package repository is trusted.
 
-### Download on your computer
+### Package verification
 
-The manual `pkg add` commands below require the series-specific dependencies in [Compatibility](#compatibility) to be installed already. Use the simple SSH installer above for a fresh router; it resolves missing packages from OPNsense before adding Blank VPN. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
-
-1. Open the [0.8.187 release](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.187), or choose a newer published version from [GitHub Releases](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases). Choose the package for your OPNsense series and architecture, with its `.pkg.sha256` file.
-2. Download the matching pair and copy both files to `/tmp` on the router. You can use `scp` from your computer with an SSH account already configured on OPNsense, using any router address you can reach, including Tailscale. The release page gives the exact filenames and copy command.
-3. In the router's root shell, run the **Install downloaded files** commands from the release page. The install runs only after the checksum matches.
-
-### Download from the router over SSH or console
-
-1. Open the same release and find **Download and install on the router** for your architecture.
-2. Run its commands **one line at a time** in the router's root shell. They fetch the package from the pinned release URL, verify its SHA-256, and install it. The commands work in the OPNsense default shell.
+The release downloads and `.sha256` files support inspection, but a checksum served beside a package does not authenticate its publisher. The signed repository installer is the supported installation path. It uses the public key pinned in the installer to verify the FreeBSD package catalog before fetching the package. If the dependency plan would upgrade an existing router package, update OPNsense Firmware first.
 
 For an upgrade, follow either path over the existing installation. Verify with `pkg info os-blank-vpn` and open **VPN → Blank VPN & Proxy → Dashboard** in your existing HTTPS WebGUI. New installations start with routing disabled and do not need Tailscale. Tor client routing and exit hosting also start disabled. The package does not start a proxy tunnel or load its TUN driver until a selected routing policy needs one. Tailscale integration is available only when Tailscale is separately installed, configured as an exit node, and enabled in Blank VPN's Tailscale routing scope. This standalone release package includes the proxy runtimes and Clash YAML parser. It declares its OPNsense, Dnsmasq, PHP cURL, Python, and os-tor dependencies.
 
@@ -241,7 +232,7 @@ Use the displayed home IP on your LAN and the Tailscale IP or MagicDNS link when
 
 Open **Tailscale Network** to see its routing settings, peer IPs, connection status, and dashboard URLs. Select the underlined **Tailscale setup guide — click to view** to expand its steps. Use **Open OPNsense Tailscale settings** to manage the router's Tailscale connection and exit-node advertisement. Permit HTTPS only from peers that should manage OPNsense. [Tailscale setup for OPNsense](https://tailscale.com/docs/install/opnsense) · [Exit-node setup](https://tailscale.com/docs/features/exit-nodes)
 
-The dashboard shows the direct Tailscale IP and its MagicDNS hostname when available. Both reach the same OPNsense WebGUI and login. Use the WebGUI’s existing HTTPS certificate settings. [MagicDNS](https://tailscale.com/docs/features/magicdns)
+The dashboard shows the direct Tailscale IP and its MagicDNS hostname when available. To open the WebGUI by MagicDNS name, an administrator must select **Allow MagicDNS name in WebGUI** on Tailscale Network. Blank VPN does not add the name during installation. Use the WebGUI’s existing HTTPS certificate settings. [MagicDNS](https://tailscale.com/docs/features/magicdns)
 
 ## VPN Login
 
@@ -260,7 +251,7 @@ The dashboard reads the router's selected language and supports all 20 OPNsense 
 | NordVPN | Sign in with a [NordVPN router login token](https://support.nordvpn.com/hc/en-us/articles/45535038276753-How-to-generate-a-NordVPN-login-token-to-connect-to-a-VPN-server-on-a-router). The first NordLynx server uses native WireGuard. Additional NordLynx servers use isolated WireGuard sessions in Mihomo, with TCP/UDP forwarding and the same eight active slots shared with proxies. |
 | Private Internet Access | Sign in with your PIA username and password. Choose a region to register a local WireGuard key. PIA can expire a registration after inactivity or server restart. Re-add the tunnel if needed. [PIA manual connections](https://github.com/pia-foss/manual-connections) |
 | Proton VPN | Upload a Proton-issued WireGuard router config for each server. For OpenVPN, choose **OpenVPN** in VPN Login, select **Proton VPN** as the service, and upload Proton's `.ovpn` profile or enter its settings manually. Replace a WireGuard tunnel’s config to change locations. [Change Proton VPN servers](#change-proton-vpn-servers) |
-| URnetwork | In **VPN Login → URnetwork**, save an API key, search for a city or use Best Available, and name a new hosted connection. Choose an existing connection when available. **Add to Proxies** saves an HTTPS proxy on Free; hosted WireGuard VPN and SOCKS5 require UR Pro. The Free account permits one active hosted connection, even when it is not used by Blank VPN. Remove that connection at UR.io to free the slot. The free native app VPN is a separate protocol. You can also import a downloaded WireGuard `.conf`. Hosted connections do not include native app post-quantum encryption. [URnetwork hosted proxies](https://ur.io/docs/hosted-proxies) |
+| URnetwork | In **VPN Login → URnetwork**, save an API key, search for a city or use Best Available, and name a new hosted connection. Choose an existing connection when available. **Add to Proxies** saves an HTTPS proxy on Free; hosted WireGuard VPN and SOCKS5 require UR Pro. The Free account permits one active hosted connection, even when it is not used by Blank VPN. Remove that connection at UR.io to free the slot. The free native app VPN is a separate protocol. You can also import a downloaded WireGuard `.conf`. Hosted connections do not include native app post-quantum encryption. **Blank VPN & Proxy is independent and is not made or supported by URnetwork.** [URnetwork hosted proxies](https://ur.io/docs/hosted-proxies) |
 | AirVPN, hide.me, OVPN, Windscribe | Generate a compatible WireGuard profile in the provider portal, then use **Import WireGuard**. You can also attach an existing OPNsense VPN gateway. |
 | ExpressVPN, VyprVPN, Other VPN | Use **VPN Login → OpenVPN** for a supported `.ovpn` client profile or complete manual client setup. You can also attach a compatible OpenVPN or WireGuard tunnel already configured in OPNsense with an IPv4 gateway. |
 
@@ -292,7 +283,7 @@ The first Mysterium location uses OPNsense WireGuard. Additional locations use i
 
 ### Decentralized networks
 
-**URnetwork:** Get an API key from your account. In **VPN Login → URnetwork**, save it and search for a country or city; the matching location is selected. Enter **New connection name** or select **Use connection** when an existing hosted connection is available. On Free, select **Add to Proxies → HTTPS → Save proxy**. Hosted WireGuard via **Add to VPN Servers** and SOCKS5 need UR Pro. The Free plan allows one active hosted connection, including one created outside Blank VPN; saving multiple real hosted endpoints requires plan capacity. Delete an unused connection in UR.io to free the slot. Issuing a new WireGuard config for an existing connection can retire its previous config after 30 days. Removing the Blank VPN API key leaves saved routes in place. Hosted connections do not include the native app’s end-to-end Post Quantum Encryption. Account-backed VPN traffic checks remain open. [URnetwork hosted proxies](https://ur.io/docs/hosted-proxies).
+**URnetwork:** Get an API key from your account. In **VPN Login → URnetwork**, save it and search for a country or city; the matching location is selected. Enter **New connection name** or select **Use connection** when an existing hosted connection is available. On Free, select **Add to Proxies → HTTPS → Save proxy**. Client DNS defaults to Automatic (Quad9 and Google); choose Alibaba only if needed for that connection. You can change this later beside the saved proxy. Hosted WireGuard via **Add to VPN Servers** and SOCKS5 need UR Pro. The Free plan allows one active hosted connection, including one created outside Blank VPN; saving multiple real hosted endpoints requires plan capacity. Delete an unused connection in UR.io to free the slot. Issuing a new WireGuard config for an existing connection can retire its previous config after 30 days. Removing the Blank VPN API key leaves saved routes in place. Hosted connections do not include the native app’s end-to-end Post Quantum Encryption. Account-backed VPN traffic checks remain open. Blank VPN & Proxy is independent and is not made or supported by URnetwork. [URnetwork hosted proxies](https://ur.io/docs/hosted-proxies).
 
 **URnetwork hosting:** Official provider binaries target Linux x86-64 and ARM64. The ARM64 binary was executed on an iStoreOS test router. OPNsense uses FreeBSD and has no verified provider binary, so this package does not offer URnetwork hosting. The URnetwork connection API key cannot authorize a host. [Provider releases](https://github.com/urnetwork/build/releases).
 
@@ -353,11 +344,11 @@ Use the far-left checkboxes in either saved server list, then **Remove selected*
 
 ## Update proxy cores
 
-Open **Proxy Login → Core updates and storage** as an OPNsense administrator over HTTPS. The table shows each installed core version and source; **Reload status** retries a failed status read. **Check for update** refreshes the approved catalog from this repository and reports **Update available** with the affected cores or **No update available** while keeping the version table visible. An available core gets an **Install** action. Approved archives are checked against their SHA-256, the router’s FreeBSD CPU architecture, reported version, and saved proxy configurations. Core updates retain one rollback version and preserve the bundled baseline. A failed restart restores the prior selection. Proxy exits that depend on the changed core briefly reconnect.
+Open **Proxy Login → Core updates and storage** as an OPNsense administrator over HTTPS. The table shows each installed core version and source; **Reload status** retries a failed status read. **Check for update** downloads the approved catalog and its detached signature. The router verifies that signature using the public key in the installed package before accepting a version or archive digest. An available core gets an **Install** action. Approved archives are checked against their authenticated SHA-256, the router’s FreeBSD CPU architecture, reported version, and saved proxy configurations. Core updates retain one rollback version and preserve the bundled baseline. A failed restart restores the prior selection. Proxy exits that depend on the changed core briefly reconnect.
 
 The approved [amd64](src/share/blankvpn/core-catalog.json) and [aarch64](src/share/blankvpn/core-catalog-aarch64.json) catalogs point only to Blank Networks hosted core releases. A mirror workflow checks pinned upstream archive digests and FreeBSD architecture before publishing assets to Blank. The [sing-box workflow](.github/workflows/cores.yml) builds FreeBSD releases from a pinned upstream tag and commit. See [CORE_UPDATES.md](CORE_UPDATES.md) for the update process, offline installation, and rollback.
 
-Core updates, saved Mullvad logins, the private subscription catalog, and recovery state use `/var/db/blank-vpn`. The storage panel shows actual available space, downloaded core size, catalog size, and a minimum reserve. Staging keeps at least 128 MiB free for settings and runtime state; the reserve is not the router's remaining free space. The bundled cores are part of the package. OPNsense stores saved assignments and WireGuard settings in its normal configuration. The Mullvad registration key is private and persists across package upgrades.
+Saved Mullvad logins, the private subscription catalog, signed core catalog cache, and recovery state use `/var/db/blank-vpn`. Downloaded core binaries use `/usr/local/libexec/blankvpn/updates`, where the dedicated `_blankvpn` worker can execute but not replace them. The storage panel shows actual available space, downloaded core size, catalog size, and a minimum reserve. Staging keeps at least 128 MiB free for settings and runtime state; the reserve is not the router's remaining free space. The bundled cores are part of the package. OPNsense stores saved assignments and WireGuard settings in its normal configuration. The Mullvad registration key is private and persists across package upgrades.
 
 Blank VPN & Proxy can keep selected exits running without an open dashboard. Proxy processes start for exits in use, and a failed start is retried automatically with a capped delay. Unused servers stay in the catalog. The plug-in retains one rollback version per downloaded core and removes obsolete firewall table files after they are no longer loaded. RAM use depends on the selected cores, simultaneous connections, and traffic. The plug-in leaves memory and state-table capacity under OPNsense control.
 

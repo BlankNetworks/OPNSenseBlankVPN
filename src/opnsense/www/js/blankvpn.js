@@ -2350,6 +2350,8 @@
             const tailnet = settings?.dashboardAddresses?.tailnet;
             link('tailnet-address-row', 'tailnet-address-link', tailnet);
             link('tailnet-magic-row', 'tailnet-magic-link', tailnet ? settings?.dashboardMagicDns : '');
+            byId('tailnet-allow-hostname').hidden = !tailnet || !settings?.dashboardMagicDns ||
+                settings?.dashboardMagicDnsAllowed;
         }
 
         function domainDestinations() {
@@ -3012,6 +3014,39 @@
                 if (edit) {
                     actions.append(edit);
                 }
+                const dnsMode = document.createElement('select');
+                dnsMode.className = 'form-control bv-proxy-dns-mode';
+                dnsMode.setAttribute('aria-label', 'Client DNS for ' + node.name);
+                dnsMode.title = 'DNS sent through this proxy';
+                for (const [value, label] of [['auto', 'Automatic DNS'], ['alibaba', 'Alibaba DNS (China)']]) {
+                    const option = document.createElement('option');
+                    option.value = value;
+                    option.textContent = label;
+                    dnsMode.append(option);
+                }
+                dnsMode.value = node.dnsMode || 'auto';
+                dnsMode.hidden = true;
+                const dnsButton = document.createElement('button');
+                dnsButton.type = 'button';
+                dnsButton.className = 'btn btn-link bv-proxy-dns-button';
+                dnsButton.textContent = 'DNS';
+                dnsButton.title = 'Client DNS: ' + (dnsMode.value === 'alibaba' ? 'Alibaba' : 'Automatic');
+                dnsButton.setAttribute('aria-label', 'Choose client DNS for ' + node.name);
+                dnsButton.addEventListener('click', () => {
+                    dnsButton.hidden = true;
+                    dnsMode.hidden = false;
+                    dnsMode.focus();
+                });
+                dnsMode.addEventListener('change', (event) => {
+                    void mutate(event.currentTarget, () => api('setProxyDnsMode', {id: node.id, mode: dnsMode.value}),
+                        'Proxy DNS updated.', () => void reloadProxyCatalog());
+                });
+                dnsMode.addEventListener('blur', () => {
+                    dnsMode.hidden = true;
+                    dnsButton.hidden = false;
+                });
+                core.insertBefore(dnsButton, core.querySelector('small'));
+                core.append(dnsMode);
                 const remove = button('Remove', (event) => {
                     if (window.confirm('Remove “' + node.name + '” from the proxy list?')) {
                         void mutate(event.currentTarget, () => api('removeProxyNode', {id: node.id}),
@@ -4975,6 +5010,10 @@
                 void refreshUrStatus();
             });
         });
+        byId('tailnet-allow-hostname').addEventListener('click', (event) => {
+            void mutate(event.currentTarget, () => api('allowDashboardHostname', {}),
+                'MagicDNS hostname allowed in the WebGUI.', () => void refreshDashboard());
+        });
         byId('ur-sign-out').addEventListener('click', (event) => {
             void mutate(event.currentTarget, () => api('urnetworkLogout', {}), 'Saved URnetwork API key removed.',
                 () => void refreshUrStatus());
@@ -5019,7 +5058,8 @@
             const protocol = byId('ur-protocol').value;
             const name = byId('ur-name').value.trim();
             const payload = id === 'new' ? {location: byId('ur-location').value, mode: byId('ur-mode').value,
-                name, protocol} : {id, protocol};
+                name, protocol, dnsMode: byId('ur-dns-mode').value} :
+                {id, protocol, dnsMode: byId('ur-dns-mode').value};
             void mutate(event.currentTarget, () => api(id === 'new' ? 'urnetworkCreate' : 'urnetworkImport', payload),
                 'URnetwork proxy added.', () => { void refreshUrProxies(); void reloadProxyCatalog(); });
         });

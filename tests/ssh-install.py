@@ -26,7 +26,8 @@ def check(condition, message):
         raise AssertionError(message)
 
 
-def fixture(series="26.7", arch="amd64", abi=None, corrupt=False, missing_tor=False, upgrade_dependency=False):
+def fixture(series="26.7", arch="amd64", abi=None, corrupt=False, missing_tor=False,
+            upgrade_dependency=False, latest=False):
     expected_abi = PACKAGE_BUILD["abi"](arch, series) if series in PACKAGE_BUILD["PLATFORMS"] else ""
     abi = abi or expected_abi
     with tempfile.TemporaryDirectory(prefix="blankvpn-ssh-install-") as directory:
@@ -35,7 +36,8 @@ def fixture(series="26.7", arch="amd64", abi=None, corrupt=False, missing_tor=Fa
         backup_dir = root / "conf/backup"
         backup_dir.mkdir(parents=True)
         config.write_text("<opnsense/>\n", encoding="ascii")
-        staged = SCRIPT.replace("/conf/config.xml", str(config)).replace(
+        source = (ROOT / "scripts/install-latest.sh").read_text(encoding="utf-8") if latest else SCRIPT
+        staged = source.replace("/conf/config.xml", str(config)).replace(
             "/conf/backup", str(backup_dir)
         ).replace("/tmp/blankvpn-install.XXXXXXXX", str(root / "stage.XXXXXXXX"))
         installer = root / "install.sh"
@@ -44,11 +46,8 @@ def fixture(series="26.7", arch="amd64", abi=None, corrupt=False, missing_tor=Fa
         package = PACKAGE_BUILD["package_filename"](arch, series) if expected_abi else "unsupported.pkg"
         release = root / "release"
         release.mkdir()
-        body = b"disposable package fixture\n"
-        (release / package).write_bytes(body)
-        (release / f"{package}.sha256").write_text(
-            f"{hashlib.sha256(body).hexdigest()}  {package}\n", encoding="ascii"
-        )
+        (release / "repo.pub").write_bytes((ROOT / "build/repo.pub").read_bytes())
+        (release / f"os-blank-vpn-{VERSION}.pkg").write_bytes(b"disposable signed repository package\n")
         log = root / "commands.log"
         bin_dir = root / "bin"
         bin_dir.mkdir()
@@ -74,6 +73,19 @@ elif name == "opnsense-version":
     print({"-n": "opnsense", "-a": os.environ["BLANKVPN_FIXTURE_SERIES"]}[args[0]])
 elif name == "pkg" and args == ["config", "ABI"]:
     print(os.environ["BLANKVPN_FIXTURE_ABI"])
+elif name == "pkg" and args[:1] == ["-R"] and args[2:5] == ["update", "-f", "-r"]:
+    record("signed_catalog")
+elif name == "pkg" and args[:1] == ["-R"] and args[2:5] == ["fetch", "-Uy", "-r"]:
+    target = Path(args[args.index("-o") + 1]) / "All"
+    target.mkdir()
+    shutil.copyfile(Path(os.environ["BLANKVPN_FIXTURE_RELEASE"]) / f"os-blank-vpn-{os.environ['BLANKVPN_FIXTURE_VERSION']}.pkg",
+                    target / f"os-blank-vpn-{os.environ['BLANKVPN_FIXTURE_VERSION']}.pkg")
+    record("signed_fetch")
+elif name == "pkg" and args[:1] == ["-R"] and args[2:6] == ["rquery", "-U", "-r", "BlankNetworks"]:
+    print(os.environ["BLANKVPN_FIXTURE_VERSION"])
+elif name == "pkg" and args[:2] == ["query", "-F"]:
+    print("os-blank-vpn", os.environ["BLANKVPN_FIXTURE_VERSION"], "opnsense/os-blank-vpn",
+          os.environ["BLANKVPN_FIXTURE_ABI"])
 elif name == "pkg" and args[:2] == ["query", "%v"] and args[2] in os.environ["BLANKVPN_FIXTURE_DEPS"].split():
     if args[2] == "os-tor" and os.environ.get("BLANKVPN_FIXTURE_MISSING_TOR") == "1":
         events = log.read_text(encoding="ascii") if log.exists() else ""
@@ -101,24 +113,20 @@ elif name == "pkg" and args[:2] == ["add", "-f"]:
     record("pkg_add")
 elif name == "pkg" and args == ["query", "%v", "os-blank-vpn"]:
     print(os.environ["BLANKVPN_FIXTURE_VERSION"])
-elif name == "fetch" and len(args) == 3 and args[0] == "-o":
-    source = Path(os.environ["BLANKVPN_FIXTURE_RELEASE"]) / args[2].rsplit("/", 1)[-1]
-    shutil.copyfile(source, args[1])
-    if os.environ.get("BLANKVPN_FIXTURE_CORRUPT") == "1" and source.suffix == ".pkg":
-        with open(args[1], "ab") as stream:
+elif name == "fetch" and len(args) == 4 and args[:2] == ["-q", "-o"]:
+    source = Path(os.environ["BLANKVPN_FIXTURE_RELEASE"]) / "repo.pub"
+    shutil.copyfile(source, args[2])
+    if os.environ.get("BLANKVPN_FIXTURE_CORRUPT") == "1":
+        with open(args[2], "ab") as stream:
             stream.write(b"changed")
-    record("fetch")
-elif name == "sha256sum" and len(args) == 2 and args[0] == "-c":
-    digest, filename = Path(args[1]).read_text(encoding="ascii").split()
-    actual = hashlib.sha256(Path(filename).read_bytes()).hexdigest()
-    if actual != digest:
-        sys.exit(1)
-    record("checksum_ok")
+    record("fetch_key")
+elif name == "sha256" and args[0] == "-q":
+    print(hashlib.sha256(Path(args[1]).read_bytes()).hexdigest())
 else:
     sys.exit("unexpected installer command: " + name + " " + " ".join(args))
 ''', encoding="utf-8")
         stub.chmod(0o755)
-        for name in ("id", "uname", "opnsense-version", "pkg", "fetch", "sha256sum"):
+        for name in ("id", "uname", "opnsense-version", "pkg", "fetch", "sha256"):
             (bin_dir / name).symlink_to(stub)
         environment = os.environ | {
             "PATH": str(bin_dir) + os.pathsep + os.environ.get("PATH", ""),
@@ -139,13 +147,14 @@ else:
         if abi != expected_abi:
             check(result.returncode != 0 and not events and not backups, "Unsupported ABI must stop before download")
         elif corrupt:
-            check(result.returncode != 0 and events == ["deps_plan", "fetch", "fetch"] and not backups,
-                  "A bad checksum must stop before backup or installation")
+            expected_events = (["deps_plan"] if missing_tor else []) + ["fetch_key"]
+            check(result.returncode != 0 and events == expected_events and not backups,
+                  "An untrusted signing key must stop before backup or installation")
         elif upgrade_dependency:
             check(result.returncode != 0 and events == ["deps_plan"] and not backups,
                   "A dependency upgrade must stop before backup or installation")
         else:
-            expected_events = (["deps_plan"] if missing_tor else []) + ["fetch", "fetch", "checksum_ok"] + (
+            expected_events = (["deps_plan"] if missing_tor else []) + ["fetch_key", "signed_catalog", "signed_fetch"] + (
                 ["deps_install"] if missing_tor else []) + ["pkg_add"]
             check(result.returncode == 0 and events == expected_events,
                   f"Verified installation did not finish: {result.stderr}")
@@ -161,8 +170,9 @@ def main():
           "The package update or installer compatibility matrix is missing")
     digest = hashlib.sha256(INSTALLER.read_bytes()).hexdigest()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
-    check(f"sha256 -c {digest} /tmp/blankvpn-install-{VERSION}.sh" in readme,
-          "README does not pin the current installer digest")
+    check("verifies the signed FreeBSD package catalog" in readme and
+          "signing_key_sha256=" in SCRIPT,
+          "The installer or README does not describe the pinned signing key")
     subprocess.run(["sh", "-n", str(INSTALLER)], check=True)
     for series in PACKAGE_BUILD["PLATFORMS"]:
         for arch in ("amd64", "aarch64"):
@@ -194,10 +204,9 @@ def main():
         else:
             notes = install_instructions(release, "BlankNetworks/OPNSenseBlankVPN")
             check(f"sha256 -c {digest} /tmp/blankvpn-install-{VERSION}.sh" in notes and
-                  all(f"pkg add -f ./{PACKAGE_BUILD['package_filename'](arch, series)}" in notes
-                      for series in PACKAGE_BUILD["PLATFORMS"] for arch in ("amd64", "aarch64")),
-                  "Release notes must contain the verified SSH and manual package install paths")
-    print("SSH installer verified six series/architecture targets, backup, checksum rejection, and release instructions.")
+                  "signed Blank Networks FreeBSD repository" in notes,
+                  "Release notes must describe the signed first-install path")
+    print("SSH installer verified six series/architecture targets, backup, key rejection, and signed repository installation.")
 
 
 if __name__ == "__main__":

@@ -166,6 +166,8 @@ class ServiceController extends ApiControllerBase
             $networkBypassSources = Policy::networkBypassSources($routing, $assignments, $diagnostics);
             $tailnet = $settings['tailscaleInstalled'] ? $diagnostics->tailnetStatus() : [];
             $settings['dashboardMagicDns'] = Resolver::magicDnsFromStatus($tailnet);
+            $settings['dashboardMagicDnsAllowed'] = Resolver::dashboardHostnameAllowed(
+                Config::getInstance()->object(), $settings['dashboardMagicDns']);
             $settings['tailscaleSetup'] = $diagnostics->nativeTailnetSetup($tailnet);
             $discovery['tailnetDevices'] = Diagnostics::tailnetPeers($tailnet);
             $discovery['tailnetStatusAvailable'] = ($tailnet['BackendState'] ?? '') === 'Running'
@@ -541,6 +543,26 @@ class ServiceController extends ApiControllerBase
             $systemUser = self::nativeWritesAvailable() ? $this->accountUser() : null;
             return self::updateAccess($systemUser, new ACL());
         });
+    }
+
+    public function allowDashboardHostnameAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $hostname = Resolver::magicDnsName();
+            if ($hostname === '') {
+                throw new \DomainException('Connect Tailscale with MagicDNS before allowing its dashboard hostname.');
+            }
+            $config = Config::getInstance();
+            $config->lock();
+            try {
+                if (Resolver::allowDashboardHostname($config->object(), $hostname)) {
+                    $config->save(['description' => 'Allow the Blank VPN & Proxy Tailscale dashboard hostname']);
+                }
+            } finally {
+                $config->unlock();
+            }
+            return ['hostname' => $hostname];
+        }), true, true);
     }
 
     private static function updateAccess(?string $systemUser, ACL $acl): array
@@ -1578,6 +1600,15 @@ class ServiceController extends ApiControllerBase
     {
         return $this->respond(fn () => Operations::exclusive(function () {
             ProxyCatalog::renameNode($this->input('id', 64), $this->input('name', 256));
+            return [];
+        }), true, true);
+    }
+
+    public function setProxyDnsModeAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            ProxyCatalog::setDnsMode($this->input('id', 64), $this->input('mode', 16));
+            ProxyRuntime::reconcile(new BlankVpn());
             return [];
         }), true, true);
     }
@@ -3313,6 +3344,7 @@ class ServiceController extends ApiControllerBase
                 (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
             $node['provider'] = 'urnetwork';
+            $node['dnsMode'] = $this->input('dnsMode', 16) ?: 'auto';
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
         }), true, true, true);
@@ -3328,6 +3360,7 @@ class ServiceController extends ApiControllerBase
                 (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
             $node['provider'] = 'urnetwork';
+            $node['dnsMode'] = $this->input('dnsMode', 16) ?: 'auto';
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
         }), true, true, true);

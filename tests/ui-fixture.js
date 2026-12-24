@@ -442,6 +442,12 @@ window.jQuery.ajax = async (request) => {
     if (action === 'renameProxyNode') {
         reply.proxyCatalog.nodes.find(x => x.id === data.id).name = data.name;
     }
+    if (action === 'setProxyDnsMode') {
+        reply.proxyCatalog.nodes.find(x => x.id === data.id).dnsMode = data.mode;
+    }
+    if (action === 'allowDashboardHostname') {
+        reply.dashboard.settings.dashboardMagicDnsAllowed = true;
+    }
     if (action === 'saveService') {
         if (holdServiceSave) {
             await new Promise(resolve => { holdServiceSave.resume = resolve; });
@@ -1565,6 +1571,15 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('proxy-list').rows[0].cells[2].textContent.includes('Example proxy') &&
         bv('proxy-list').rows[0].cells[2].textContent.includes('192.0.2.9:1080'),
         'Renaming must change only the display name and retain original server identity, endpoint, transport, sources, and options.');
+    bv('proxy-list').querySelector('.bv-proxy-dns-button').click();
+    const dnsChoice = bv('proxy-list').querySelector('.bv-proxy-dns-mode');
+    assert(!dnsChoice.hidden && dnsChoice.value === 'auto', 'Proxy DNS must start in Automatic mode.');
+    dnsChoice.value = 'alibaba';
+    dnsChoice.dispatchEvent(new Event('change', {bubbles:true}));
+    await wait();
+    assert(requests.some(x => x.action === 'setProxyDnsMode' && x.data.id === 'proxy-1' &&
+        x.data.mode === 'alibaba') && reply.proxyCatalog.nodes[0].dnsMode === 'alibaba',
+        'Alibaba DNS must be a manual per-proxy choice.');
     assert(bv('subscription-list').textContent.includes('Test feed'), 'proxy subscription not displayed');
     assert(bv('subscription-list').textContent.includes('2.0 KiB used / 1.0 MiB'), 'subscription quota not displayed');
     assert(bv('subscription-auto').checked, 'auto-refresh should default on for new subscriptions');
@@ -1693,6 +1708,11 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(!bv('tailscale-page').hidden && bv('tailscale-status').textContent.includes('Exit node advertised') &&
         !bv('tailscale-status').textContent.includes('100.101.102.103') &&
         !bv('native-tailscale').hidden, 'Tailscale page or native status missing');
+    assert(!bv('tailnet-allow-hostname').hidden, 'MagicDNS hostname must require an explicit action.');
+    bv('tailnet-allow-hostname').click();
+    await wait();
+    assert(requests.some(x => x.action === 'allowDashboardHostname') &&
+        bv('tailnet-allow-hostname').hidden, 'MagicDNS hostname permission did not save.');
     assert(bv('tailnet-address-link').hostname === '100.101.102.103' &&
         bv('tailnet-magic-link').hostname === 'opnsense.tailnet.ts.net' &&
         !bv('tailnet-address-row').hidden &&

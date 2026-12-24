@@ -117,6 +117,7 @@ final class ProxyCatalog
             $public['host'] = 'Private endpoint';
             $public['serverName'] = 'URnetwork hosted proxy';
         }
+        $public['dnsMode'] = self::dnsMode($node);
         if (self::isManagedVpn($node)) {
             $public += array_intersect_key($node, array_flip(['provider', 'providerLocation', 'providerServer']));
         }
@@ -355,6 +356,24 @@ final class ProxyCatalog
         $data['nodes'][$id]['serverName'] = self::originalServerName($data['nodes'][$id]);
         $data['nodes'][$id]['name'] = self::serverName($name);
         $data['nodes'][$id]['customName'] = true;
+        self::save($data);
+    }
+
+    public static function dnsMode(array $node): string
+    {
+        return in_array($node['dnsMode'] ?? '', ['auto', 'alibaba'], true) ? $node['dnsMode'] : 'auto';
+    }
+
+    public static function setDnsMode(string $id, string $mode): void
+    {
+        if (!in_array($mode, ['auto', 'alibaba'], true)) {
+            throw new DomainException('Choose Automatic or Alibaba DNS.');
+        }
+        $data = self::read();
+        if (!isset($data['nodes'][$id]) || self::isManagedTor($data['nodes'][$id])) {
+            throw new DomainException('Choose a saved proxy server.');
+        }
+        $data['nodes'][$id]['dnsMode'] = $mode;
         self::save($data);
     }
 
@@ -642,6 +661,7 @@ final class ProxyCatalog
             if (!empty($existing['disabled'])) {
                 $node['disabled'] = true;
             }
+            $node['dnsMode'] = self::dnsMode(isset($node['dnsMode']) ? $node : $existing);
             $node['sources'] = array_values(array_unique([...($existing['sources'] ?? []), $source]));
             $data['nodes'][$id] = $node;
         }

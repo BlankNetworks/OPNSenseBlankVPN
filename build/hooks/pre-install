@@ -17,6 +17,28 @@ if [ "$machine" != "$expected_arch" ]; then
     exit 1
 fi
 
+# Proxy workers read root-owned configurations through this private group.
+if ! pw groupshow _blankvpn >/dev/null 2>&1; then
+    pw groupadd _blankvpn
+fi
+if ! pw usershow _blankvpn >/dev/null 2>&1; then
+    pw useradd _blankvpn -g _blankvpn -d /nonexistent -s /usr/sbin/nologin \
+        -c 'Blank VPN proxy worker'
+fi
+[ "$(id -u _blankvpn)" -ne 0 ] && [ "$(id -g _blankvpn)" = "$(pw groupshow _blankvpn | cut -d: -f3)" ] || {
+    echo 'The Blank VPN proxy worker account is unsafe.' >&2
+    exit 1
+}
+case "$(pw usershow _blankvpn)" in
+    *:/nonexistent:/usr/sbin/nologin) ;;
+    *) echo 'The Blank VPN proxy worker account has unexpected login settings.' >&2; exit 1 ;;
+esac
+members=$(pw groupshow _blankvpn | cut -d: -f4)
+[ -z "$members" ] || [ "$members" = _blankvpn ] || {
+    echo 'The Blank VPN proxy worker group has other members.' >&2
+    exit 1
+}
+
 version_tool=/usr/local/sbin/opnsense-version
 if [ ! -x "$version_tool" ] || [ "$("$version_tool" -n)" != opnsense ] ||
     [ "$("$version_tool" -a)" != "$expected_series" ] ||

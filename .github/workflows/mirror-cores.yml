@@ -8,6 +8,7 @@ on:
       - "build/mirror_core_assets.py"
       - "src/opnsense/scripts/OPNsense/BlankVpn/install_proxy_cores.py"
       - "src/share/blankvpn/core-catalog*.json"
+      - "build/repo.pub"
 
 permissions:
   contents: read
@@ -30,3 +31,33 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           CORE_ARCH: ${{ matrix.arch }}
         run: python3 build/mirror_core_assets.py --arch "$CORE_ARCH"
+      - name: Sign and publish the approved catalog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          CORE_ARCH: ${{ matrix.arch }}
+          BLANKVPN_REPO_SIGNING_KEY: ${{ secrets.BLANKVPN_REPO_SIGNING_KEY }}
+        run: |
+          set -eu
+          set +x
+          umask 077
+          test -n "$BLANKVPN_REPO_SIGNING_KEY"
+          work=$(mktemp -d)
+          trap 'rm -rf "$work"' EXIT
+          printf '%s\n' "$BLANKVPN_REPO_SIGNING_KEY" > "$work/signing.key"
+          unset BLANKVPN_REPO_SIGNING_KEY
+          openssl pkey -in "$work/signing.key" -pubout -out "$work/repo.pub"
+          cmp build/repo.pub "$work/repo.pub"
+          catalog="src/share/blankvpn/core-catalog.json"
+          [ "$CORE_ARCH" = aarch64 ] && catalog="src/share/blankvpn/core-catalog-aarch64.json"
+          cp "$catalog" "$work/$(basename "$catalog")"
+          openssl dgst -sha256 -sign "$work/signing.key" -out "$work/catalog.sig" "$catalog"
+          openssl base64 -A -in "$work/catalog.sig" -out "$work/$(basename "$catalog").sig"
+          openssl dgst -sha256 -verify build/repo.pub -signature "$work/catalog.sig" "$catalog"
+          rm "$work/signing.key"
+          tag="core-catalog-$CORE_ARCH"
+          if ! gh release view "$tag" >/dev/null 2>&1; then
+            gh release create "$tag" --title "Approved proxy core catalog ($CORE_ARCH)" \
+              --notes "Signed catalog for Blank VPN & Proxy core updates." --latest=false
+          fi
+          gh release upload "$tag" "$work/$(basename "$catalog")" \
+            "$work/$(basename "$catalog").sig" --clobber

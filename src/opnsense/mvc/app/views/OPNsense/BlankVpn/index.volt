@@ -136,6 +136,7 @@
                     <h4>URnetwork router setup</h4>
                     <p>Save your API key, choose a location and connection, then add it to VPN Servers or Proxies. Hosted connections share your account's limit. URnetwork's free app VPN is separate from hosted WireGuard.</p>
                     <p class="text-muted">The router uses URnetwork's hosted WireGuard, HTTPS, or SOCKS5 connection. These do not include the native app's post-quantum encryption. Keep downloaded configurations and proxy URLs private.</p>
+                    <p class="text-muted">Blank VPN &amp; Proxy is an independent project. URnetwork did not make or support this integration.</p>
                     <section class="bv-panel" id="bv-urnetwork-proxy">
                         <h4>Account and connections</h4>
                         <p id="bv-ur-status" role="status">Checking saved URnetwork key…</p>
@@ -150,7 +151,7 @@
                             <button id="bv-ur-refresh" type="button" class="btn btn-link bv-ur-refresh">Refresh connections</button>
                             <p id="bv-ur-capability" class="text-muted">Loading account connections…</p>
                             <div class="bv-actions"><button id="bv-ur-create-vpn" type="button" class="btn btn-primary">Add to VPN Servers</button><button id="bv-ur-create-proxy" type="button" class="btn btn-primary">Add to Proxies</button></div>
-                            <div id="bv-ur-proxy-choice" hidden><div class="bv-fields"><label>Proxy type <select id="bv-ur-protocol" class="form-control"><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label></div><button id="bv-ur-import" type="button" class="btn btn-primary">Save proxy</button></div>
+                            <div id="bv-ur-proxy-choice" hidden><div class="bv-fields"><label>Proxy type <select id="bv-ur-protocol" class="form-control"><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label><label>Client DNS <select id="bv-ur-dns-mode" class="form-control"><option value="auto">Automatic (Quad9 and Google)</option><option value="alibaba">Alibaba (China)</option></select></label></div><button id="bv-ur-import" type="button" class="btn btn-primary">Save proxy</button></div>
                             <p class="text-muted">Best Available chooses a nearby provider. Hosted connections use Strong Anonymization. WireGuard and proxy connections do not include the native app's post-quantum encryption.</p>
                         </div>
                         <div id="bv-ur-connection-preview" hidden>
@@ -651,6 +652,7 @@
             <p id="bv-tailscale-status" class="text-muted" role="status"></p>
             <p id="bv-tailnet-address-row" hidden>Dashboard: <a id="bv-tailnet-address-link"></a></p>
             <p id="bv-tailnet-magic-row" hidden>MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
+            <div class="bv-actions" data-manage-only><button id="bv-tailnet-allow-hostname" type="button" class="btn btn-default" hidden>Allow MagicDNS name in WebGUI</button></div>
             <div class="bv-actions">
                 <a id="bv-native-tailscale" class="btn btn-default" href="/ui/tailscale/settings" hidden>Open OPNsense Tailscale settings</a>
             </div>

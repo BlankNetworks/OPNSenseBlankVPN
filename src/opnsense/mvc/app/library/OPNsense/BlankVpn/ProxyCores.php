@@ -15,6 +15,8 @@ final class ProxyCores
     private const REPO = 'BlankNetworks/OPNSenseBlankVPN';
     private const RESERVE = 128 * 1024 * 1024;
     private const MAX_CATALOG = 32768;
+    private const MAX_SIGNATURE = 1024;
+    private const PUBLIC_KEY = '/usr/local/share/blankvpn/repo.pub';
     private const MODE_FILE = '/usr/local/share/blankvpn/core-mode';
     private const SYSTEM_PACKAGES = [
         'mihomo' => 'mihomo', 'tun2socks' => 'tun2socks', 'xray' => 'xray-core', 'sing-box' => 'sing-box'
@@ -68,7 +70,50 @@ final class ProxyCores
 
     private static function directory(): string
     {
-        return Policy::STATE_DIR . '/cores' . self::architectureSuffix();
+        return '/usr/local/libexec/blankvpn/updates' . self::architectureSuffix();
+    }
+
+    private static function prepareDirectory(): string
+    {
+        $directory = self::directory();
+        if ((!is_dir($directory) && !mkdir($directory, 0750)) || is_link($directory) ||
+            fileowner($directory) !== 0 || (fileperms($directory) & 0007) !== 0) {
+            throw new RuntimeException('The core storage directory is unavailable.');
+        }
+        Resolver::command(['/usr/sbin/chown', 'root:_blankvpn', $directory]);
+        Resolver::command(['/bin/chmod', '0750', $directory]);
+        return $directory;
+    }
+
+    public static function migrateLegacy(): void
+    {
+        if (self::usesSystemPackages()) {
+            return;
+        }
+        $legacy = Policy::STATE_DIR . '/cores' . self::architectureSuffix();
+        if (!is_dir($legacy) || is_link($legacy) || fileowner($legacy) !== 0 ||
+            (fileperms($legacy) & 0077) !== 0) {
+            return;
+        }
+        $directory = self::prepareDirectory();
+        foreach (self::state()['cores'] ?? [] as $core => $selection) {
+            if (!isset(self::BASE[$core]) || !is_array($selection)) {
+                continue;
+            }
+            foreach (['active', 'previous'] as $which) {
+                $digest = $selection[$which]['sha256'] ?? '';
+                if (!is_string($digest) || !self::digest($digest)) {
+                    continue;
+                }
+                $source = $legacy . '/' . $core . '-' . $digest;
+                $target = $directory . '/' . $core . '-' . $digest;
+                if (is_file($source) && !is_link($source) && fileowner($source) === 0 &&
+                    !is_file($target) && copy($source, $target)) {
+                    Resolver::command(['/usr/sbin/chown', 'root:_blankvpn', $target]);
+                    Resolver::command(['/bin/chmod', '0550', $target]);
+                }
+            }
+        }
     }
 
     private static function stateFile(): string
@@ -79,6 +124,15 @@ final class ProxyCores
     private static function catalogFile(): string
     {
         return 'core-catalog' . self::architectureSuffix() . '.json';
+    }
+
+    public static function verifyCatalog(string $catalog, string $encodedSignature, ?string $keyFile = null): bool
+    {
+        $signature = base64_decode(trim($encodedSignature), true);
+        $key = @file_get_contents($keyFile ?? self::PUBLIC_KEY);
+        return strlen($catalog) <= self::MAX_CATALOG && strlen($encodedSignature) <= self::MAX_SIGNATURE &&
+            $signature !== false && is_string($key) &&
+            openssl_verify($catalog, $signature, $key, OPENSSL_ALGO_SHA256) === 1;
     }
 
     public static function releaseUrl(string $core, array $row, ?string $arch = null): string
@@ -131,47 +185,74 @@ final class ProxyCores
         $cache = Policy::STATE_DIR . '/' . $filename;
         $bundled = (string)file_get_contents('/usr/local/share/blankvpn/' . $filename, false, null, 0, self::MAX_CATALOG + 1);
         $bundledCatalog = self::parseCatalog($bundled);
-        if (!is_file($cache)) {
-            return $bundledCatalog;
+        $signatureFile = $cache . '.sig';
+        if (!is_file($cache) || !is_file($signatureFile)) {
+            return [];
         }
         try {
             $cached = (string)file_get_contents($cache, false, null, 0, self::MAX_CATALOG + 1);
+            $signature = (string)file_get_contents($signatureFile, false, null, 0, self::MAX_SIGNATURE + 1);
+            if (!self::verifyCatalog($cached, $signature)) {
+                throw new DomainException('The cached core catalog signature is invalid.');
+            }
             $cachedCatalog = self::parseCatalog($cached);
-            foreach ($cachedCatalog as $row) {
+            foreach ($cachedCatalog as $core => $row) {
                 if (($row['source'] ?? '') !== 'blanknetworks') {
-                    Policy::writeState($filename, $bundled);
-                    return $bundledCatalog;
+                    return [];
+                }
+                if (isset($bundledCatalog[$core]) &&
+                    version_compare($row['version'], $bundledCatalog[$core]['version'], '<')) {
+                    return [];
                 }
             }
             return $cachedCatalog;
         } catch (DomainException) {
-            Policy::writeState($filename, $bundled);
-            return $bundledCatalog;
+            return [];
         }
     }
 
-    public static function refresh(): void
+    private static function downloadCatalogAsset(string $filename, int $limit): string
     {
-        self::requireBlankReleaseMode();
-        $url = 'https://raw.githubusercontent.com/' . self::REPO . '/main/src/share/blankvpn/' . self::catalogFile();
+        $url = 'https://github.com/' . self::REPO . '/releases/download/core-catalog-' .
+            self::architecture() . '/' . $filename;
         $curl = curl_init($url);
+        if ($curl === false) {
+            throw new DomainException('The signed core catalog could not be downloaded.');
+        }
         $body = '';
         curl_setopt_array($curl, [
-            CURLOPT_PROTOCOLS_STR => 'HTTPS', CURLOPT_FOLLOWLOCATION => false, CURLOPT_PROXY => '',
-            CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2,
-            CURLOPT_CONNECTTIMEOUT => 4, CURLOPT_TIMEOUT => 10, CURLOPT_USERAGENT => 'BlankVPN core updates',
-            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
-                if (strlen($body) + strlen($chunk) > self::MAX_CATALOG) {
+            CURLOPT_PROTOCOLS_STR => 'HTTPS', CURLOPT_FOLLOWLOCATION => true, CURLOPT_MAXREDIRS => 2,
+            CURLOPT_PROXY => '', CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
+            CURLOPT_SSLVERSION => CURL_SSLVERSION_TLSv1_2, CURLOPT_CONNECTTIMEOUT => 4,
+            CURLOPT_TIMEOUT => 10, CURLOPT_USERAGENT => 'BlankVPN core updates',
+            CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body, $limit): int {
+                if (strlen($body) + strlen($chunk) > $limit) {
                     return 0;
                 }
                 $body .= $chunk;
                 return strlen($chunk);
             }
         ]);
-        if (curl_exec($curl) !== true || curl_getinfo($curl, CURLINFO_RESPONSE_CODE) !== 200) {
-            throw new DomainException('The approved core catalog could not be downloaded.');
+        try {
+            if (curl_exec($curl) !== true || curl_getinfo($curl, CURLINFO_RESPONSE_CODE) !== 200) {
+                throw new DomainException('The signed core catalog could not be downloaded.');
+            }
+        } finally {
+            curl_close($curl);
+        }
+        return $body;
+    }
+
+    public static function refresh(): void
+    {
+        self::requireBlankReleaseMode();
+        $body = self::downloadCatalogAsset(self::catalogFile(), self::MAX_CATALOG);
+        $signature = self::downloadCatalogAsset(self::catalogFile() . '.sig', self::MAX_SIGNATURE);
+        if (!self::verifyCatalog($body, $signature)) {
+            throw new DomainException('The core catalog signature did not match the installed signing key.');
         }
         self::parseCatalog($body);
+        Policy::writeState(self::catalogFile() . '.sig', $signature);
         Policy::writeState(self::catalogFile(), $body);
     }
 
@@ -330,6 +411,11 @@ final class ProxyCores
         if (!isset(self::BASE[$core]) || !self::version($version) || !self::digest($sha256) || !is_file($archive)) {
             throw new DomainException('Provide a supported core, numeric version, local file and its SHA-256.');
         }
+        $approved = self::catalog()[$core] ?? null;
+        if ($approved === null || $approved['version'] !== $version ||
+            !hash_equals($approved['sha256'], $sha256)) {
+            throw new DomainException('The local archive must match the signed approved core catalog.');
+        }
         self::stage($core, ['version' => $version, 'sha256' => $sha256, 'source' => 'local'], $archive);
     }
 
@@ -345,11 +431,7 @@ final class ProxyCores
             return;
         }
         Policy::stateDirectory();
-        $directory = self::directory();
-        if ((!is_dir($directory) && !mkdir($directory, 0700)) ||
-            is_link($directory) || fileowner($directory) !== 0 || (fileperms($directory) & 0077) !== 0) {
-            throw new RuntimeException('The core storage directory is unavailable.');
-        }
+        $directory = self::prepareDirectory();
         if (disk_free_space($directory) <= self::RESERVE) {
             throw new DomainException('Free space on the OPNsense state filesystem before updating cores.');
         }
@@ -370,10 +452,14 @@ final class ProxyCores
             if (disk_free_space($directory) <= self::RESERVE) {
                 throw new DomainException('The core would leave too little space for Blank VPN & Proxy settings and router state.');
             }
+            Resolver::command(['/usr/sbin/chown', 'root:_blankvpn', $temporary]);
+            Resolver::command(['/bin/chmod', '0550', $temporary]);
             self::validate($core, $entry['version'], $temporary);
             if (!rename($temporary, $destination)) {
                 throw new RuntimeException('The core could not be saved.');
             }
+            Resolver::command(['/usr/sbin/chown', 'root:_blankvpn', $destination]);
+            Resolver::command(['/bin/chmod', '0550', $destination]);
             self::activate($core, $entry, $original, $state);
         } finally {
             if (is_file($temporary)) {
@@ -388,7 +474,7 @@ final class ProxyCores
         $command = ['/usr/bin/timeout', '12', $path];
         $versionArg = in_array($core, ['xray', 'sing-box'], true) ? 'version' : ($core === 'mihomo' ? '-v' : '--version');
         try {
-            $output = Resolver::command([...$command, $versionArg]);
+            $output = self::workerCommand([...$command, $versionArg]);
             if (stripos($output, $core) === false || !preg_match(
                 '/(?<![0-9.])' . preg_quote($version, '/') . '(?![0-9.])/D', $output
             )) {
@@ -405,17 +491,17 @@ final class ProxyCores
                     throw new RuntimeException('Missing proxy node.');
                 }
                 $config = ProxyRuntime::configuration($route, $nodes[$route['node']]);
-                $file = Policy::writeState('core-validation.json', json_encode(
+                $file = self::validationFile(json_encode(
                     $core === 'mihomo' ? $config['mihomo'] : $config['adapter'],
                     JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES
                 ));
                 try {
                     $arguments = match ($core) {
-                        'mihomo' => ['-t', '-d', self::directory(), '-f', $file],
+                        'mihomo' => ['-t', '-d', dirname($file) . '/cache', '-f', $file],
                         'xray' => ['run', '-test', '-config', $file],
                         'sing-box' => ['check', '-c', $file]
                     };
-                    Resolver::command([...$command, ...$arguments]);
+                    self::workerCommand([...$command, ...$arguments]);
                 } finally {
                     unlink($file);
                 }
@@ -423,6 +509,48 @@ final class ProxyCores
         } catch (RuntimeException) {
             throw new DomainException('The core did not report the expected version or rejected a saved proxy exit.');
         }
+    }
+
+    private static function workerCommand(array $command): string
+    {
+        return Resolver::command(['/usr/sbin/chroot', '-u', '_blankvpn', '-g', '_blankvpn', '/', ...$command]);
+    }
+
+    private static function validationFile(string $contents): string
+    {
+        $base = '/var/run/blankvpn';
+        if (!is_dir($base) && !mkdir($base, 0711)) {
+            throw new RuntimeException('The proxy validation directory is unavailable.');
+        }
+        if (is_link($base) || fileowner($base) !== 0 || (fileperms($base) & 0022) !== 0) {
+            throw new RuntimeException('The proxy validation directory is unsafe.');
+        }
+        Resolver::command(['/bin/chmod', '0711', $base]);
+        $directory = $base . '/validation';
+        if (!is_dir($directory) && !mkdir($directory, 0750)) {
+            throw new RuntimeException('The proxy validation directory is unavailable.');
+        }
+        if (is_link($directory) || fileowner($directory) !== 0) {
+            throw new RuntimeException('The proxy validation directory is unsafe.');
+        }
+        Resolver::command(['/usr/sbin/chown', 'root:_blankvpn', $directory]);
+        Resolver::command(['/bin/chmod', '0750', $directory]);
+        $cache = $directory . '/cache';
+        if (!is_dir($cache) && !mkdir($cache, 0700)) {
+            throw new RuntimeException('The proxy validation cache is unavailable.');
+        }
+        if (is_link($cache)) {
+            throw new RuntimeException('The proxy validation cache is unsafe.');
+        }
+        Resolver::command(['/usr/sbin/chown', '_blankvpn:_blankvpn', $cache]);
+        Resolver::command(['/bin/chmod', '0700', $cache]);
+        $file = $directory . '/core-validation.json';
+        if (file_put_contents($file, $contents) !== strlen($contents)) {
+            throw new RuntimeException('The core validation config could not be written.');
+        }
+        Resolver::command(['/usr/sbin/chown', 'root:_blankvpn', $file]);
+        Resolver::command(['/bin/chmod', '0640', $file]);
+        return $file;
     }
 
     public static function rollback(string $core): void

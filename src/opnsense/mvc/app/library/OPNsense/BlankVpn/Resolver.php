@@ -809,6 +809,16 @@ final class Resolver
         return true;
     }
 
+    public static function dashboardHostnameAllowed(\SimpleXMLElement $config, string $hostname): bool
+    {
+        if ($hostname === '') {
+            return false;
+        }
+        $names = preg_split('/\s+/', strtolower(trim((string)$config->system->webgui->althostnames)),
+            -1, PREG_SPLIT_NO_EMPTY);
+        return in_array(strtolower($hostname), $names, true);
+    }
+
     private static function checkNativeDns(string $hostname): void
     {
         $socket = @stream_socket_client('udp://127.0.0.1:53', $errno, $error, 1);

@@ -23,7 +23,7 @@ def install_instructions(directory, repository):
         "",
         f"If your Blank VPN & Proxy dashboard already has **System Settings → Package updates**, "
         f"[update from the WebGUI](https://github.com/{repository}/blob/v{VERSION}/README.md#update-from-the-webgui). "
-        "The standalone packages below are also available for first installs and manual upgrades.",
+        "The signed Blank Networks FreeBSD repository supplies the package for first installs and manual upgrades.",
         "",
         "Use an OPNsense root shell over SSH or select **8) Shell** on the console.",
         "Confirm `opnsense-version -n` reports `opnsense`. The supported series are 25.7, 26.1, and 26.7. "
@@ -39,10 +39,10 @@ def install_instructions(directory, repository):
         f"ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/{repository}/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'",
         "```",
         "",
-        "The helper selects the matching architecture and verifies the selected release's published installer digest.",
+        "The helper selects the matching architecture and verifies the signed package catalog and package digest against its pinned public key.",
         "",
         "For a version-pinned install, replace `root@ROUTER` with your existing SSH target. "
-        "The command checks the installer digest, detects the router's package ABI, verifies the package checksum, "
+        "The command checks the installer digest, detects the router's package ABI, verifies the signed package catalog, "
         "saves a protected configuration backup, and installs the matching package.",
         "",
         "```sh",
@@ -50,10 +50,9 @@ def install_instructions(directory, repository):
         f"sha256 -c {installer_digest} /tmp/{installer_name} && sh /tmp/{installer_name}'",
         "```",
         "",
-        "The architecture-specific package and checksum commands remain below for manual installation. "
-        "Those `pkg add` commands require the matching series dependencies to be installed already. "
-        "Use the simple SSH installer on a fresh router; it resolves missing "
-        "packages from OPNsense and stops if that would upgrade existing router packages.",
+        "Use the SSH installer on a fresh router. It resolves missing packages from OPNsense and stops "
+        "if that would upgrade existing router packages. Direct `pkg add` of the release assets does not "
+        "authenticate the publisher and is not the supported installation path.",
         "",
     ]
     for series in PLATFORMS:
@@ -71,34 +70,7 @@ def install_instructions(directory, repository):
                 "",
                 f"Router ABI `{abi(arch, series)}`. Required packages: "
                 + ", ".join(name for name in dependencies(series) if name != "opnsense") + ".",
-                f"Download the [package]({url}) and its [SHA-256 file]({url}.sha256).",
-                "",
-                "**Install downloaded files**",
-                "",
-                "From your computer, open a terminal in the folder containing both files. Replace "
-                "`USER@ROUTER` with your existing OPNsense SSH user and an address reachable from your computer, "
-                "such as its LAN or Tailscale address.",
-                "",
-                "```sh",
-                f"scp {package} {checksum} USER@ROUTER:/tmp/",
-                "```",
-                "",
-                "On the router, run each line as root.",
-                "",
-                "```sh",
-                f"cd /tmp && sha256sum -c {checksum} && pkg add -f ./{package}",
-                f"pkg info {NAME}",
-                "```",
-                "",
-                "**Download and install on the router**",
-                "",
-                "Run each line as root. Continue after each line succeeds.",
-                "",
-                "```sh",
-                f"fetch -o /tmp/{package} {url}",
-                f"sha256 -c {digest} /tmp/{package} && pkg add -f /tmp/{package}",
-                f"pkg info {NAME}",
-                "```",
+                f"[Package for inspection]({url}) · [SHA-256 file]({url}.sha256). Install through the signed repository using the SSH command above.",
                 "",
             ])
     commands.extend([

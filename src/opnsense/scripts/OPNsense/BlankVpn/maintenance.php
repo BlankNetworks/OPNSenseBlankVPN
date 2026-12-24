@@ -106,6 +106,7 @@ try {
                 }
                 YouTubeRules::installBundled();
                 NetflixRules::installBundled();
+                ProxyCores::migrateLegacy();
                 TorService::reconcileAccess();
                 TorService::reconcileExitCountry();
                 Operations::change(static function (BlankVpn $model): array {
@@ -123,18 +124,6 @@ try {
                     SmartRouting::snapshotLearned(Policy::effectiveRouting($model), SmartRouting::services($model));
                 } catch (Throwable) {
                     syslog(LOG_WARNING, 'Blank VPN could not preserve learned destinations before upgrade.');
-                }
-                $hostname = Resolver::magicDnsName();
-                if ($hostname !== '') {
-                    $config = \OPNsense\Core\Config::getInstance();
-                    $config->lock();
-                    try {
-                        if (Resolver::allowDashboardHostname($config->object(), $hostname)) {
-                            $config->save(['description' => 'Allow the Blank VPN & Proxy Tailscale dashboard hostname']);
-                        }
-                    } finally {
-                        $config->unlock();
-                    }
                 }
                 $tunnels = Policy::profiles($model) + NativeVpn::routes($model);
                 $health = Firewall::health();
