@@ -139,6 +139,18 @@ assertProxy(count($largeImport['nodes']) === 1201 && $largeImport['skipped'] ===
 $structuredSocks = proxyNode('{"proxies":[{"name":"Clash SOCKS","type":"socks","server":"192.0.2.8","port":1080}]}');
 assertProxy($structuredSocks['protocol'] === 'socks5' && $structuredSocks['config']['type'] === 'socks5',
     'A Clash SOCKS alias must import and display as SOCKS5.');
+$providedDns = proxyNode(json_encode(['dns' => ['default-nameserver' => ['4.4.4.4'],
+    'nameserver' => ['223.5.5.5', 'https://dns.example/dns-query#provider', 'system', '223.5.5.5']],
+    'proxies' => [['name' => 'DNS source', 'type' => 'socks5', 'server' => '192.0.2.8', 'port' => 1080]]],
+    JSON_THROW_ON_ERROR));
+assertProxy(($providedDns['autoDns'] ?? []) === ['tcp://223.5.5.5', 'https://dns.example/dns-query'] &&
+    ProxyCatalog::autoDns($providedDns) === $providedDns['autoDns'],
+    'Automatic client DNS inherits only supported subscription nameservers, without its bootstrap DNS or proxy label.');
+assertProxy(ProxyCatalog::autoDns(['config' => ['dns' => ['10.0.0.53']]]) === ['tcp://10.0.0.53'],
+    'Automatic client DNS accepts a provider-supplied IPv4 DNS server through the proxy.');
+assertProxy(ProxyImport::dnsResolvers(['http://bad.example/dns-query', 'https://user:secret@bad.example/dns-query',
+    'udp://1.1.1.1', 'https://dns.example/dns-query?token=secret']) === [],
+    'An automatic resolver must not use unsupported transports or credentials.');
 
 $uuid = 'e823f0a1-0f99-4ed1-aa0d-f5b05ae75e19';
 $ss = 'ss://' . rtrim(strtr(base64_encode('aes-256-gcm:fixture-pass'), '+/', '-_'), '=') . '@192.0.2.2:1234#Example';

@@ -50,7 +50,7 @@
         let serviceOrder = new Intl.Collator(undefined, {sensitivity: 'base', numeric: true});
         const maxDomainBytes = 8388608;
         const bulkVpnPingConcurrency = 6;
-        const bulkProxyPingConcurrency = 4;
+        const bulkProxyPingConcurrency = 2;
         const bulkManagedVpnProxyConcurrency = 2;
         const testDisplays = new WeakMap();
         let mystPollTimer = null;
@@ -2931,6 +2931,10 @@
         function openProxyDns(node) {
             proxyDnsNode = node;
             byId('proxy-dns-name').textContent = node.name;
+            byId('proxy-dns-source').textContent = 'Automatic currently uses ' + ({
+                subscription: 'subscription DNS', proxy: 'DNS supplied by this proxy',
+                fallback: 'Quad9 and Google'}[node.dnsAutoSource] || 'Quad9 and Google') +
+                ' through the selected proxy.';
             byId('proxy-dns-mode').value = node.dnsMode || 'auto';
             byId('proxy-dns-custom').value = node.dnsCustom || '';
             updateProxyDnsCustom();
@@ -3058,6 +3062,10 @@
                     alibaba: 'Alibaba', custom: 'Custom'}[node.dnsMode] || 'Automatic');
                 dnsButton.setAttribute('aria-label', 'Choose client DNS for ' + node.name +
                     ', currently ' + dnsButton.textContent);
+                dnsButton.title = node.dnsMode === 'auto' || !node.dnsMode
+                    ? 'Automatic: ' + ({subscription: 'subscription DNS', proxy: 'proxy DNS',
+                        fallback: 'Quad9 and Google'}[node.dnsAutoSource] || 'Quad9 and Google')
+                    : dnsButton.textContent;
                 dnsButton.addEventListener('click', () => openProxyDns(node));
                 dnsCell.append(dnsButton);
                 const ping = cell(row, '', 'Test result');

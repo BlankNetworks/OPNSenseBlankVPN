@@ -43,6 +43,14 @@ try {
             echo json_encode(SmartRouting::testLearnedAddresses($argv[2] ?? '', $argv[3] ?? ''),
                 JSON_THROW_ON_ERROR), "\n";
             break;
+        case 'proxy_test':
+            $nodeId = $argv[2] ?? '';
+            if (!is_string($nodeId) || preg_match('/^[a-f0-9]{64}$/D', $nodeId) !== 1) {
+                exit(64);
+            }
+            echo json_encode(Operations::readOnly(static fn (): array => ProxyRuntime::testNode($nodeId)),
+                JSON_THROW_ON_ERROR), "\n";
+            break;
         case 'proxies':
             $model = new BlankVpn();
             $activeProxies = array_fill_keys(ProxyRuntime::reconcile($model)['active'], true);

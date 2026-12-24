@@ -1858,13 +1858,15 @@ document.addEventListener('DOMContentLoaded', async () => {
     const proxyOrder = [...bv('proxy-list').rows].map(row => row.cells[1].textContent);
     bv('proxy-ping-all').click();
     await wait();
+    await wait();
     assert(bv('proxy-ping-status').textContent.includes('Tested 4 of 4 servers. 1 passed · 3 failed.') &&
-        peakProxyPingRequests === 4 &&
+        peakProxyPingRequests === 2 &&
         JSON.stringify([...bv('proxy-list').rows].map(row => row.cells[1].textContent)) === JSON.stringify(proxyOrder),
-        'Proxy Test All must test four at once even when a proxy has a saved route.');
+        'Proxy Test All must test two at once even when a proxy has a saved route.');
     bulkProxyErrorId = 'extra-one';
     const beforeIsolatedTest = requests.length;
     bv('proxy-ping-all').click();
+    await wait();
     await wait();
     assert(bv('proxy-ping-status').textContent.includes('Tested 4 of 4 servers.') &&
         bv('proxy-ping-status').textContent.includes('1 unverified') &&
@@ -1896,9 +1898,9 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('proxy-ping-sort').textContent === 'Stop Test & Sort', 'A running sort needs a stop control.');
     bv('proxy-ping-sort').click();
     await wait();
-    assert(bv('proxy-ping-status').textContent.includes('Stopped after 4 of 5') &&
+    assert(bv('proxy-ping-status').textContent.includes('Stopped after 2 of 5') &&
         !requests.some(x => x.action === 'testProxyNode' && x.data.id === 'sort-fifth'),
-        'Stopping proxy Test & Sort must finish four active tests and start no additional tests.');
+        'Stopping proxy Test & Sort must finish two active tests and start no additional tests.');
     reply.proxyCatalog.nodes = reply.proxyCatalog.nodes.filter(node =>
         !['sort-fast', 'sort-third', 'sort-fourth', 'sort-fifth'].includes(node.id));
     reply.dashboard.profiles = reply.dashboard.profiles.filter(profile => profile.id !== 'proxy-route');

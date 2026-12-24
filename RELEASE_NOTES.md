@@ -1,3 +1,9 @@
+## 0.8.193
+
+- Make Test All and an individual Test apply the same client DNS and repeated HTTPS checks. A single successful web request followed by failure is marked unstable. Test two proxy servers concurrently to reduce provider connection pressure.
+- Provide a root-only proxy-test maintenance command for checking the same server path on a router without the WebGUI.
+- In Automatic client DNS, use supported nameservers supplied by the proxy or Clash subscription, including top-level YAML DNS settings. Keep provider DNS on the chosen proxy path, using TCP for a plain IPv4 resolver. Use Quad9 and Google only when no supported resolver was supplied; preserve explicit manual DNS choices across refreshes.
+
 ## 0.8.192
 
 - Keep Proxy Login's Test, Edit, and Remove actions in one compact row at phone and desktop widths. Reduce their padding without changing the DNS selector or routing settings.

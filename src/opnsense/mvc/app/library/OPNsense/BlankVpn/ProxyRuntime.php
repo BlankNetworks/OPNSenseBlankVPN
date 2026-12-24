@@ -30,7 +30,7 @@ final class ProxyRuntime
         return false;
     }
 
-    private const CONFIG_VERSION = 8;
+    private const CONFIG_VERSION = 9;
     private const RETRY_LIMIT = 900;
     private const STATUS_FILE = 'proxy-status.json';
     private const WORKER = '_blankvpn';
@@ -282,8 +282,8 @@ final class ProxyRuntime
                             'google' => ['https://8.8.8.8/dns-query#blankvpn-upstream'],
                             'alibaba' => ['https://223.5.5.5/dns-query#blankvpn-upstream'],
                             'custom' => [ProxyCatalog::dnsCustom((string)($node['dnsCustom'] ?? '')) . '#blankvpn-upstream'],
-                            default => ['https://9.9.9.9/dns-query#blankvpn-upstream',
-                                'https://8.8.8.8/dns-query#blankvpn-upstream']
+                            default => array_map(static fn (string $dns): string => $dns . '#blankvpn-upstream',
+                                ProxyCatalog::autoDns($node))
                         }
                 ]
             ]
@@ -307,6 +307,7 @@ final class ProxyRuntime
         if (($state['configVersion'] ?? 0) !== self::CONFIG_VERSION || $recorded !== $paths ||
             ($state['dnsMode'] ?? 'auto') !== ProxyCatalog::dnsMode($currentNode) ||
             ($state['dnsCustom'] ?? '') !== (string)($currentNode['dnsCustom'] ?? '') ||
+            ($state['autoDns'] ?? []) !== ProxyCatalog::autoDns($currentNode) ||
             ($state['node'] ?? null) !== $route['node'] || ($state['id'] ?? null) !== $route['id'] ||
             self::pid($slot, 'bridge', $state) === null) {
             return false;
@@ -452,19 +453,14 @@ final class ProxyRuntime
                 return ['reachable' => false, 'detail' => 'The assigned proxy tunnel is not running.',
                     'milliseconds' => null];
             }
-            if (!self::clientDnsReady((int)$route['proxyDns'])) {
+            if (!self::testDnsReady((int)$route['proxyDns'])) {
                 return ['reachable' => false, 'detail' => 'The assigned proxy DNS is not responding through the proxy.',
                     'milliseconds' => null];
             }
-            $result = self::testSocks($route['socksPort'], $node, 3000, false);
-            if (!$result['reachable']) {
-                // A newly selected live exit can have a bound SOCKS listener
-                // before its upstream DNS and TLS path is ready.
-                usleep(250000);
-                $result = self::testSocks($route['socksPort'], $node);
-            }
-            if (!$result['reachable']) {
-                syslog(LOG_NOTICE, 'Blank VPN live proxy test (' . $node['core'] . '): ' . $result['detail']);
+            $result = self::testSocksStable($route['socksPort'], $node);
+            if ($result['reachable'] !== true) {
+                syslog(LOG_NOTICE, 'Blank VPN live proxy test (' . substr($id, 0, 12) . ', ' .
+                    $node['core'] . '): ' . $result['detail']);
             }
             return $result;
         }
@@ -478,13 +474,14 @@ final class ProxyRuntime
             self::start($test, $node, true);
             // A loopback listener may bind before its upstream DNS and TLS path is warm.
             // Retry only a failed cold start; successful checks still return immediately.
-            $result = self::testSocks($test['socksPort'], $node, 3000, false);
-            if (!$result['reachable']) {
-                usleep(250000);
-                $result = self::testSocks($test['socksPort'], $node);
+            if (!self::testDnsReady((int)$test['proxyDns'])) {
+                return ['reachable' => false, 'detail' => 'The proxy client DNS is not responding through the proxy.',
+                    'milliseconds' => null];
             }
-            if (!$result['reachable']) {
-                syslog(LOG_NOTICE, 'Blank VPN temporary proxy test (' . $node['core'] . '): ' . $result['detail']);
+            $result = self::testSocksStable($test['socksPort'], $node);
+            if ($result['reachable'] !== true) {
+                syslog(LOG_NOTICE, 'Blank VPN temporary proxy test (' . substr($id, 0, 12) . ', ' .
+                    $node['core'] . '): ' . $result['detail']);
             }
             return $result;
         } catch (DomainException | RuntimeException $error) {
@@ -634,6 +631,34 @@ final class ProxyRuntime
         } finally {
             fclose($socket);
         }
+    }
+
+    private static function testDnsReady(int $port): bool
+    {
+        if (self::clientDnsReady($port)) {
+            return true;
+        }
+        usleep(250000);
+        return self::clientDnsReady($port);
+    }
+
+    private static function testSocksStable(int $port, array $node): array
+    {
+        $first = self::testSocks($port, $node, 3000, false);
+        if (!$first['reachable']) {
+            // A newly bound listener may precede the upstream TLS path.
+            usleep(250000);
+            $first = self::testSocks($port, $node);
+        }
+        if (!$first['reachable']) {
+            return $first;
+        }
+        $repeat = self::testSocks($port, $node, 6000, false);
+        if (!$repeat['reachable']) {
+            return ['reachable' => null, 'detail' => 'Unstable: one HTTPS check passed, but the repeat failed. ' .
+                $repeat['detail'], 'milliseconds' => null];
+        }
+        return $first;
     }
 
     private static function clientDnsResponseOk(string $response, string $id): bool
@@ -854,7 +879,7 @@ final class ProxyRuntime
         self::save($paths . '/owner.json', [
             'id' => $route['id'], 'node' => $route['node'], 'core' => $node['core'], 'binaries' => $binaries,
             'configVersion' => self::CONFIG_VERSION, 'dnsMode' => ProxyCatalog::dnsMode($node),
-            'dnsCustom' => (string)($node['dnsCustom'] ?? '')
+            'dnsCustom' => (string)($node['dnsCustom'] ?? ''), 'autoDns' => ProxyCatalog::autoDns($node)
         ]);
         $stage = 'proxy core startup';
         try {

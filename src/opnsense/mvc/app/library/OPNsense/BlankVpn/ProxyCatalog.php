@@ -119,6 +119,9 @@ final class ProxyCatalog
         }
         $public['dnsMode'] = self::dnsMode($node);
         $public['dnsCustom'] = (string)($node['dnsCustom'] ?? '');
+        $public['dnsAutoSource'] = !empty($node['autoDns'])
+            ? (($node['autoDnsSource'] ?? '') === 'manual' ? 'proxy' : 'subscription')
+            : (ProxyImport::dnsResolvers($node['config']['dns'] ?? []) !== [] ? 'proxy' : 'fallback');
         if (self::isManagedVpn($node)) {
             $public += array_intersect_key($node, array_flip(['provider', 'providerLocation', 'providerServer']));
         }
@@ -364,6 +367,13 @@ final class ProxyCatalog
     {
         return in_array($node['dnsMode'] ?? '', ['auto', 'quad9', 'google', 'alibaba', 'custom'], true)
             ? $node['dnsMode'] : 'auto';
+    }
+
+    public static function autoDns(array $node): array
+    {
+        $provided = ProxyImport::dnsResolvers($node['autoDns'] ?? $node['config']['dns'] ?? []);
+        return $provided !== [] ? $provided :
+            ['https://9.9.9.9/dns-query', 'https://8.8.8.8/dns-query'];
     }
 
     public static function selectedDnsMode(string $mode): string
@@ -670,6 +680,9 @@ final class ProxyCatalog
         foreach ($data['nodes'] as $id => &$entry) {
             if (!in_array($source, ['manual', self::MANAGED_NORD, self::MANAGED_MYST, self::MANAGED_TOR], true) && !isset($nodes[$id])) {
                 $entry['sources'] = array_values(array_diff($entry['sources'], [$source]));
+                if (($entry['autoDnsSource'] ?? '') === $source) {
+                    unset($entry['autoDns'], $entry['autoDnsSource']);
+                }
                 if ($entry['sources'] === [] && !in_array($id, $pinned, true)) {
                     unset($data['nodes'][$id]);
                 }
@@ -692,6 +705,12 @@ final class ProxyCatalog
             }
             if (!empty($existing['disabled'])) {
                 $node['disabled'] = true;
+            }
+            if (!empty($node['autoDns'])) {
+                $node['autoDnsSource'] = $source;
+            } elseif (($existing['autoDnsSource'] ?? '') !== $source && !empty($existing['autoDns'])) {
+                $node['autoDns'] = $existing['autoDns'];
+                $node['autoDnsSource'] = $existing['autoDnsSource'];
             }
             $node['dnsMode'] = self::dnsMode(isset($node['dnsMode']) ? $node : $existing);
             if ($node['dnsMode'] === 'custom') {
