@@ -27,7 +27,18 @@ If saving a Multi-Path destination reports an overlap, open **Details** in the e
 Save an OPNsense configuration backup, replace `root@ROUTER` with your router's SSH address, and run this command **on your computer**. The installer selects the matching OPNsense series and CPU architecture, verifies the signed FreeBSD package catalog and package digest against a pinned public key, checks required packages, and saves another protected configuration backup before installing.
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'
+ssh root@ROUTER 'sh -s' <<'ROUTER'
+set -eu
+stage=$(mktemp -d /tmp/blankvpn.XXXXXXXX)
+trap 'rm -rf "$stage"' EXIT
+base=https://blanknetworks.github.io/OPNSenseBlankVPN
+fetch -q -o "$stage/repo.pub" "$base/pkg/repo.pub"
+[ "$(sha256 -q "$stage/repo.pub")" = dad2499cd97e6c44f590daa89a62ef6a05527c328c6324d3908c3d6045dc1e88 ]
+fetch -q -o "$stage/install-latest.sh" "$base/install-latest.sh"
+fetch -q -o "$stage/install-latest.sh.sig" "$base/install-latest.sh.sig"
+openssl dgst -sha256 -verify "$stage/repo.pub" -signature "$stage/install-latest.sh.sig" "$stage/install-latest.sh"
+sh "$stage/install-latest.sh"
+ROUTER
 ```
 
 Open **VPN → Blank VPN & Proxy → Dashboard** in the OPNsense HTTPS WebGUI after installation. Existing settings stay in place during an upgrade. New installations start with routing and Tor disabled. [Manual installation and required setup](#install-or-upgrade)

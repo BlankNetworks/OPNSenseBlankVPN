@@ -31,7 +31,18 @@ China Rules 已排除 `apple.com`、`aaplimg.com`、`apple-mapkit.com`、`cdn-ap
 先在 OPNsense 的 **System → Configuration → Backups** 保存配置。将下方 `root@ROUTER` 换成路由器的 SSH 地址，然后在**自己的电脑**上运行：
 
 ```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'
+ssh root@ROUTER 'sh -s' <<'ROUTER'
+set -eu
+stage=$(mktemp -d /tmp/blankvpn.XXXXXXXX)
+trap 'rm -rf "$stage"' EXIT
+base=https://blanknetworks.github.io/OPNSenseBlankVPN
+fetch -q -o "$stage/repo.pub" "$base/pkg/repo.pub"
+[ "$(sha256 -q "$stage/repo.pub")" = dad2499cd97e6c44f590daa89a62ef6a05527c328c6324d3908c3d6045dc1e88 ]
+fetch -q -o "$stage/install-latest.sh" "$base/install-latest.sh"
+fetch -q -o "$stage/install-latest.sh.sig" "$base/install-latest.sh.sig"
+openssl dgst -sha256 -verify "$stage/repo.pub" -signature "$stage/install-latest.sh.sig" "$stage/install-latest.sh"
+sh "$stage/install-latest.sh"
+ROUTER
 ```
 
 此开发分支的安装程序会检查 OPNsense 版本和 CPU 架构，并使用固定的公钥验证 FreeBSD 软件包仓库签名及软件包摘要。发布此更新之前，0.8.187 仍采用旧的校验值安装流程。升级会保留现有的 Blank VPN 设置。安装后，在 OPNsense HTTPS 管理界面打开 **VPN → Blank VPN & Proxy → Dashboard**。新安装默认关闭流量路由和 Tor。

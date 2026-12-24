@@ -61,5 +61,10 @@ for series in 25.7 26.1 26.7; do
 done
 
 cp "$public_key" "$site/pkg/repo.pub"
+for script in install.sh install-latest.sh; do
+    cp "$(dirname "$0")/../scripts/$script" "$site/$script"
+    openssl dgst -sha256 -sign "$key" -out "$site/$script.sig" "$site/$script"
+    openssl dgst -sha256 -verify "$public_key" -signature "$site/$script.sig" "$site/$script"
+done
 printf '%s\n' '<!doctype html><html lang="en"><meta charset="utf-8"><title>Blank VPN &amp; Proxy package repository</title><h1>Blank VPN &amp; Proxy package repository</h1><p>Signed OPNsense Community Edition 25.7, 26.1, and 26.7 packages for amd64 and aarch64.</p></html>' > "$site/index.html"
 touch "$site/.nojekyll"

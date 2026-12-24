@@ -168,7 +168,7 @@ def main():
     updater = (ROOT / "src/opnsense/mvc/app/library/OPNsense/BlankVpn/PackageUpdate.php").read_text(encoding="utf-8")
     check("private const PLATFORMS" in updater and "for dependency in $dependencies; do" in SCRIPT,
           "The package update or installer compatibility matrix is missing")
-    digest = hashlib.sha256(INSTALLER.read_bytes()).hexdigest()
+    key_digest = hashlib.sha256((ROOT / "build/repo.pub").read_bytes()).hexdigest()
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     check("verifies the signed FreeBSD package catalog" in readme and
           "signing_key_sha256=" in SCRIPT,
@@ -203,7 +203,8 @@ def main():
                 raise AssertionError("Draft release notes must reject the older pinned installer")
         else:
             notes = install_instructions(release, "BlankNetworks/OPNSenseBlankVPN")
-            check(f"sha256 -c {digest} /tmp/blankvpn-install-{VERSION}.sh" in notes and
+            check(f"[ \"$(sha256 -q \"$stage/repo.pub\")\" = {key_digest} ]" in notes and
+                  'openssl dgst -sha256 -verify "$stage/repo.pub" -signature "$stage/install-latest.sh.sig"' in notes and
                   "signed Blank Networks FreeBSD repository" in notes,
                   "Release notes must describe the signed first-install path")
     print("SSH installer verified six series/architecture targets, backup, key rejection, and signed repository installation.")

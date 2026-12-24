@@ -15,9 +15,9 @@ def install_instructions(directory, repository):
     match = re.search(r"^version=([0-9]+\.[0-9]+\.[0-9]+)$", installer.read_text(encoding="utf-8"), re.M)
     if match is None or match.group(1) != VERSION:
         raise ValueError(f"Pinned installer version must match package version {VERSION} before release")
-    installer_name = f"blankvpn-install-{VERSION}.sh"
-    installer_url = f"https://raw.githubusercontent.com/{repository}/v{VERSION}/scripts/install.sh"
-    installer_digest = hashlib.sha256(installer.read_bytes()).hexdigest()
+    owner, project = repository.split('/', 1)
+    signed_base = f"https://{owner.lower()}.github.io/{project}"
+    key_digest = hashlib.sha256((ROOT / "build/repo.pub").read_bytes()).hexdigest()
     commands = [
         "## Install or upgrade",
         "",
@@ -33,22 +33,25 @@ def install_instructions(directory, repository):
         "",
         "### Simple SSH install",
         "",
-        "For the newest published release, use this version-independent command from your computer:",
+        "For the newest published release, use this signed installer from your computer:",
         "",
         "```sh",
-        f"ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-latest.sh https://raw.githubusercontent.com/{repository}/main/scripts/install-latest.sh && sh /tmp/blankvpn-install-latest.sh'",
+        "ssh root@ROUTER 'sh -s' <<'ROUTER'",
+        "set -eu",
+        "stage=$(mktemp -d /tmp/blankvpn.XXXXXXXX)",
+        "trap 'rm -rf \"$stage\"' EXIT",
+        f"base={signed_base}",
+        "fetch -q -o \"$stage/repo.pub\" \"$base/pkg/repo.pub\"",
+        f"[ \"$(sha256 -q \"$stage/repo.pub\")\" = {key_digest} ]",
+        "fetch -q -o \"$stage/install-latest.sh\" \"$base/install-latest.sh\"",
+        "fetch -q -o \"$stage/install-latest.sh.sig\" \"$base/install-latest.sh.sig\"",
+        "openssl dgst -sha256 -verify \"$stage/repo.pub\" -signature \"$stage/install-latest.sh.sig\" \"$stage/install-latest.sh\"",
+        "sh \"$stage/install-latest.sh\"",
+        "ROUTER",
         "```",
         "",
-        "The helper selects the matching architecture and verifies the signed package catalog and package digest against its pinned public key.",
-        "",
-        "For a version-pinned install, replace `root@ROUTER` with your existing SSH target. "
-        "The command checks the installer digest, detects the router's package ABI, verifies the signed package catalog, "
-        "saves a protected configuration backup, and installs the matching package.",
-        "",
-        "```sh",
-        f"ssh root@ROUTER 'fetch -o /tmp/{installer_name} {installer_url} && "
-        f"sha256 -c {installer_digest} /tmp/{installer_name} && sh /tmp/{installer_name}'",
-        "```",
+        "The command pins the signing key, verifies the installer's detached signature, then the installer "
+        "verifies the signed package catalog and package digest before installation.",
         "",
         "Use the SSH installer on a fresh router. It resolves missing packages from OPNsense and stops "
         "if that would upgrade existing router packages. Direct `pkg add` of the release assets does not "
