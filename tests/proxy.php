@@ -50,6 +50,23 @@ try {
 } finally {
     unlink($coreModeFile);
 }
+$signingKey = openssl_pkey_new(['private_key_type' => OPENSSL_KEYTYPE_RSA, 'private_key_bits' => 2048]);
+assertProxy($signingKey !== false, 'Create a disposable catalog signing key.');
+$publicKey = openssl_pkey_get_details($signingKey)['key'] ?? '';
+$keyPath = tempnam(sys_get_temp_dir(), 'blankvpn-catalog-key-');
+assertProxy($keyPath !== false && file_put_contents($keyPath, $publicKey) !== false,
+    'Write the disposable public key.');
+try {
+    $catalogBody = '{"schema":1,"cores":{}}';
+    assertProxy(openssl_sign($catalogBody, $signature, $signingKey, OPENSSL_ALGO_SHA256),
+        'Sign a disposable catalog fixture.');
+    assertProxy(ProxyCores::verifyCatalog($catalogBody, base64_encode($signature), $keyPath) &&
+        !ProxyCores::verifyCatalog($catalogBody . ' ', base64_encode($signature), $keyPath) &&
+        !ProxyCores::verifyCatalog($catalogBody, base64_encode(str_repeat('x', 384)), $keyPath),
+        'Accept only a signature by the pinned catalog key for the exact catalog bytes.');
+} finally {
+    unlink($keyPath);
+}
 
 $plainSocks = proxyNode('socks5://192.0.2.8:1080');
 assertProxy($plainSocks['id'] === proxyNode('socks5h://192.0.2.8:1080')['id'],
@@ -413,10 +430,15 @@ assertProxy($ssConfig['mihomo']['dns']['default-nameserver'] === ['tls://1.1.1.1
 assertProxy($ssConfig['mihomo']['dns']['ipv6'] === false &&
     $ssConfig['mihomo']['dns']['nameserver'] === [
         'https://9.9.9.9/dns-query#blankvpn-upstream',
-        'https://8.8.8.8/dns-query#blankvpn-upstream',
-        'https://223.5.5.5/dns-query#blankvpn-upstream'
+        'https://8.8.8.8/dns-query#blankvpn-upstream'
     ],
-    'Do not offer unsupported client IPv6 answers, and keep independent client DNS upstreams inside the proxy.');
+    'Do not offer unsupported client IPv6 answers or use Alibaba DNS unless selected.');
+$alibabaNode = $tlsSocks;
+$alibabaNode['dnsMode'] = 'alibaba';
+$alibabaConfig = ProxyRuntime::configuration(ProxyRuntime::route('alibaba', 12, $tlsSocks['id'],
+    'Alibaba DNS', 'mihomo', 'socks5'), $alibabaNode)['mihomo'];
+assertProxy($alibabaConfig['dns']['nameserver'] === ['https://223.5.5.5/dns-query#blankvpn-upstream'],
+    'Alibaba DNS must be an explicit per-proxy selection.');
 $dnsResponse = new ReflectionMethod(ProxyRuntime::class, 'clientDnsResponseOk');
 $dnsId = "\x12\x34";
 $dnsHeader = $dnsId . pack('n5', 0x8180, 1, 1, 0, 0);

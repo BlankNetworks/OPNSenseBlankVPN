@@ -1,6 +1,10 @@
 #!/bin/sh
-# Resolve the newest published package, then verify its pinned release installer.
+# Install the newest package from the signed Blank Networks repository.
 set -eu
+
+version=
+repository=https://blanknetworks.github.io/OPNSenseBlankVPN
+signing_key_sha256=dad2499cd97e6c44f590daa89a62ef6a05527c328c6324d3908c3d6045dc1e88
 
 fail() {
     echo "Blank VPN & Proxy: $*" >&2
@@ -17,47 +21,78 @@ case "$series:$(pkg config ABI)" in
     25.7:FreeBSD:14:aarch64|26.1:FreeBSD:14:aarch64|26.7:FreeBSD:15:aarch64) arch=aarch64 ;;
     *) fail 'this OPNsense series and FreeBSD package ABI combination is unsupported.' ;;
 esac
-asset_suffix=$arch
-[ "$series" = 26.7 ] || asset_suffix="$series-$arch"
+case "$series" in
+    25.7) dependencies='dnsmasq php83-curl python311 os-tor'; suffix="$series-$arch" ;;
+    26.1) dependencies='dnsmasq php83-curl python313 os-tor'; suffix="$series-$arch" ;;
+    26.7) dependencies='dnsmasq php85-curl python313 os-tor'; suffix=$arch ;;
+esac
+
+[ -f /conf/config.xml ] || fail 'the OPNsense configuration is unavailable.'
 command -v fetch >/dev/null 2>&1 || fail 'FreeBSD fetch is unavailable.'
-command -v php >/dev/null 2>&1 || fail 'The OPNsense PHP runtime is unavailable.'
 command -v sha256 >/dev/null 2>&1 || fail 'FreeBSD sha256 is unavailable.'
 
-stage=$(mktemp -d /tmp/blankvpn-latest.XXXXXXXX) || fail 'cannot create a temporary install directory.'
+# A local pkg add cannot download missing dependencies. Resolve them from the
+# router's signed OPNsense repository before installing the Blank VPN archive.
+missing=''
+for dependency in $dependencies; do
+    if ! pkg query %v "$dependency" >/dev/null 2>&1; then
+        missing="$missing $dependency"
+    fi
+done
+
+if [ -n "$missing" ]; then
+    echo "Checking required OPNsense packages:$missing"
+    plan=$(pkg install -n -y -r OPNsense $missing 2>&1) ||
+        fail 'required packages are unavailable from the signed OPNsense repository.'
+    printf '%s\n' "$plan"
+    operations=$(printf '%s\n' "$plan" | grep -c '^Number of ' || true)
+    installs=$(printf '%s\n' "$plan" | grep -Ec '^Number of packages to be installed: [1-9][0-9]*$' || true)
+    [ "$operations" = 1 ] && [ "$installs" = 1 ] ||
+        fail 'installing dependencies would change existing router packages. Update OPNsense Firmware first.'
+fi
+
+stage=$(mktemp -d /tmp/blankvpn-install.XXXXXXXX) || fail 'cannot create a temporary install directory.'
 trap 'rm -rf "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
-fetch -q -o "$stage/releases.json" 'https://api.github.com/repos/BlankNetworks/OPNSenseBlankVPN/releases?per_page=30' ||
-    fail 'could not read the published releases.'
-selection=$(php -r '
-    $releases = json_decode(file_get_contents($argv[1]), true);
-    if (!is_array($releases)) { exit(1); }
-    $best = null; $digest = null;
-    foreach ($releases as $release) {
-        if (!empty($release["draft"]) || !preg_match("/^v([0-9]+\\.[0-9]+\\.[0-9]+)$/D", $release["tag_name"] ?? "", $match)) {
-            continue;
-        }
-        $candidate = $match[1];
-        $package = "os-blank-vpn-" . $candidate . "-" . $argv[2] . ".pkg";
-        $names = array_column($release["assets"] ?? [], "name");
-        $pattern = "/sha256 -c ([a-f0-9]{64}) \\/tmp\\/blankvpn-install-" . preg_quote($candidate, "/") . "\\.sh/";
-        if (in_array($package, $names, true) && in_array($package . ".sha256", $names, true) &&
-            preg_match($pattern, $release["body"] ?? "", $check) &&
-            ($best === null || version_compare($candidate, $best, ">"))) {
-            $best = $candidate; $digest = $check[1];
-        }
-    }
-    if ($best === null) { exit(1); }
-    echo $best, " ", $digest;
-' "$stage/releases.json" "$asset_suffix") || fail 'no published release matches this router.'
-set -- $selection
-[ "$#" = 2 ] || fail 'the published installer checksum is missing.'
-version=$1
-digest=$2
 
-installer="$stage/blankvpn-install-$version.sh"
-fetch -q -o "$installer" "https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v$version/scripts/install.sh" ||
-    fail 'could not download the selected release installer.'
-[ "$(sha256 -q "$installer")" = "$digest" ] || fail 'the release installer checksum does not match.'
-grep -Fx "version=$version" "$installer" >/dev/null || fail 'the release installer version does not match.'
-echo "Installing latest published Blank VPN & Proxy release $version."
-sh "$installer"
+fetch -q -o "$stage/repo.pub" "$repository/pkg/repo.pub" || fail 'signing key download failed.'
+[ "$(sha256 -q "$stage/repo.pub")" = "$signing_key_sha256" ] || fail 'the repository signing key changed.'
+mkdir "$stage/repos" "$stage/fetched"
+cat > "$stage/repos/BlankNetworks.conf" <<EOF
+BlankNetworks: { url: "$repository/pkg/$series/\${ABI}", enabled: true, signature_type: "pubkey", pubkey: "$stage/repo.pub", priority: 0 }
+EOF
+pkg -R "$stage/repos" update -f -r BlankNetworks || fail 'the signed package catalog could not be verified.'
+version=$(pkg -R "$stage/repos" rquery -U -r BlankNetworks '%v' os-blank-vpn) || fail 'the signed catalog has no Blank VPN package.'
+case "$version" in
+    ''|*[!0-9.]*) fail 'the signed catalog has an invalid package version.' ;;
+esac
+pkg -R "$stage/repos" fetch -Uy -r BlankNetworks -o "$stage/fetched" "os-blank-vpn-$version" ||
+    fail 'the signed package could not be fetched.'
+package="$stage/fetched/All/os-blank-vpn-$version.pkg"
+[ -f "$package" ] || fail 'the signed package is missing.'
+[ "$(pkg query -F "$package" '%n %v %o %q')" = "os-blank-vpn $version opnsense/os-blank-vpn $(pkg config ABI)" ] ||
+    fail 'the signed package targets a different OPNsense system.'
+
+backup="/conf/backup/config-blankvpn-preinstall-$(date -u +%Y%m%dT%H%M%SZ)-$$.xml"
+install -m 600 /conf/config.xml "$backup" || fail 'could not save the protected configuration backup.'
+echo "Protected configuration backup: $backup"
+
+if [ -n "$missing" ]; then
+    pkg install -y -U -r OPNsense $missing ||
+        fail 'required OPNsense packages could not be installed; the configuration backup is retained.'
+fi
+
+for dependency in $dependencies; do
+    origin=$(pkg query %o "$dependency") ||
+        fail "required OPNsense package $dependency is missing; Blank VPN was not installed."
+    case "$dependency:$origin" in
+        dnsmasq:opnsense/dnsmasq|php85-curl:ftp/php85-curl|php83-curl:ftp/php83-curl|\
+        python313:lang/python313|python311:lang/python311|os-tor:opnsense/os-tor) ;;
+        *) fail "required package $dependency has an unexpected origin; Blank VPN was not installed." ;;
+    esac
+done
+
+pkg add -f "$package" || fail 'package installation failed; the configuration backup is retained.'
+installed=$(pkg query %v os-blank-vpn) || fail 'the installed package could not be verified.'
+[ "$installed" = "$version" ] || fail "installed version $installed does not match $version."
+echo "Blank VPN & Proxy $version installed. Open VPN → Blank VPN & Proxy → Dashboard."

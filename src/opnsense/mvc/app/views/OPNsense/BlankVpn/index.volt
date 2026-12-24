@@ -1,9 +1,11 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.187" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.187" defer></script>
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.188" rel="stylesheet">
+<link href="{{ cache_safe('/ui/css/blankvpn-lookout.css') }}&blankvpn=0.8.188" rel="stylesheet">
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.188" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
-        <h1>Blank VPN &amp; Proxy <span id="bv-router-address" class="bv-router-address" hidden></span></h1>
+        <h1>Blank VPN &amp; Proxy <span id="bv-router-address" class="bv-router-address" hidden></span><span id="bv-router-dns" class="bv-router-dns" role="status" aria-live="polite" hidden></span></h1>
+        <button id="bv-theme-shortcut" type="button" class="btn btn-default" hidden>Refresh</button>
     </header>
 
     <dialog id="bv-ping-dialog" class="bv-panel bv-ping-dialog" aria-labelledby="bv-ping-dialog-title">
@@ -17,6 +19,7 @@
         <button id="bv-close-mode-help" type="button" class="btn btn-default">Close</button>
     </dialog>
 
+    <div class="bv-workspace">
     <nav class="bv-navigation" aria-label="Blank VPN &amp; Proxy pages">
         <button type="button" data-bv-section="vpns" aria-controls="bv-tunnels" aria-pressed="true">VPN Login</button>
         <button type="button" data-bv-section="proxies" aria-controls="bv-proxies" aria-pressed="false" data-manage-only>Proxy Login</button>
@@ -27,6 +30,7 @@
         <button type="button" data-bv-section="tailscale" aria-controls="bv-network-page bv-tailscale-page" aria-pressed="false">Tailscale Network</button>
         <button type="button" data-bv-section="system" aria-controls="bv-system-page" aria-pressed="false">System Settings</button>
     </nav>
+    <div class="bv-content">
 
     <div id="bv-message" hidden>
         <div role="status" aria-live="polite" aria-atomic="true">
@@ -136,6 +140,7 @@
                     <h4>URnetwork router setup</h4>
                     <p>Save your API key, choose a location and connection, then add it to VPN Servers or Proxies. Hosted connections share your account's limit. URnetwork's free app VPN is separate from hosted WireGuard.</p>
                     <p class="text-muted">The router uses URnetwork's hosted WireGuard, HTTPS, or SOCKS5 connection. These do not include the native app's post-quantum encryption. Keep downloaded configurations and proxy URLs private.</p>
+                    <p class="text-muted">Blank VPN &amp; Proxy is an independent project. URnetwork did not make or support this integration.</p>
                     <section class="bv-panel" id="bv-urnetwork-proxy">
                         <h4>Account and connections</h4>
                         <p id="bv-ur-status" role="status">Checking saved URnetwork key…</p>
@@ -150,7 +155,7 @@
                             <button id="bv-ur-refresh" type="button" class="btn btn-link bv-ur-refresh">Refresh connections</button>
                             <p id="bv-ur-capability" class="text-muted">Loading account connections…</p>
                             <div class="bv-actions"><button id="bv-ur-create-vpn" type="button" class="btn btn-primary">Add to VPN Servers</button><button id="bv-ur-create-proxy" type="button" class="btn btn-primary">Add to Proxies</button></div>
-                            <div id="bv-ur-proxy-choice" hidden><div class="bv-fields"><label>Proxy type <select id="bv-ur-protocol" class="form-control"><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label></div><button id="bv-ur-import" type="button" class="btn btn-primary">Save proxy</button></div>
+                            <div id="bv-ur-proxy-choice" hidden><div class="bv-fields"><label>Proxy type <select id="bv-ur-protocol" class="form-control"><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label><label>Client DNS <select id="bv-ur-dns-mode" class="form-control"><option value="auto">Automatic (Quad9 and Google)</option><option value="alibaba">Alibaba (China)</option></select></label></div><button id="bv-ur-import" type="button" class="btn btn-primary">Save proxy</button></div>
                             <p class="text-muted">Best Available chooses a nearby provider. Hosted connections use Strong Anonymization. WireGuard and proxy connections do not include the native app's post-quantum encryption.</p>
                         </div>
                         <div id="bv-ur-connection-preview" hidden>
@@ -571,8 +576,8 @@
         <section class="bv-panel" aria-labelledby="bv-tor-browser-title">
             <h2 id="bv-tor-browser-title">Tor SOCKS5 access</h2>
             <p>Enter the host and port for your current network in a SOCKS5-capable app. Send hostname lookups through the proxy for onion sites. No username or password is required. In Blank Browser, select this SOCKS5 profile and leave <strong>Allow direct fallback if proxy fails</strong> off.</p>
-            <div class="bv-grid">
-                <section class="bv-panel" aria-labelledby="bv-tor-lan-title">
+            <div class="bv-grid bv-tor-widgets">
+                <section class="bv-panel bv-tor-widget" aria-labelledby="bv-tor-lan-title">
                     <h3 id="bv-tor-lan-title">Local Wi-Fi</h3>
                     <p id="bv-tor-lan-status" role="status" aria-live="polite"></p>
                     <div class="bv-fields bv-tor-endpoint-fields">
@@ -582,7 +587,7 @@
                     <p>Credentials: None. Use on this router's LAN Wi-Fi. Turn Tailscale off when testing this path.</p>
                     <p id="bv-tor-lan-network" class="text-muted"></p>
                 </section>
-                <section class="bv-panel" aria-labelledby="bv-tor-tailnet-title">
+                <section class="bv-panel bv-tor-widget" aria-labelledby="bv-tor-tailnet-title">
                     <h3 id="bv-tor-tailnet-title">Tailscale</h3>
                     <p id="bv-tor-tailnet-status" role="status" aria-live="polite"></p>
                     <div class="bv-fields bv-tor-endpoint-fields">
@@ -651,6 +656,7 @@
             <p id="bv-tailscale-status" class="text-muted" role="status"></p>
             <p id="bv-tailnet-address-row" hidden>Dashboard: <a id="bv-tailnet-address-link"></a></p>
             <p id="bv-tailnet-magic-row" hidden>MagicDNS: <a id="bv-tailnet-magic-link"></a></p>
+            <div class="bv-actions" data-manage-only><button id="bv-tailnet-allow-hostname" type="button" class="btn btn-default" hidden>Allow MagicDNS name in WebGUI</button></div>
             <div class="bv-actions">
                 <a id="bv-native-tailscale" class="btn btn-default" href="/ui/tailscale/settings" hidden>Open OPNsense Tailscale settings</a>
             </div>
@@ -1022,14 +1028,16 @@
         <section class="bv-panel">
             <h2 id="bv-system-title">System Settings</h2>
             <div class="bv-fields">
-                <label for="bv-appearance">Appearance
+                <label for="bv-appearance">Theme
                     <select id="bv-appearance" class="form-control">
-                        <option value="system">System theme</option>
-                        <option value="day">Day</option>
-                        <option value="night">Night</option>
+                        <option value="system">Original (system default)</option>
+                        <option value="day">Original (light)</option>
+                        <option value="night">Original (dark)</option>
+                        <option value="lookout">Lookout</option>
                     </select>
                 </label>
             </div>
+            <p class="text-muted">Lookout changes the visual style of these same controls. Change the theme here at any time. The Lookout header's Refresh button updates the open page. Visual style inspired by <a href="https://github.com/TheRohit/lookout" target="_blank" rel="noopener noreferrer">lookout by Rohit Meshram</a>.</p>
         </section>
         <section id="bv-system-updates" class="bv-panel" aria-labelledby="bv-update-title" hidden>
             <h2 id="bv-update-title">Package updates</h2>
@@ -1081,4 +1089,6 @@
             </div>
         </section>
     </section>
+    </div>
+    </div>
 </div>

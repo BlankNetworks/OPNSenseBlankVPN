@@ -30,9 +30,11 @@ final class ProxyRuntime
         return false;
     }
 
-    private const CONFIG_VERSION = 7;
+    private const CONFIG_VERSION = 8;
     private const RETRY_LIMIT = 900;
     private const STATUS_FILE = 'proxy-status.json';
+    private const WORKER = '_blankvpn';
+    private const RUN_DIR = '/var/run/blankvpn';
     private const PROBE_TARGETS = [
         'https://www.gstatic.com/generate_204' => [204, 2000],
         'https://example.com/' => [200, 3000],
@@ -275,11 +277,10 @@ final class ProxyRuntime
                     // unreachable from a particular exit while HTTPS browsing still works.
                     'nameserver' => ($node['provider'] ?? '') === 'tor'
                         ? ['https://1.1.1.1/dns-query#blankvpn-upstream']
-                        : [
-                            'https://9.9.9.9/dns-query#blankvpn-upstream',
-                            'https://8.8.8.8/dns-query#blankvpn-upstream',
-                            'https://223.5.5.5/dns-query#blankvpn-upstream'
-                        ]
+                        : (ProxyCatalog::dnsMode($node) === 'alibaba'
+                            ? ['https://223.5.5.5/dns-query#blankvpn-upstream']
+                            : ['https://9.9.9.9/dns-query#blankvpn-upstream',
+                               'https://8.8.8.8/dns-query#blankvpn-upstream'])
                 ]
             ]
         ];
@@ -294,7 +295,13 @@ final class ProxyRuntime
             'bridge' => self::binary('tun2socks'), 'mihomo' => self::binary('mihomo'),
             'adapter' => $route['core'] === 'mihomo' ? null : self::base($route['core'])
         ]);
+        try {
+            $currentNode = ProxyCatalog::read()['nodes'][$route['node']] ?? [];
+        } catch (RuntimeException) {
+            return false;
+        }
         if (($state['configVersion'] ?? 0) !== self::CONFIG_VERSION || $recorded !== $paths ||
+            ($state['dnsMode'] ?? 'auto') !== ProxyCatalog::dnsMode($currentNode) ||
             ($state['node'] ?? null) !== $route['node'] || ($state['id'] ?? null) !== $route['id'] ||
             self::pid($slot, 'bridge', $state) === null) {
             return false;
@@ -836,17 +843,12 @@ final class ProxyRuntime
             }
         }
         $paths = self::path($slot);
-        if (!is_dir($paths) && !mkdir($paths, 0700)) {
-            throw new RuntimeException('Could not create the proxy runtime directory.');
-        }
-        if (is_link($paths) || (fileperms($paths) & 0077) !== 0) {
-            throw new RuntimeException('The proxy runtime directory is not private.');
-        }
+        self::prepareRuntimeDirectory($paths);
         $configuration = self::configuration($route, $node);
         $binaries = self::binaries($node['core']);
         self::save($paths . '/owner.json', [
             'id' => $route['id'], 'node' => $route['node'], 'core' => $node['core'], 'binaries' => $binaries,
-            'configVersion' => self::CONFIG_VERSION
+            'configVersion' => self::CONFIG_VERSION, 'dnsMode' => ProxyCatalog::dnsMode($node)
         ]);
         try {
             if ($configuration['adapter'] !== null) {
@@ -858,12 +860,19 @@ final class ProxyRuntime
             }
             $mihomo = $paths . '/mihomo.json';
             self::save($mihomo, $configuration['mihomo']);
-            self::launch($slot, 'mihomo', [$binaries['mihomo'], '-d', $paths, '-f', $mihomo]);
+            self::launch($slot, 'mihomo', [$binaries['mihomo'], '-d', $paths . '/cache', '-f', $mihomo]);
             self::waitForSocket($route['socksPort'], $slot, 'mihomo');
             if ($testOnly) {
                 return;
             }
             self::waitForSocket($route['proxyDns'], $slot, 'mihomo', 'udp4');
+            Resolver::command(['/sbin/ifconfig', $interface, 'create']);
+            $device = '/dev/' . $interface;
+            if (!is_file($device) && !file_exists($device)) {
+                throw new RuntimeException('The proxy TUN device was not created.');
+            }
+            Resolver::command(['/usr/sbin/chown', self::WORKER . ':' . self::WORKER, $device]);
+            Resolver::command(['/bin/chmod', '0600', $device]);
             self::launch($slot, 'bridge', [
                 $binaries['bridge'], '--device', 'tun://' . $interface,
                 '--proxy', 'socks5://127.0.0.1:' . $route['socksPort'], '--loglevel', 'error', '--mtu', '1400'
@@ -932,12 +941,41 @@ final class ProxyRuntime
 
     private static function path(int $slot): string
     {
-        return Policy::STATE_DIR . '/proxy-slot-' . $slot;
+        return self::RUN_DIR . '/proxy-slot-' . $slot;
     }
 
-    private static function marker(int $slot): array
+    private static function prepareRuntimeDirectory(string $path): void
     {
-        $path = self::path($slot) . '/owner.json';
+        if (!is_dir(self::RUN_DIR) && !mkdir(self::RUN_DIR, 0711)) {
+            throw new RuntimeException('Could not create the proxy runtime base directory.');
+        }
+        if (is_link(self::RUN_DIR) || fileowner(self::RUN_DIR) !== 0 ||
+            (fileperms(self::RUN_DIR) & 0022) !== 0) {
+            throw new RuntimeException('The proxy runtime base directory is unsafe.');
+        }
+        Resolver::command(['/bin/chmod', '0711', self::RUN_DIR]);
+        if (!is_dir($path) && !mkdir($path, 0750)) {
+            throw new RuntimeException('Could not create the proxy runtime directory.');
+        }
+        if (is_link($path) || fileowner($path) !== 0) {
+            throw new RuntimeException('The proxy runtime directory is unsafe.');
+        }
+        Resolver::command(['/usr/sbin/chown', 'root:' . self::WORKER, $path]);
+        Resolver::command(['/bin/chmod', '0750', $path]);
+        $cache = $path . '/cache';
+        if (!is_dir($cache) && !mkdir($cache, 0700)) {
+            throw new RuntimeException('Could not create the proxy cache directory.');
+        }
+        if (is_link($cache)) {
+            throw new RuntimeException('The proxy cache directory is unsafe.');
+        }
+        Resolver::command(['/usr/sbin/chown', self::WORKER . ':' . self::WORKER, $cache]);
+        Resolver::command(['/bin/chmod', '0700', $cache]);
+    }
+
+    private static function marker(int $slot, ?string $directory = null): array
+    {
+        $path = ($directory ?? self::path($slot)) . '/owner.json';
         $data = is_file($path) ? json_decode((string)file_get_contents($path), true, 8) : null;
         return is_array($data) ? $data : [];
     }
@@ -949,7 +987,7 @@ final class ProxyRuntime
             throw new RuntimeException('Could not write a private proxy runtime file.');
         }
         try {
-            chmod($path, 0600);
+            chmod($path, basename($path) === 'owner.json' ? 0600 : 0640);
             $bytes = json_encode($config, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
             if (fwrite($file, $bytes) !== strlen($bytes)) {
                 throw new RuntimeException('Could not write the complete proxy runtime file.');
@@ -957,25 +995,36 @@ final class ProxyRuntime
         } finally {
             fclose($file);
         }
+        if (basename($path) !== 'owner.json') {
+            Resolver::command(['/usr/sbin/chown', 'root:' . self::WORKER, $path]);
+        }
     }
 
     private static function launch(int $slot, string $name, array $command): void
     {
         Resolver::command([
-            '/usr/sbin/daemon', '-f', '-p', self::path($slot) . '/' . $name . '.pid', '--', ...$command
+            '/usr/sbin/daemon', '-f', '-u', self::WORKER,
+            '-p', self::path($slot) . '/' . $name . '.pid', '--', ...$command
         ]);
     }
 
-    private static function pid(int $slot, string $name, ?array $marker = null): ?int
+    private static function pid(int $slot, string $name, ?array $marker = null, ?string $directory = null): ?int
     {
-        $paths = self::path($slot);
+        $paths = $directory ?? self::path($slot);
         $file = $paths . '/' . $name . '.pid';
         $value = is_file($file) ? trim((string)file_get_contents($file, false, null, 0, 32)) : '';
         if (!ctype_digit($value) || (int)$value < 2) {
             return null;
         }
         $args = trim(Resolver::command(['/bin/ps', '-ww', '-p', $value, '-o', 'command='], false));
-        $marker ??= self::marker($slot);
+        $marker ??= self::marker($slot, $paths);
+        if ($directory === null || $directory === self::path($slot)) {
+            $actualUid = trim(Resolver::command(['/bin/ps', '-p', $value, '-o', 'uid='], false));
+            $workerUid = trim(Resolver::command(['/usr/bin/id', '-u', self::WORKER], false));
+            if ($workerUid === '' || $actualUid !== $workerUid) {
+                return null;
+            }
+        }
         $tool = match ($name) {
             'bridge' => 'tun2socks',
             'mihomo' => 'mihomo',
@@ -1025,28 +1074,36 @@ final class ProxyRuntime
 
     private static function stop(int $slot): void
     {
-        $paths = self::path($slot);
+        self::stopAt($slot, self::path($slot));
+        self::stopAt($slot, Policy::STATE_DIR . '/proxy-slot-' . $slot);
+    }
+
+    private static function stopAt(int $slot, string $paths): void
+    {
         if (!is_dir($paths)) {
             return;
         }
-        if (is_link($paths) || (fileperms($paths) & 0077) !== 0) {
+        $legacy = str_starts_with($paths, Policy::STATE_DIR . '/');
+        if (is_link($paths) || fileowner($paths) !== 0 ||
+            (!$legacy && (fileperms($paths) & 0007) !== 0) ||
+            ($legacy && (fileperms($paths) & 0077) !== 0)) {
             throw new RuntimeException('The proxy runtime directory is not private.');
         }
-        $owner = self::marker($slot);
+        $owner = self::marker($slot, $paths);
         foreach (['bridge', 'mihomo', 'adapter'] as $name) {
-            $pid = self::pid($slot, $name, $owner);
+            $pid = self::pid($slot, $name, $owner, $paths);
             if ($pid === null) {
                 continue;
             }
             Resolver::command(['/bin/kill', '-TERM', (string)$pid], false);
-            if (self::waitForExit($slot, $name, $owner, $pid)) {
+            if (self::waitForExit($slot, $name, $owner, $pid, $paths)) {
                 continue;
             }
             // Validate the child again immediately before escalating. Its PID may have been reused.
-            if (self::pid($slot, $name, $owner) === $pid) {
+            if (self::pid($slot, $name, $owner, $paths) === $pid) {
                 Resolver::command(['/bin/kill', '-KILL', (string)$pid], false);
             }
-            if (!self::waitForExit($slot, $name, $owner, $pid)) {
+            if (!self::waitForExit($slot, $name, $owner, $pid, $paths)) {
                 throw new RuntimeException('A proxy core is still stopping. Retry after it exits.');
             }
         }
@@ -1062,16 +1119,25 @@ final class ProxyRuntime
                 unlink($paths . '/' . $file);
             }
         }
+        if (is_dir($paths . '/cache') && !is_link($paths . '/cache')) {
+            foreach (glob($paths . '/cache/*') ?: [] as $file) {
+                if (is_file($file) || is_link($file)) {
+                    unlink($file);
+                }
+            }
+            rmdir($paths . '/cache');
+        }
+        rmdir($paths);
     }
 
-    private static function waitForExit(int $slot, string $name, array $owner, int $pid): bool
+    private static function waitForExit(int $slot, string $name, array $owner, int $pid, string $paths): bool
     {
         for ($attempt = 0; $attempt < 10; $attempt++) {
-            if (self::pid($slot, $name, $owner) !== $pid) {
+            if (self::pid($slot, $name, $owner, $paths) !== $pid) {
                 return true;
             }
             usleep(100000);
         }
-        return self::pid($slot, $name, $owner) !== $pid;
+        return self::pid($slot, $name, $owner, $paths) !== $pid;
     }
 }

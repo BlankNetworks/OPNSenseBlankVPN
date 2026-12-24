@@ -1,3 +1,12 @@
+## 0.8.188
+
+- Authenticate first installation with a pinned signing key, a signed installer script, and the signed FreeBSD package repository. Require a detached signature on the approved proxy core catalog before a core update can use its pinned archive checksum.
+- Run proxy cores under the dedicated `_blankvpn` account. Root retains TUN creation and firewall setup; workers receive only their required runtime files and device access.
+- Use Auto client DNS through the selected proxy by default. Alibaba DNS is available as an explicit per-proxy choice for exits that need it.
+- Ask before adding a Tailscale MagicDNS hostname to the OPNsense WebGUI allowed names. State that this integration is independent and is neither made nor supported by URnetwork.
+- Include the Tor SOCKS listener recovery and optional Lookout dashboard theme already running on the test router. The dashboard also reports the configured router DNS resolver and keeps its navigation position.
+- The 0.8.178 UDP fallback guard remains in place. A conclusive live router recheck of the earlier URnetwork UDP/443 WAN leak is still required.
+
 ## 0.8.187
 
 - Keep each VPN and proxy Test All result independent. A failed request no longer stops its worker; transient configuration or proxy slot contention is retried for that server without marking later servers failed.

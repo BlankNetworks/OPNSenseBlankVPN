@@ -2,8 +2,9 @@
 # Install the package pinned to this release on a supported OPNsense router.
 set -eu
 
-version=0.8.187
-repository=BlankNetworks/OPNSenseBlankVPN
+version=0.8.188
+repository=https://blanknetworks.github.io/OPNSenseBlankVPN
+signing_key_sha256=dad2499cd97e6c44f590daa89a62ef6a05527c328c6324d3908c3d6045dc1e88
 
 fail() {
     echo "Blank VPN & Proxy: $*" >&2
@@ -28,7 +29,7 @@ esac
 
 [ -f /conf/config.xml ] || fail 'the OPNsense configuration is unavailable.'
 command -v fetch >/dev/null 2>&1 || fail 'FreeBSD fetch is unavailable.'
-command -v sha256sum >/dev/null 2>&1 || fail 'sha256sum is unavailable.'
+command -v sha256 >/dev/null 2>&1 || fail 'FreeBSD sha256 is unavailable.'
 
 # A local pkg add cannot download missing dependencies. Resolve them from the
 # router's signed OPNsense repository before installing the Blank VPN archive.
@@ -54,12 +55,19 @@ stage=$(mktemp -d /tmp/blankvpn-install.XXXXXXXX) || fail 'cannot create a tempo
 trap 'rm -rf "$stage"' EXIT
 trap 'exit 1' HUP INT TERM
 
-package="os-blank-vpn-$version-$suffix.pkg"
-checksum="$package.sha256"
-release="https://github.com/$repository/releases/download/v$version"
-fetch -o "$stage/$package" "$release/$package" || fail 'package download failed.'
-fetch -o "$stage/$checksum" "$release/$checksum" || fail 'checksum download failed.'
-(cd "$stage" && sha256sum -c "$checksum") || fail 'package checksum verification failed.'
+fetch -q -o "$stage/repo.pub" "$repository/pkg/repo.pub" || fail 'signing key download failed.'
+[ "$(sha256 -q "$stage/repo.pub")" = "$signing_key_sha256" ] || fail 'the repository signing key changed.'
+mkdir "$stage/repos" "$stage/fetched"
+cat > "$stage/repos/BlankNetworks.conf" <<EOF
+BlankNetworks: { url: "$repository/pkg/$series/\${ABI}", enabled: true, signature_type: "pubkey", pubkey: "$stage/repo.pub", priority: 0 }
+EOF
+pkg -R "$stage/repos" update -f -r BlankNetworks || fail 'the signed package catalog could not be verified.'
+pkg -R "$stage/repos" fetch -Uy -r BlankNetworks -o "$stage/fetched" "os-blank-vpn-$version" ||
+    fail 'the signed package could not be fetched.'
+package="$stage/fetched/All/os-blank-vpn-$version.pkg"
+[ -f "$package" ] || fail 'the signed package is missing.'
+[ "$(pkg query -F "$package" '%n %v %o %q')" = "os-blank-vpn $version opnsense/os-blank-vpn $(pkg config ABI)" ] ||
+    fail 'the signed package targets a different OPNsense system.'
 
 backup="/conf/backup/config-blankvpn-preinstall-$(date -u +%Y%m%dT%H%M%SZ)-$$.xml"
 install -m 600 /conf/config.xml "$backup" || fail 'could not save the protected configuration backup.'
@@ -80,7 +88,7 @@ for dependency in $dependencies; do
     esac
 done
 
-pkg add -f "$stage/$package" || fail 'package installation failed; the configuration backup is retained.'
+pkg add -f "$package" || fail 'package installation failed; the configuration backup is retained.'
 installed=$(pkg query %v os-blank-vpn) || fail 'the installed package could not be verified.'
 [ "$installed" = "$version" ] || fail "installed version $installed does not match $version."
 echo "Blank VPN & Proxy $version installed. Open VPN → Blank VPN & Proxy → Dashboard."

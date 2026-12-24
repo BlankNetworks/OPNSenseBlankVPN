@@ -37,6 +37,8 @@ An HTTPS subscription fetch uses pinned public addresses and TLS verification. E
 
 Proxy transport settings and subscription URLs are saved in the private `/var/db/blank-vpn/proxy-catalog.json` file. Native OPNsense configuration stores the route reference. Back up both when migrating routers, and treat the private catalog as a credential file. The standalone release installs the pinned cores to `/usr/local/libexec/blankvpn`. The upstream plugin package mode uses optional OPNsense core packages from `/usr/local/bin`, and the dashboard reports versions and package-catalog availability. Core versions and updates in that mode are controlled by OPNsense Firmware; Blank's archive updater and rollback are disabled.
 
+Proxy workers run as the dedicated `_blankvpn` account. Root creates and configures each FreeBSD TUN interface, grants that worker access only to its device, and keeps proxy configuration files root-owned and group-readable in `/var/run/blankvpn`. The worker has no write access to those configurations. Proxy core updates are stored under `/usr/local/libexec/blankvpn/updates` with execute access for that group.
+
 Validate a new core in a lab before enabling a production exit. Check that the SOCKS and DNS listeners bind to loopback, that the selected upstream carries traffic, and that loss of the upstream or FreeBSD tunnel leaves protected routes blocked. Verify UDP and DNS independently for each protocol.
 
 ## Upstream documentation

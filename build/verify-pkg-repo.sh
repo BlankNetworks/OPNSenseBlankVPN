@@ -60,6 +60,18 @@ fi
 
 curl -fsS --retry 3 --max-time 20 "$base_url/pkg/repo.pub" -o "$work/downloaded.pub"
 cmp -s "$public_key" "$work/downloaded.pub"
+for script in install.sh install-latest.sh; do
+    curl -fsS --retry 3 --max-time 20 "$base_url/$script" -o "$work/$script"
+    curl -fsS --retry 3 --max-time 20 "$base_url/$script.sig" -o "$work/$script.sig"
+    openssl dgst -sha256 -verify "$public_key" -signature "$work/$script.sig" "$work/$script"
+    if [ "$site" != - ]; then
+        printf '\n' >> "$work/$script"
+        if openssl dgst -sha256 -verify "$public_key" -signature "$work/$script.sig" "$work/$script" >/dev/null 2>&1; then
+            echo "Unexpectedly accepted a changed $script." >&2
+            exit 1
+        fi
+    fi
+done
 for series in 25.7 26.1 26.7; do
     test "$(curl -fsS --retry 3 --max-time 20 "$base_url/pkg/$series/version.txt")" = "$version"
 done

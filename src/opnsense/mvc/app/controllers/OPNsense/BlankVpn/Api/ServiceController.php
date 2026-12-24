@@ -14,6 +14,7 @@ use OPNsense\BlankVpn\AppleRules;
 use OPNsense\BlankVpn\GoogleRules;
 use OPNsense\BlankVpn\NetflixRules;
 use OPNsense\BlankVpn\Diagnostics;
+use OPNsense\BlankVpn\DnsStatus;
 use OPNsense\BlankVpn\Firewall;
 use OPNsense\BlankVpn\Ivpn;
 use OPNsense\BlankVpn\Language;
@@ -82,6 +83,17 @@ class ServiceController extends ApiControllerBase
             }
             return ['address' => $address !== '' ? $address : $local,
                 'scope' => $address !== '' ? 'public' : 'local'];
+        });
+    }
+
+    public function routerDnsAction()
+    {
+        return $this->respond(static function (): array {
+            $servers = [];
+            foreach (Config::getInstance()->object()->system->dnsserver ?? [] as $entry) {
+                $servers[] = (string)$entry;
+            }
+            return DnsStatus::probe($servers);
         });
     }
 
@@ -166,6 +178,8 @@ class ServiceController extends ApiControllerBase
             $networkBypassSources = Policy::networkBypassSources($routing, $assignments, $diagnostics);
             $tailnet = $settings['tailscaleInstalled'] ? $diagnostics->tailnetStatus() : [];
             $settings['dashboardMagicDns'] = Resolver::magicDnsFromStatus($tailnet);
+            $settings['dashboardMagicDnsAllowed'] = Resolver::dashboardHostnameAllowed(
+                Config::getInstance()->object(), $settings['dashboardMagicDns']);
             $settings['tailscaleSetup'] = $diagnostics->nativeTailnetSetup($tailnet);
             $discovery['tailnetDevices'] = Diagnostics::tailnetPeers($tailnet);
             $discovery['tailnetStatusAvailable'] = ($tailnet['BackendState'] ?? '') === 'Running'
@@ -541,6 +555,26 @@ class ServiceController extends ApiControllerBase
             $systemUser = self::nativeWritesAvailable() ? $this->accountUser() : null;
             return self::updateAccess($systemUser, new ACL());
         });
+    }
+
+    public function allowDashboardHostnameAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            $hostname = Resolver::magicDnsName();
+            if ($hostname === '') {
+                throw new \DomainException('Connect Tailscale with MagicDNS before allowing its dashboard hostname.');
+            }
+            $config = Config::getInstance();
+            $config->lock();
+            try {
+                if (Resolver::allowDashboardHostname($config->object(), $hostname)) {
+                    $config->save(['description' => 'Allow the Blank VPN & Proxy Tailscale dashboard hostname']);
+                }
+            } finally {
+                $config->unlock();
+            }
+            return ['hostname' => $hostname];
+        }), true, true);
     }
 
     private static function updateAccess(?string $systemUser, ACL $acl): array
@@ -1578,6 +1612,15 @@ class ServiceController extends ApiControllerBase
     {
         return $this->respond(fn () => Operations::exclusive(function () {
             ProxyCatalog::renameNode($this->input('id', 64), $this->input('name', 256));
+            return [];
+        }), true, true);
+    }
+
+    public function setProxyDnsModeAction()
+    {
+        return $this->respond(fn () => Operations::exclusive(function () {
+            ProxyCatalog::setDnsMode($this->input('id', 64), $this->input('mode', 16));
+            ProxyRuntime::reconcile(new BlankVpn());
             return [];
         }), true, true);
     }
@@ -3023,9 +3066,24 @@ class ServiceController extends ApiControllerBase
             }
             return Operations::change(function (BlankVpn $model) use ($id, $name, $members) {
                 $resolved = [];
+                // A new proxy route may need to reuse a full slot. Protect every
+                // selected saved route, including choices represented by a catalog
+                // node, before resolving the first new member.
+                $selected = array_values(array_filter($members, 'is_string'));
+                $selectedNodes = [];
+                foreach ($selected as $member) {
+                    if (preg_match('/^proxy-([a-f0-9]{64})$/D', $member, $match)) {
+                        $selectedNodes[$match[1]] = true;
+                    }
+                }
+                foreach (ProxyRuntime::routes($model) as $route) {
+                    if (isset($selectedNodes[$route['node']])) {
+                        $selected[] = $route['id'];
+                    }
+                }
                 foreach ($members as $member) {
                     if (is_string($member)) {
-                        $resolved[] = $this->resolveProxyChoice($model, $member, $resolved);
+                        $resolved[] = $this->resolveProxyChoice($model, $member, [...$selected, ...$resolved]);
                     }
                 }
                 $resolved = array_values(array_unique($resolved));
@@ -3045,7 +3103,8 @@ class ServiceController extends ApiControllerBase
                 return [
                     'reload' => Policy::anyEnabled(Policy::settings($model)),
                     'killSwitchReset' => Policy::segmentNetworks(array_values(array_unique($interfaces))),
-                    'id' => $groupId
+                    'id' => $groupId,
+                    'members' => $resolved
                 ];
             });
         }), true, true);
@@ -3313,6 +3372,7 @@ class ServiceController extends ApiControllerBase
                 (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
             $node['provider'] = 'urnetwork';
+            $node['dnsMode'] = $this->input('dnsMode', 16) ?: 'auto';
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
         }), true, true, true);
@@ -3328,6 +3388,7 @@ class ServiceController extends ApiControllerBase
                 (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
             $node['provider'] = 'urnetwork';
+            $node['dnsMode'] = $this->input('dnsMode', 16) ?: 'auto';
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
         }), true, true, true);
