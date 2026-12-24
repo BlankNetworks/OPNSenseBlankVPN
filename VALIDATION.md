@@ -53,6 +53,12 @@ The code audit found that a catalog test could start a temporary proxy session w
 
 # Blank VPN & Proxy validation
 
+## URnetwork review release, 0.8.188 (2026-12-24)
+
+The R86S running OPNsense 26.7.11p3 installed 0.8.188 from the signed Blank Networks FreeBSD repository. Before installation, root-only backups saved `/conf/config.xml` and the five locally modified plugin files under `/conf/backup`. The router verified the pinned repository key and the detached signature on the installer. The repository job verified the published packages with FreeBSD `pkg`; after installation, `pkg check -s os-blank-vpn` passed. A Mihomo process was observed under the dedicated `_blankvpn` account (UID 1001), PF remained enabled, and Tailscale SSH remained reachable at `100.109.125.31`. The router downloaded the amd64 core catalog and verified its detached signature against the packaged public key.
+
+No URnetwork `tun216` interface or routed proxy worker was active during the post-install check. The UDP/443 direct-WAN leak seen on 0.8.177 therefore has **no conclusive live recheck** on 0.8.188. Configuration fixtures still cover the final `MATCH,REJECT` rule; a routed client packet and PF-state capture through an assigned URnetwork HTTPS proxy remain required before reporting a leak-free result.
+
 ## URnetwork free account and naming, 0.8.177
 
 The live UR.io account contained one hosted HTTPS proxy named China, although Blank VPN had no saved URnetwork VPN or proxy entries. After the account proxy was removed, the router reported a free slot. A New York HTTPS proxy was created through Blank VPN in Opera; it appeared in Proxy Login and UR.io, then was removed from both. UR.io marks WireGuard and SOCKS5 as Pro, so a free-plan hosted VPN could not be created or tunnel-tested. Browser and backend fixtures cover the editable name and slot count.
