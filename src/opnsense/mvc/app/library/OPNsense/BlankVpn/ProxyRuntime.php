@@ -453,11 +453,7 @@ final class ProxyRuntime
                 return ['reachable' => false, 'detail' => 'The assigned proxy tunnel is not running.',
                     'milliseconds' => null];
             }
-            if (!self::testDnsReady((int)$route['proxyDns'])) {
-                return ['reachable' => false, 'detail' => 'The assigned proxy DNS is not responding through the proxy.',
-                    'milliseconds' => null];
-            }
-            $result = self::testSocksStable($route['socksPort'], $node);
+            $result = self::testDnsAndSocks((int)$route['proxyDns'], $route['socksPort'], $node);
             if ($result['reachable'] !== true) {
                 syslog(LOG_NOTICE, 'Blank VPN live proxy test (' . substr($id, 0, 12) . ', ' .
                     $node['core'] . '): ' . $result['detail']);
@@ -474,11 +470,7 @@ final class ProxyRuntime
             self::start($test, $node, true);
             // A loopback listener may bind before its upstream DNS and TLS path is warm.
             // Retry only a failed cold start; successful checks still return immediately.
-            if (!self::testDnsReady((int)$test['proxyDns'])) {
-                return ['reachable' => false, 'detail' => 'The proxy client DNS is not responding through the proxy.',
-                    'milliseconds' => null];
-            }
-            $result = self::testSocksStable($test['socksPort'], $node);
+            $result = self::testDnsAndSocks((int)$test['proxyDns'], $test['socksPort'], $node);
             if ($result['reachable'] !== true) {
                 syslog(LOG_NOTICE, 'Blank VPN temporary proxy test (' . substr($id, 0, 12) . ', ' .
                     $node['core'] . '): ' . $result['detail']);
@@ -640,6 +632,19 @@ final class ProxyRuntime
         }
         usleep(250000);
         return self::clientDnsReady($port);
+    }
+
+    private static function testDnsAndSocks(int $dnsPort, int $socksPort, array $node): array
+    {
+        $dnsReady = self::testDnsReady($dnsPort);
+        $https = self::testSocksStable($socksPort, $node);
+        if ($dnsReady) {
+            return $https;
+        }
+        $detail = $https['reachable'] === true
+            ? 'HTTPS passed, but the proxy client DNS failed. Choose a working Client DNS resolver.'
+            : 'Proxy client DNS and HTTPS both failed. ' . $https['detail'];
+        return ['reachable' => false, 'detail' => $detail, 'milliseconds' => null];
     }
 
     private static function testSocksStable(int $port, array $node): array

@@ -1,3 +1,8 @@
+## 0.8.194
+
+- Check client DNS and verified HTTPS independently when testing a proxy. A failed test now distinguishes a resolver failure from a proxy that cannot complete HTTPS, including assigned routes.
+- Add a root-only command to refresh one saved subscription while preserving pinned routes and the prior catalog on refresh failure.
+
 ## 0.8.193
 
 - Make Test All and an individual Test apply the same client DNS and repeated HTTPS checks. A single successful web request followed by failure is marked unstable. Test two proxy servers concurrently to reduce provider connection pressure.

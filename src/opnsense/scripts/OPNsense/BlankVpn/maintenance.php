@@ -51,6 +51,16 @@ try {
             echo json_encode(Operations::readOnly(static fn (): array => ProxyRuntime::testNode($nodeId)),
                 JSON_THROW_ON_ERROR), "\n";
             break;
+        case 'proxy_refresh':
+            $feedId = $argv[2] ?? '';
+            if (!is_string($feedId) || preg_match('/^[a-f0-9]{64}$/D', $feedId) !== 1) {
+                exit(64);
+            }
+            echo json_encode(Operations::exclusive(static function () use ($feedId): array {
+                $pinned = array_column(ProxyRuntime::routes(new BlankVpn()), 'node');
+                return ProxyCatalog::refreshFeed($feedId, $pinned);
+            }), JSON_THROW_ON_ERROR), "\n";
+            break;
         case 'proxies':
             $model = new BlankVpn();
             $activeProxies = array_fill_keys(ProxyRuntime::reconcile($model)['active'], true);
