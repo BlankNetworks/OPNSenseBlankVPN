@@ -16,6 +16,7 @@ permissions:
 jobs:
   mirror:
     runs-on: ubuntu-24.04
+    environment: github-pages
     strategy:
       fail-fast: false
       matrix:
