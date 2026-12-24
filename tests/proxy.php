@@ -439,6 +439,32 @@ $alibabaConfig = ProxyRuntime::configuration(ProxyRuntime::route('alibaba', 12, 
     'Alibaba DNS', 'mihomo', 'socks5'), $alibabaNode)['mihomo'];
 assertProxy($alibabaConfig['dns']['nameserver'] === ['https://223.5.5.5/dns-query#blankvpn-upstream'],
     'Alibaba DNS must be an explicit per-proxy selection.');
+foreach (['quad9' => 'https://9.9.9.9/dns-query', 'google' => 'https://8.8.8.8/dns-query'] as $mode => $endpoint) {
+    $selected = $tlsSocks;
+    $selected['dnsMode'] = $mode;
+    $config = ProxyRuntime::configuration(ProxyRuntime::route($mode, 12, $tlsSocks['id'],
+        $mode . ' DNS', 'mihomo', 'socks5'), $selected)['mihomo'];
+    assertProxy($config['dns']['nameserver'] === [$endpoint . '#blankvpn-upstream'],
+        'The selected client DNS provider must stay inside the upstream proxy.');
+}
+$customNode = $tlsSocks;
+$customNode['dnsMode'] = 'custom';
+$customNode['dnsCustom'] = ProxyCatalog::dnsCustom('1.1.1.1');
+assertProxy(ProxyCatalog::dnsCustom('https://dns.google/dns-query') === 'https://dns.google/dns-query',
+    'A custom DNS-over-HTTPS URL may use a hostname.');
+$customConfig = ProxyRuntime::configuration(ProxyRuntime::route('custom', 12, $tlsSocks['id'],
+    'Custom DNS', 'mihomo', 'socks5'), $customNode)['mihomo'];
+assertProxy($customConfig['dns']['nameserver'] === ['https://1.1.1.1/dns-query#blankvpn-upstream'],
+    'A custom DNS-over-HTTPS resolver must stay inside the upstream proxy.');
+foreach (['http://1.1.1.1/dns-query', 'https://user:pass@dns.example/dns-query',
+    'https://dns.example/dns-query#DIRECT', 'https://dns.example/dns-query?token=secret',
+    'https://dns.example', 'https://dns.example/dns-query' . "\n" . '#DIRECT'] as $unsafeDns) {
+    try {
+        ProxyCatalog::dnsCustom($unsafeDns);
+        throw new RuntimeException('An unsafe custom DNS address was accepted.');
+    } catch (DomainException) {
+    }
+}
 $dnsResponse = new ReflectionMethod(ProxyRuntime::class, 'clientDnsResponseOk');
 $dnsId = "\x12\x34";
 $dnsHeader = $dnsId . pack('n5', 0x8180, 1, 1, 0, 0);

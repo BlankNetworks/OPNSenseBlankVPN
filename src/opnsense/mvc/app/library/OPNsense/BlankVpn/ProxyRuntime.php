@@ -277,10 +277,14 @@ final class ProxyRuntime
                     // unreachable from a particular exit while HTTPS browsing still works.
                     'nameserver' => ($node['provider'] ?? '') === 'tor'
                         ? ['https://1.1.1.1/dns-query#blankvpn-upstream']
-                        : (ProxyCatalog::dnsMode($node) === 'alibaba'
-                            ? ['https://223.5.5.5/dns-query#blankvpn-upstream']
-                            : ['https://9.9.9.9/dns-query#blankvpn-upstream',
-                               'https://8.8.8.8/dns-query#blankvpn-upstream'])
+                        : match (ProxyCatalog::dnsMode($node)) {
+                            'quad9' => ['https://9.9.9.9/dns-query#blankvpn-upstream'],
+                            'google' => ['https://8.8.8.8/dns-query#blankvpn-upstream'],
+                            'alibaba' => ['https://223.5.5.5/dns-query#blankvpn-upstream'],
+                            'custom' => [ProxyCatalog::dnsCustom((string)($node['dnsCustom'] ?? '')) . '#blankvpn-upstream'],
+                            default => ['https://9.9.9.9/dns-query#blankvpn-upstream',
+                                'https://8.8.8.8/dns-query#blankvpn-upstream']
+                        }
                 ]
             ]
         ];
@@ -302,6 +306,7 @@ final class ProxyRuntime
         }
         if (($state['configVersion'] ?? 0) !== self::CONFIG_VERSION || $recorded !== $paths ||
             ($state['dnsMode'] ?? 'auto') !== ProxyCatalog::dnsMode($currentNode) ||
+            ($state['dnsCustom'] ?? '') !== (string)($currentNode['dnsCustom'] ?? '') ||
             ($state['node'] ?? null) !== $route['node'] || ($state['id'] ?? null) !== $route['id'] ||
             self::pid($slot, 'bridge', $state) === null) {
             return false;
@@ -848,7 +853,8 @@ final class ProxyRuntime
         $binaries = self::binaries($node['core']);
         self::save($paths . '/owner.json', [
             'id' => $route['id'], 'node' => $route['node'], 'core' => $node['core'], 'binaries' => $binaries,
-            'configVersion' => self::CONFIG_VERSION, 'dnsMode' => ProxyCatalog::dnsMode($node)
+            'configVersion' => self::CONFIG_VERSION, 'dnsMode' => ProxyCatalog::dnsMode($node),
+            'dnsCustom' => (string)($node['dnsCustom'] ?? '')
         ]);
         $stage = 'proxy core startup';
         try {

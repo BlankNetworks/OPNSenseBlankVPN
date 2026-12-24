@@ -445,7 +445,9 @@ window.jQuery.ajax = async (request) => {
         reply.proxyCatalog.nodes.find(x => x.id === data.id).name = data.name;
     }
     if (action === 'setProxyDnsMode') {
-        reply.proxyCatalog.nodes.find(x => x.id === data.id).dnsMode = data.mode;
+        const node = reply.proxyCatalog.nodes.find(x => x.id === data.id);
+        node.dnsMode = data.mode;
+        if (data.mode === 'custom') node.dnsCustom = data.custom;
     }
     if (action === 'allowDashboardHostname') {
         reply.dashboard.settings.dashboardMagicDnsAllowed = true;
@@ -1697,7 +1699,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(bv('proxy-list').textContent.includes('Example proxy'), 'proxy catalog not displayed');
     const proxyRow = bv('proxy-list').rows[0];
     assert([...proxyRow.closest('table').tHead.rows[0].cells].slice(1).map(cell => cell.textContent.trim()).join(',') ===
-        'Name / Group,Server,Protocol,Core,Test result,Action' &&
+        'Name / Group,Server,Protocol,Core,Client DNS,Test result,Action' &&
         proxyRow.cells[1].textContent.includes('Test feed') &&
         proxyRow.cells[1].querySelector('small').textContent === 'Example proxy' &&
         proxyRow.cells[2].textContent.includes('192.0.2.9:1080') && proxyRow.cells[2].textContent.includes('Legacy'),
@@ -1747,15 +1749,35 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('proxy-list').rows[0].cells[2].textContent.includes('Example proxy') &&
         bv('proxy-list').rows[0].cells[2].textContent.includes('192.0.2.9:1080'),
         'Renaming must change only the display name and retain original server identity, endpoint, transport, sources, and options.');
-    bv('proxy-list').querySelector('.bv-proxy-dns-button').click();
-    const dnsChoice = bv('proxy-list').querySelector('.bv-proxy-dns-mode');
-    assert(!dnsChoice.hidden && dnsChoice.value === 'auto', 'Proxy DNS must start in Automatic mode.');
+    const dnsButton = bv('proxy-list').querySelector('.bv-dns-chip');
+    assert(dnsButton.textContent === 'Automatic',
+        'The current client DNS choice must be visible on the saved proxy row.');
+    dnsButton.click();
+    const dnsEditor = bv('proxy-dns-dialog');
+    assert(dnsEditor.open, 'The client DNS editor must open for the chosen proxy.');
+    const dnsChoice = bv('proxy-dns-mode');
+    assert(dnsChoice.value === 'auto' && [...dnsChoice.options].map(x => x.value).join(',') ===
+        'auto,quad9,google,alibaba,custom', 'All supported proxy DNS choices must be available.');
     dnsChoice.value = 'alibaba';
     dnsChoice.dispatchEvent(new Event('change', {bubbles:true}));
+    bv('proxy-dns-form').dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
     await wait();
     assert(requests.some(x => x.action === 'setProxyDnsMode' && x.data.id === 'proxy-1' &&
         x.data.mode === 'alibaba') && reply.proxyCatalog.nodes[0].dnsMode === 'alibaba',
         'Alibaba DNS must be a manual per-proxy choice.');
+    bv('proxy-list').querySelector('.bv-dns-chip').click();
+    const customChoice = bv('proxy-dns-mode');
+    customChoice.value = 'custom';
+    customChoice.dispatchEvent(new Event('change', {bubbles:true}));
+    const customInput = bv('proxy-dns-custom');
+    assert(!customInput.parentElement.hidden && customInput.required,
+        'The custom URL input must appear only for Custom DNS.');
+    customInput.value = 'https://1.1.1.1/dns-query';
+    bv('proxy-dns-form').dispatchEvent(new Event('submit', {bubbles:true, cancelable:true}));
+    await wait();
+    assert(requests.some(x => x.action === 'setProxyDnsMode' && x.data.mode === 'custom' &&
+        x.data.custom === 'https://1.1.1.1/dns-query'),
+        'Custom DNS must send the entered address to the router.');
     assert(bv('subscription-list').textContent.includes('Test feed'), 'proxy subscription not displayed');
     assert(bv('subscription-list').textContent.includes('2.0 KiB used / 1.0 MiB'), 'subscription quota not displayed');
     assert(bv('subscription-auto').checked, 'auto-refresh should default on for new subscriptions');
@@ -3257,7 +3279,7 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('proxy-remove-selected').click();
     await wait();
     assert(reply.proxyCatalog.nodes.length === 0 && bv('proxy-list').textContent.includes('Import a server') &&
-        bv('proxy-list').rows[0].cells[0].colSpan === 7 && bv('proxy-select-all').disabled &&
+        bv('proxy-list').rows[0].cells[0].colSpan === 8 && bv('proxy-select-all').disabled &&
         !bv('proxy-select-all').checked && !bv('proxy-select-all').indeterminate && bv('proxy-remove-selected').disabled,
         'Removing all proxy servers must leave a correctly spanned empty list with disabled selection controls.');
     reply.dashboard = savedDashboard;

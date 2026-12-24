@@ -1619,7 +1619,8 @@ class ServiceController extends ApiControllerBase
     public function setProxyDnsModeAction()
     {
         return $this->respond(fn () => Operations::exclusive(function () {
-            ProxyCatalog::setDnsMode($this->input('id', 64), $this->input('mode', 16));
+            ProxyCatalog::setDnsMode($this->input('id', 64), $this->input('mode', 16),
+                $this->input('custom', 256));
             ProxyRuntime::reconcile(new BlankVpn());
             return [];
         }), true, true);
@@ -3367,13 +3368,18 @@ class ServiceController extends ApiControllerBase
     public function urnetworkImportAction()
     {
         return $this->respond(fn () => Operations::exclusive(function () {
+            $dnsMode = ProxyCatalog::selectedDnsMode($this->input('dnsMode', 16) ?: 'auto');
+            $dnsCustom = $dnsMode === 'custom' ? ProxyCatalog::dnsCustom($this->input('dnsCustom', 256)) : '';
             $endpoint = (new Urnetwork($this->requireProviderUser()))->import(
                 $this->input('id', 64), $this->input('protocol', 16) ?: 'https');
             $node = ProxyImport::manual($endpoint['name'], $endpoint['protocol'] ?? 'https', $endpoint['host'],
                 (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
             $node['provider'] = 'urnetwork';
-            $node['dnsMode'] = $this->input('dnsMode', 16) ?: 'auto';
+            $node['dnsMode'] = $dnsMode;
+            if ($node['dnsMode'] === 'custom') {
+                $node['dnsCustom'] = $dnsCustom;
+            }
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
         }), true, true, true);
@@ -3382,6 +3388,8 @@ class ServiceController extends ApiControllerBase
     public function urnetworkCreateAction()
     {
         return $this->respond(fn () => Operations::exclusive(function () {
+            $dnsMode = ProxyCatalog::selectedDnsMode($this->input('dnsMode', 16) ?: 'auto');
+            $dnsCustom = $dnsMode === 'custom' ? ProxyCatalog::dnsCustom($this->input('dnsCustom', 256)) : '';
             $endpoint = (new Urnetwork($this->requireProviderUser()))->create(
                 $this->input('location', 64), $this->input('name', 64), $this->input('mode', 16),
                 $this->input('protocol', 16) ?: 'https');
@@ -3389,7 +3397,10 @@ class ServiceController extends ApiControllerBase
                 (string)$endpoint['port'], $endpoint['username'] ?? '', '', '', '');
             $node['customName'] = true;
             $node['provider'] = 'urnetwork';
-            $node['dnsMode'] = $this->input('dnsMode', 16) ?: 'auto';
+            $node['dnsMode'] = $dnsMode;
+            if ($node['dnsMode'] === 'custom') {
+                $node['dnsCustom'] = $dnsCustom;
+            }
             ProxyCatalog::saveManual([$node['id'] => $node]);
             return ['id' => $node['id']];
         }), true, true, true);

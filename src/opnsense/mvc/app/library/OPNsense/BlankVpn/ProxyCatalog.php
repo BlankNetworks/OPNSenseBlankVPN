@@ -118,6 +118,7 @@ final class ProxyCatalog
             $public['serverName'] = 'URnetwork hosted proxy';
         }
         $public['dnsMode'] = self::dnsMode($node);
+        $public['dnsCustom'] = (string)($node['dnsCustom'] ?? '');
         if (self::isManagedVpn($node)) {
             $public += array_intersect_key($node, array_flip(['provider', 'providerLocation', 'providerServer']));
         }
@@ -361,17 +362,48 @@ final class ProxyCatalog
 
     public static function dnsMode(array $node): string
     {
-        return in_array($node['dnsMode'] ?? '', ['auto', 'alibaba'], true) ? $node['dnsMode'] : 'auto';
+        return in_array($node['dnsMode'] ?? '', ['auto', 'quad9', 'google', 'alibaba', 'custom'], true)
+            ? $node['dnsMode'] : 'auto';
     }
 
-    public static function setDnsMode(string $id, string $mode): void
+    public static function selectedDnsMode(string $mode): string
     {
-        if (!in_array($mode, ['auto', 'alibaba'], true)) {
-            throw new DomainException('Choose Automatic or Alibaba DNS.');
+        if (!in_array($mode, ['auto', 'quad9', 'google', 'alibaba', 'custom'], true)) {
+            throw new DomainException('Choose a supported client DNS resolver.');
         }
+        return $mode;
+    }
+
+    public static function dnsCustom(string $value): string
+    {
+        $value = trim($value);
+        if (filter_var($value, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4)) {
+            $value = 'https://' . $value . '/dns-query';
+        }
+        if (strlen($value) > 256 || preg_match('/[\x00-\x20\x7f#]/', $value) ||
+            !preg_match('~^https://~iD', $value)) {
+            throw new DomainException('Enter an HTTPS DNS-over-HTTPS URL or an IPv4 address that supports DNS-over-HTTPS.');
+        }
+        $parts = parse_url($value);
+        if (!$parts || empty($parts['host']) || empty($parts['path']) ||
+            isset($parts['user']) || isset($parts['pass']) || isset($parts['query']) ||
+            isset($parts['fragment']) ||
+            (!filter_var($parts['host'], FILTER_VALIDATE_IP, FILTER_FLAG_IPV4) &&
+                !filter_var($parts['host'], FILTER_VALIDATE_DOMAIN, FILTER_FLAG_HOSTNAME))) {
+            throw new DomainException('Enter a DNS-over-HTTPS URL with a hostname and path, without credentials, a query, or a fragment.');
+        }
+        return $value;
+    }
+
+    public static function setDnsMode(string $id, string $mode, string $custom = ''): void
+    {
+        $mode = self::selectedDnsMode($mode);
         $data = self::read();
         if (!isset($data['nodes'][$id]) || self::isManagedTor($data['nodes'][$id])) {
             throw new DomainException('Choose a saved proxy server.');
+        }
+        if ($mode === 'custom') {
+            $data['nodes'][$id]['dnsCustom'] = self::dnsCustom($custom);
         }
         $data['nodes'][$id]['dnsMode'] = $mode;
         self::save($data);
@@ -662,6 +694,11 @@ final class ProxyCatalog
                 $node['disabled'] = true;
             }
             $node['dnsMode'] = self::dnsMode(isset($node['dnsMode']) ? $node : $existing);
+            if ($node['dnsMode'] === 'custom') {
+                $node['dnsCustom'] = self::dnsCustom((string)($node['dnsCustom'] ?? $existing['dnsCustom'] ?? ''));
+            } elseif (!empty($existing['dnsCustom'])) {
+                $node['dnsCustom'] = $existing['dnsCustom'];
+            }
             $node['sources'] = array_values(array_unique([...($existing['sources'] ?? []), $source]));
             $data['nodes'][$id] = $node;
         }

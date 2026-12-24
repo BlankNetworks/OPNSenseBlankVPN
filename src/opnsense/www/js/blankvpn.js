@@ -2908,6 +2908,35 @@
             }
         }
 
+        let proxyDnsNode = null;
+        const proxyDnsDialog = byId('proxy-dns-dialog');
+        const updateProxyDnsCustom = () => {
+            const show = byId('proxy-dns-mode').value === 'custom';
+            byId('proxy-dns-custom-field').hidden = !show;
+            byId('proxy-dns-custom-help').hidden = !show;
+            byId('proxy-dns-custom').required = show;
+        };
+        byId('proxy-dns-mode').addEventListener('change', updateProxyDnsCustom);
+        const closeProxyDns = () => proxyDnsDialog.close();
+        byId('proxy-dns-close').addEventListener('click', closeProxyDns);
+        byId('proxy-dns-cancel').addEventListener('click', closeProxyDns);
+        byId('proxy-dns-form').addEventListener('submit', (event) => {
+            event.preventDefault();
+            if (!proxyDnsNode) return;
+            const mode = byId('proxy-dns-mode').value;
+            const custom = mode === 'custom' ? byId('proxy-dns-custom').value.trim() : '';
+            void mutate(event.submitter, () => api('setProxyDnsMode', {id: proxyDnsNode.id, mode, custom}),
+                'Proxy DNS updated.', () => { closeProxyDns(); void reloadProxyCatalog(); });
+        });
+        function openProxyDns(node) {
+            proxyDnsNode = node;
+            byId('proxy-dns-name').textContent = node.name;
+            byId('proxy-dns-mode').value = node.dnsMode || 'auto';
+            byId('proxy-dns-custom').value = node.dnsCustom || '';
+            updateProxyDnsCustom();
+            proxyDnsDialog.showModal();
+        }
+
         function renderProxyCatalog() {
             const tunnelSelect = byId('subscription-tunnel');
             const savedTunnel = state.subscriptionTunnel || {enabled: false, id: ''};
@@ -2993,7 +3022,7 @@
             const servers = byId('proxy-list');
             servers.replaceChildren();
             if (!results.length) {
-                empty(servers, 'Import a server or subscription to get started.', 7);
+                empty(servers, 'Import a server or subscription to get started.', 8);
             }
             const feedNames = new Map(state.proxyFeeds.map((feed) => [feed.id, feed.name]));
             for (const node of results) {
@@ -3020,6 +3049,17 @@
                 const status = node.disabled ? 'Disabled' : exit?.status || 'Ready to assign';
                 const core = cell(row, node.core, 'Core', status);
                 core.querySelector('small').title = status;
+                const dnsCell = cell(row, '', 'Client DNS');
+                dnsCell.textContent = '';
+                const dnsButton = document.createElement('button');
+                dnsButton.type = 'button';
+                dnsButton.className = 'bv-dns-chip';
+                dnsButton.textContent = ({auto: 'Automatic', quad9: 'Quad9', google: 'Google',
+                    alibaba: 'Alibaba', custom: 'Custom'}[node.dnsMode] || 'Automatic');
+                dnsButton.setAttribute('aria-label', 'Choose client DNS for ' + node.name +
+                    ', currently ' + dnsButton.textContent);
+                dnsButton.addEventListener('click', () => openProxyDns(node));
+                dnsCell.append(dnsButton);
                 const ping = cell(row, '', 'Test result');
                 ping.className = 'bv-ping-cell';
                 const actions = serverControls(row);
@@ -3030,39 +3070,6 @@
                 if (edit) {
                     actions.append(edit);
                 }
-                const dnsMode = document.createElement('select');
-                dnsMode.className = 'form-control bv-proxy-dns-mode';
-                dnsMode.setAttribute('aria-label', 'Client DNS for ' + node.name);
-                dnsMode.title = 'DNS sent through this proxy';
-                for (const [value, label] of [['auto', 'Automatic DNS'], ['alibaba', 'Alibaba DNS (China)']]) {
-                    const option = document.createElement('option');
-                    option.value = value;
-                    option.textContent = label;
-                    dnsMode.append(option);
-                }
-                dnsMode.value = node.dnsMode || 'auto';
-                dnsMode.hidden = true;
-                const dnsButton = document.createElement('button');
-                dnsButton.type = 'button';
-                dnsButton.className = 'btn btn-link bv-proxy-dns-button';
-                dnsButton.textContent = 'DNS';
-                dnsButton.title = 'Client DNS: ' + (dnsMode.value === 'alibaba' ? 'Alibaba' : 'Automatic');
-                dnsButton.setAttribute('aria-label', 'Choose client DNS for ' + node.name);
-                dnsButton.addEventListener('click', () => {
-                    dnsButton.hidden = true;
-                    dnsMode.hidden = false;
-                    dnsMode.focus();
-                });
-                dnsMode.addEventListener('change', (event) => {
-                    void mutate(event.currentTarget, () => api('setProxyDnsMode', {id: node.id, mode: dnsMode.value}),
-                        'Proxy DNS updated.', () => void reloadProxyCatalog());
-                });
-                dnsMode.addEventListener('blur', () => {
-                    dnsMode.hidden = true;
-                    dnsButton.hidden = false;
-                });
-                core.insertBefore(dnsButton, core.querySelector('small'));
-                core.append(dnsMode);
                 const remove = button('Remove', (event) => {
                     if (window.confirm('Remove “' + node.name + '” from the proxy list?')) {
                         void mutate(event.currentTarget, () => api('removeProxyNode', {id: node.id}),
@@ -5101,13 +5108,24 @@
             updateUrChoices();
         });
         byId('ur-create-proxy').addEventListener('click', () => { byId('ur-proxy-choice').hidden = false; });
+        const updateUrDnsCustom = () => {
+            const show = byId('ur-dns-mode').value === 'custom';
+            byId('ur-dns-custom-field').hidden = !show;
+            byId('ur-dns-custom-help').hidden = !show;
+            byId('ur-dns-custom').required = show;
+        };
+        byId('ur-dns-mode').addEventListener('change', updateUrDnsCustom);
+        updateUrDnsCustom();
         byId('ur-import').addEventListener('click', (event) => {
+            if (byId('ur-dns-mode').value === 'custom' && !byId('ur-dns-custom').reportValidity()) return;
             const id = byId('ur-existing').value;
             const protocol = byId('ur-protocol').value;
             const name = byId('ur-name').value.trim();
+            const dnsMode = byId('ur-dns-mode').value;
+            const dnsCustom = dnsMode === 'custom' ? byId('ur-dns-custom').value.trim() : '';
             const payload = id === 'new' ? {location: byId('ur-location').value, mode: byId('ur-mode').value,
-                name, protocol, dnsMode: byId('ur-dns-mode').value} :
-                {id, protocol, dnsMode: byId('ur-dns-mode').value};
+                name, protocol, dnsMode, dnsCustom} :
+                {id, protocol, dnsMode, dnsCustom};
             void mutate(event.currentTarget, () => api(id === 'new' ? 'urnetworkCreate' : 'urnetworkImport', payload),
                 'URnetwork proxy added.', () => { void refreshUrProxies(); void reloadProxyCatalog(); });
         });

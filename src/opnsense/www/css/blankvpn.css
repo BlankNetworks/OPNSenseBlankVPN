@@ -1133,6 +1133,10 @@
     width: 8em;
 }
 
+.blankvpn .bv-server-dns-column {
+    width: 10em;
+}
+
 .blankvpn .bv-server-ping-column {
     width: 8em;
 }
@@ -1182,17 +1186,46 @@
     white-space: nowrap;
 }
 
-.blankvpn .bv-proxy-dns-mode {
-    max-width: 11em;
-    margin-top: .3em;
+.blankvpn .bv-dns-chip {
+    border: 1px solid var(--bv-line);
+    border-radius: 999px;
+    padding: .2em .65em;
+    color: var(--bv-ink);
+    background: var(--bv-raised);
+    cursor: pointer;
+    font-size: .82em;
+    font-weight: 600;
+    line-height: 1.4;
+    white-space: nowrap;
 }
 
-.blankvpn .bv-proxy-dns-button {
-    min-height: 0;
-    margin: 0 0 0 .4em;
-    padding: 0;
-    font-size: .85em;
+.blankvpn .bv-dns-chip:hover,
+.blankvpn .bv-dns-chip:focus-visible {
+    border-color: var(--bv-accent);
+    color: var(--bv-accent);
 }
+
+.blankvpn .bv-dns-dialog {
+    width: min(28rem, calc(100% - 2rem));
+    margin: auto;
+    padding: 1.2rem;
+    border: 1px solid var(--bv-line);
+    border-radius: .9rem;
+    color: var(--bv-ink);
+    background: var(--bv-surface);
+    box-shadow: var(--bv-shadow);
+}
+
+.blankvpn .bv-dns-dialog::backdrop { background: #10172580; }
+.blankvpn .bv-dns-dialog-head { display: flex; justify-content: space-between; gap: 1rem; }
+.blankvpn .bv-dns-dialog-head h3 { margin: 0; }
+.blankvpn .bv-dns-dialog-head p { margin: .2em 0 1em; }
+.blankvpn .bv-dns-close { border: 0; background: transparent; color: var(--bv-muted); font-size: 1.5em; line-height: 1; cursor: pointer; }
+.blankvpn .bv-dns-dialog label { display: block; margin-bottom: .75em; }
+.blankvpn .bv-dns-dialog .form-control { margin-top: .3em; width: 100%; }
+.blankvpn .bv-dns-dialog > form > p { font-size: .85em; margin: -.2em 0 .8em; }
+.blankvpn .bv-dns-actions { display: flex; gap: .4em; }
+.blankvpn .bv-dns-actions .btn { min-height: 0; padding: .35em .7em; }
 
 .blankvpn .bv-ping-result {
     position: relative;

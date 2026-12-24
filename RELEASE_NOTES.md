@@ -1,3 +1,8 @@
+## 0.8.191
+
+- Show the current client DNS choice in a compact Proxy Login column. Open it to choose Automatic (Quad9 and Google), Quad9, Google, Alibaba, or a custom DNS-over-HTTPS resolver for that saved proxy. The custom field accepts a DNS-over-HTTPS URL or an IPv4 address whose server supports DNS-over-HTTPS.
+- Keep Alibaba opt-in. Validate custom endpoints before creating a URnetwork connection, and restart assigned proxy DNS when its selection changes. Bootstrap DNS for the proxy endpoint remains separate.
+
 ## 0.8.190
 
 - A destination-only Multi-Path server swap now leaves its saved entries out of overlap validation, including when a managed feed refreshes while the picker is open. Entry edits and changes between a routed server and Bypass continue to check for conflicts. British Streaming's existing domains are preserved when its server is changed.

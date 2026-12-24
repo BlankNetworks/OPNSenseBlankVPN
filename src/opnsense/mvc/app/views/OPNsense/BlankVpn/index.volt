@@ -1,6 +1,6 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.188" rel="stylesheet">
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.191" rel="stylesheet">
 <link href="{{ cache_safe('/ui/css/blankvpn-lookout.css') }}&blankvpn=0.8.188" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.188" defer></script>
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.191" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -155,7 +155,15 @@
                             <button id="bv-ur-refresh" type="button" class="btn btn-link bv-ur-refresh">Refresh connections</button>
                             <p id="bv-ur-capability" class="text-muted">Loading account connections…</p>
                             <div class="bv-actions"><button id="bv-ur-create-vpn" type="button" class="btn btn-primary">Add to VPN Servers</button><button id="bv-ur-create-proxy" type="button" class="btn btn-primary">Add to Proxies</button></div>
-                            <div id="bv-ur-proxy-choice" hidden><div class="bv-fields"><label>Proxy type <select id="bv-ur-protocol" class="form-control"><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label><label>Client DNS <select id="bv-ur-dns-mode" class="form-control"><option value="auto">Automatic (Quad9 and Google)</option><option value="alibaba">Alibaba (China)</option></select></label></div><button id="bv-ur-import" type="button" class="btn btn-primary">Save proxy</button></div>
+                            <div id="bv-ur-proxy-choice" hidden>
+                                <div class="bv-fields">
+                                    <label>Proxy type <select id="bv-ur-protocol" class="form-control"><option value="https">HTTPS</option><option value="socks5">SOCKS5</option></select></label>
+                                    <label>Client DNS <select id="bv-ur-dns-mode" class="form-control"><option value="auto">Automatic (Quad9 + Google)</option><option value="quad9">Quad9</option><option value="google">Google</option><option value="alibaba">Alibaba (China)</option><option value="custom">Custom DNS-over-HTTPS</option></select></label>
+                                    <label id="bv-ur-dns-custom-field" hidden>Custom DNS-over-HTTPS URL <input id="bv-ur-dns-custom" class="form-control" maxlength="256" placeholder="https://1.1.1.1/dns-query" spellcheck="false" autocomplete="off"></label>
+                                </div>
+                                <p id="bv-ur-dns-custom-help" class="text-muted" hidden>Enter a DNS-over-HTTPS URL or an IPv4 address whose server supports DNS-over-HTTPS.</p>
+                                <button id="bv-ur-import" type="button" class="btn btn-primary">Save proxy</button>
+                            </div>
                             <p class="text-muted">Best Available chooses a nearby provider. Hosted connections use Strong Anonymization. WireGuard and proxy connections do not include the native app's post-quantum encryption.</p>
                         </div>
                         <div id="bv-ur-connection-preview" hidden>
@@ -520,6 +528,7 @@
                     <col>
                     <col class="bv-server-protocol-column">
                     <col class="bv-server-core-column">
+                    <col class="bv-server-dns-column">
                     <col class="bv-server-ping-column">
                     <col class="bv-server-actions-column">
                 </colgroup>
@@ -530,6 +539,7 @@
                         <th scope="col" role="columnheader">Server</th>
                         <th scope="col" role="columnheader">Protocol</th>
                         <th scope="col" role="columnheader">Core</th>
+                        <th scope="col" role="columnheader">Client DNS</th>
                         <th scope="col" role="columnheader">Test result</th>
                         <th scope="col" role="columnheader" class="bv-server-actions-cell">Action</th>
                     </tr>
@@ -537,6 +547,15 @@
                 <tbody id="bv-proxy-list" role="rowgroup"></tbody>
             </table>
         </div>
+        <dialog id="bv-proxy-dns-dialog" class="bv-dns-dialog" aria-labelledby="bv-proxy-dns-title">
+            <form id="bv-proxy-dns-form">
+                <div class="bv-dns-dialog-head"><div><h3 id="bv-proxy-dns-title">Client DNS</h3><p id="bv-proxy-dns-name" class="text-muted"></p></div><button id="bv-proxy-dns-close" type="button" class="bv-dns-close" aria-label="Close DNS settings">×</button></div>
+                <label>Resolver <select id="bv-proxy-dns-mode" class="form-control"><option value="auto">Automatic (Quad9 + Google)</option><option value="quad9">Quad9</option><option value="google">Google</option><option value="alibaba">Alibaba (China)</option><option value="custom">Custom DNS-over-HTTPS</option></select></label>
+                <label id="bv-proxy-dns-custom-field" hidden>Custom DNS-over-HTTPS URL <input id="bv-proxy-dns-custom" class="form-control" maxlength="256" placeholder="https://1.1.1.1/dns-query" spellcheck="false" autocomplete="off"></label>
+                <p id="bv-proxy-dns-custom-help" class="text-muted" hidden>Use a DNS-over-HTTPS URL, or an IPv4 address with DNS-over-HTTPS support.</p>
+                <div class="bv-dns-actions"><button type="submit" class="btn btn-primary">Save DNS</button><button id="bv-proxy-dns-cancel" type="button" class="btn btn-default">Cancel</button></div>
+            </form>
+        </dialog>
         <div class="bv-actions" id="bv-proxy-pages" hidden>
             <button id="bv-proxy-prev" type="button" class="btn btn-default">Previous</button>
             <button id="bv-proxy-next" type="button" class="btn btn-default">Next</button>
