@@ -47,13 +47,13 @@ On a fresh install, **LAN** is preselected, **Default Connection** is Local ISP,
 
 ### Download packages directly
 
-The [0.8.187 release assets](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.187) remain available for inspection. That release predates signed first installation. For a new install or upgrade, use the signed repository installer above after this change is published.
+The [0.8.188 release assets](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/tag/v0.8.188) are available for inspection. Use the signed repository installer above for installation or upgrade; a checksum beside a downloaded asset alone does not authenticate its publisher.
 
 | OPNsense | x86-64 / amd64 | ARM64 / aarch64 |
 | --- | --- | --- |
-| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-aarch64.pkg.sha256) |
-| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-26.1-aarch64.pkg.sha256) |
-| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.187/os-blank-vpn-0.8.187-25.7-aarch64.pkg.sha256) |
+| 26.7 / FreeBSD 15 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-aarch64.pkg.sha256) |
+| 26.1 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-26.1-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-26.1-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-26.1-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-26.1-aarch64.pkg.sha256) |
+| 25.7 / FreeBSD 14 | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-25.7-amd64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-25.7-amd64.pkg.sha256) | [Package](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-25.7-aarch64.pkg) · [SHA-256](https://github.com/BlankNetworks/OPNSenseBlankVPN/releases/download/v0.8.188/os-blank-vpn-0.8.188-25.7-aarch64.pkg.sha256) |
 
 ## Compatibility
 
@@ -88,18 +88,6 @@ The package starts with routing disabled. Choose the path you use; Tailscale set
 | Tailscale exit-node client | Install and connect Tailscale separately. In OPNsense Tailscale settings, enable **Advertise Exit Node** and advanced **Disable SNAT**, and turn off **Accept DNS**. Approve the exit node in Tailscale admin and select it on the client. Add the router's Tailscale IP as a global nameserver with **Use with exit node** and **Override DNS servers** enabled. Then choose **Tailscale** coverage and assign a server in Blank VPN. See [Assign a Tailscale peer](#assign-a-tailscale-peer). |
 
 For Tailscale, the DNS override changes DNS for every device in the tailnet, including devices without a Blank VPN routing rule. Those devices must be able to reach this router. Check the selected client's web IP and DNS resolver after setup. If the browser uses Secure DNS or another encrypted resolver, configure that separately; the router's port 53 redirect cannot select its provider.
-
-### Pin a version
-
-To pin this release instead, use the following command. It also checks the installer digest before running it.
-
-Replace `root@ROUTER` with your router's SSH target. This command installs release **0.8.187** on a supported amd64 or aarch64 OPNsense router.
-
-```sh
-ssh root@ROUTER 'fetch -o /tmp/blankvpn-install-0.8.187.sh https://raw.githubusercontent.com/BlankNetworks/OPNSenseBlankVPN/v0.8.187/scripts/install.sh && sha256 -c 550ceb6d311d649147d79c3af3f6199ea397f6637081eae28d536f41520e0a64 /tmp/blankvpn-install-0.8.187.sh && sh /tmp/blankvpn-install-0.8.187.sh'
-```
-
-The latest-release command remains the same for future releases. The pinned public key is checked before the package repository is trusted.
 
 ### Package verification
 

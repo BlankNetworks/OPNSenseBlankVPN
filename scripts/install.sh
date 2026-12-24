@@ -2,7 +2,7 @@
 # Install the package pinned to this release on a supported OPNsense router.
 set -eu
 
-version=0.8.187
+version=0.8.188
 repository=https://blanknetworks.github.io/OPNSenseBlankVPN
 signing_key_sha256=dad2499cd97e6c44f590daa89a62ef6a05527c328c6324d3908c3d6045dc1e88
 
