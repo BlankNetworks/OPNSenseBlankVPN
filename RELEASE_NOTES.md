@@ -1,3 +1,8 @@
+## 0.8.189
+
+- Start each persistent FreeBSD proxy bridge with a TUN descriptor opened by a short-lived root launcher. The launcher drops to `_blankvpn` before executing tun2socks; the core receives only that descriptor. This fixes saved Mysterium routes that passed a temporary ping test but showed "Selected server unavailable" in Multi-Path after the unprivileged-worker change.
+- Tested the descriptor handoff on the OPNsense 26.7 router: tun2socks remained running as `_blankvpn` with the intended TUN open. With the corrected point to point address, both assigned proxy tunnels started; the YouTube San Juan Multi-Path entry became Active and passed at 463.6 ms. The signed package upgrade will confirm that the fix survives installation.
+
 ## 0.8.188
 
 - Authenticate first installation with a pinned signing key, a signed installer script, and the signed FreeBSD package repository. Require a detached signature on the approved proxy core catalog before a core update can use its pinned archive checksum.

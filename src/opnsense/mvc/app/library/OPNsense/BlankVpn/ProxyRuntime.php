@@ -850,6 +850,7 @@ final class ProxyRuntime
             'id' => $route['id'], 'node' => $route['node'], 'core' => $node['core'], 'binaries' => $binaries,
             'configVersion' => self::CONFIG_VERSION, 'dnsMode' => ProxyCatalog::dnsMode($node)
         ]);
+        $stage = 'proxy core startup';
         try {
             if ($configuration['adapter'] !== null) {
                 $adapter = $paths . '/adapter.json';
@@ -866,17 +867,21 @@ final class ProxyRuntime
                 return;
             }
             self::waitForSocket($route['proxyDns'], $slot, 'mihomo', 'udp4');
+            $stage = 'TUN creation';
             Resolver::command(['/sbin/ifconfig', $interface, 'create']);
             $device = '/dev/' . $interface;
             if (!is_file($device) && !file_exists($device)) {
                 throw new RuntimeException('The proxy TUN device was not created.');
             }
-            Resolver::command(['/usr/sbin/chown', self::WORKER . ':' . self::WORKER, $device]);
-            Resolver::command(['/bin/chmod', '0600', $device]);
+            // The root launcher opens this specific TUN before dropping privileges.
+            // tun2socks must receive the descriptor: tun:// would try to create
+            // an interface which already exists and exit immediately.
+            $stage = 'unprivileged TUN bridge launch';
             self::launch($slot, 'bridge', [
-                $binaries['bridge'], '--device', 'tun://' . $interface,
-                '--proxy', 'socks5://127.0.0.1:' . $route['socksPort'], '--loglevel', 'error', '--mtu', '1400'
-            ]);
+                '/usr/local/bin/python3.13',
+                '/usr/local/opnsense/scripts/OPNsense/BlankVpn/tun_bridge.py',
+                $interface, $binaries['bridge'], (string)$route['socksPort']
+            ], false);
             for ($attempt = 0; $attempt < 20; $attempt++) {
                 if (self::ifconfig($interface) !== '' && self::pid($slot, 'bridge') !== null) {
                     break;
@@ -886,8 +891,10 @@ final class ProxyRuntime
             if (self::ifconfig($interface) === '' || self::pid($slot, 'bridge') === null) {
                 throw new RuntimeException('The FreeBSD proxy tunnel did not start.');
             }
+            $stage = 'TUN address configuration';
             Resolver::command([
-                '/sbin/ifconfig', $interface, 'inet', $route['address'], 'description', 'BlankVPN-' . $route['id'], 'up'
+                '/sbin/ifconfig', $interface, 'inet', explode('/', $route['address'])[0], $route['peer'],
+                'netmask', '255.255.255.252', 'description', 'BlankVPN-' . $route['id'], 'up'
             ]);
             if (!self::ready($route)) {
                 throw new RuntimeException('The proxy tunnel started without a usable interface.');
@@ -896,7 +903,7 @@ final class ProxyRuntime
             if (!$testOnly) {
                 self::stop($slot);
             }
-            throw $error;
+            throw new RuntimeException($stage . ': ' . $error->getMessage(), 0, $error);
         }
     }
 
@@ -1000,10 +1007,10 @@ final class ProxyRuntime
         }
     }
 
-    private static function launch(int $slot, string $name, array $command): void
+    private static function launch(int $slot, string $name, array $command, bool $dropPrivileges = true): void
     {
         Resolver::command([
-            '/usr/sbin/daemon', '-f', '-u', self::WORKER,
+            '/usr/sbin/daemon', '-f', ...($dropPrivileges ? ['-u', self::WORKER] : []),
             '-p', self::path($slot) . '/' . $name . '.pid', '--', ...$command
         ]);
     }
@@ -1044,8 +1051,8 @@ final class ProxyRuntime
             return null;
         }
         $valid = match ($name) {
-            'bridge' => str_contains($args, 'tun://tun' . (200 + $slot) . ' ') &&
-                str_contains($args, 'socks5://127.0.0.1:' . (47220 + $slot) . ' '),
+            'bridge' => preg_match('/(?:^| )--device fd:\/\/[0-9]+(?: |$)/', $args) === 1 &&
+                str_contains($args, '--proxy socks5://127.0.0.1:' . (47220 + $slot) . ' '),
             'mihomo' => str_ends_with($args, $paths . '/mihomo.json'),
             'adapter' => str_ends_with($args, $paths . '/adapter.json'),
             default => false

@@ -1,3 +1,9 @@
+## Unprivileged FreeBSD proxy bridge, 0.8.189
+
+On the R86S after installing 0.8.188, the new San Juan Mysterium server passed a standalone temporary proxy check at 475.2 ms, but assigning it to YouTube Multi-Path produced Fail and a guarded, unavailable route. The router reported that its persistent FreeBSD proxy tunnel did not start. A direct diagnostic showed that `tun2socks --device tun://tun250` exited because the root-created interface already existed. A Python launcher opened the specific existing TUN as root, cleared supplemental groups, dropped to `_blankvpn`, and executed tun2socks with `fd://3`. The worker stayed running under `_blankvpn`. The FD path also required an explicit point to point peer address in the subsequent `ifconfig` call.
+
+The corrected runtime was applied on the router as a pre-release hotfix. `configctl blankvpn proxies` then reported both assigned proxy routes active with no errors, and `configctl blankvpn reload` completed. After a fresh browser Test, YouTube Multi-Path showed `Local / Tailscale · Active` and `Trinidad and Tobago · san_juan · 463.6 ms`. The normal signed package upgrade and a client traffic test are still pending.
+
 ## Independent bulk tests and proxy group setup, 0.8.187
 
 The four viewport OPNsense dashboard fixtures pass, including a four request proxy batch with a failed middle request and a later server still tested. The R86S reports `net.link.tun.devfs_cloning=1` while `/dev/tun` is absent, confirming that the previous preflight rejected a valid on demand TUN setup. Its proxy runtime also records two assigned routes blocked by unowned reserved TUN interfaces; read only `ifconfig` shows those interfaces down, without addresses or owners. The proxy PHP fixture checks that only this exact idle state can be reclaimed. A live Birmingham Multi-Path save and mixed Trinidad group save after installation remain to be verified. Existing routes were not changed during this investigation.
