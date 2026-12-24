@@ -1,3 +1,7 @@
+## 0.8.192
+
+- Keep Proxy Login's Test, Edit, and Remove actions in one compact row at phone and desktop widths. Reduce their padding without changing the DNS selector or routing settings.
+
 ## 0.8.191
 
 - Show the current client DNS choice in a compact Proxy Login column. Open it to choose Automatic (Quad9 and Google), Quad9, Google, Alibaba, or a custom DNS-over-HTTPS resolver for that saved proxy. The custom field accepts a DNS-over-HTTPS URL or an IPv4 address whose server supports DNS-over-HTTPS.

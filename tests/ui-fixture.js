@@ -1275,6 +1275,10 @@ document.addEventListener('DOMContentLoaded', async () => {
             assert(presentation !== 'table' && buttons[0].top >= identity.bottom - 1,
                 name + ' must stack its details and actions when the available space is narrow.');
         }
+        if (name === 'Proxy servers') {
+            assert(buttons.every(button => Math.abs(button.top - buttons[0].top) < 1),
+                'Proxy Test, Edit, and Remove must stay on one line at every viewport.');
+        }
     };
     checkServerLayout(vpnRow, 'Saved VPN servers', vpnRow.querySelector('[data-vpn-status]'));
     const beforeVpn = geometry(vpnRow);

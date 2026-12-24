@@ -1190,6 +1190,18 @@
     white-space: nowrap;
 }
 
+.blankvpn .bv-proxy-server-table .bv-server-controls {
+    flex-wrap: nowrap;
+    gap: .25em;
+}
+
+.blankvpn .bv-proxy-server-table .bv-server-controls .btn {
+    flex: 0 0 auto;
+    min-height: 2em;
+    padding: .25em .5em;
+    font-size: .88em;
+}
+
 .blankvpn .bv-dns-chip {
     border: 1px solid var(--bv-line);
     border-radius: 999px;

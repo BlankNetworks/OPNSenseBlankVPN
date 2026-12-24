@@ -1,6 +1,6 @@
-<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.191" rel="stylesheet">
+<link href="{{ cache_safe('/ui/css/blankvpn.css') }}&blankvpn=0.8.192" rel="stylesheet">
 <link href="{{ cache_safe('/ui/css/blankvpn-lookout.css') }}&blankvpn=0.8.188" rel="stylesheet">
-<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.191" defer></script>
+<script src="{{ cache_safe('/ui/js/blankvpn.js') }}&blankvpn=0.8.192" defer></script>
 
 <div id="blankvpn" class="blankvpn">
     <header class="bv-heading bv-hero">
@@ -521,7 +521,7 @@
             <span id="bv-proxy-selected-count" class="text-muted" role="status">0 selected</span>
         </div>
         <div class="bv-scroll bv-server-scroll">
-            <table class="table bv-table bv-server-table" role="table">
+            <table class="table bv-table bv-server-table bv-proxy-server-table" role="table">
                 <colgroup>
                     <col class="bv-server-selection-column">
                     <col>
