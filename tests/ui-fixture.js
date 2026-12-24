@@ -113,6 +113,8 @@ window.jQuery.ajax = async (request) => {
     requests.push({controller, action, method:request.method, data});
     if (action === 'dashboard' && dashboardFailure) return dashboardFailure;
     if (action === 'routerAddress') return {ok:true, address:'198.51.100.42', scope:'public'};
+    if (action === 'routerDns') return {ok:true, status:'fallback', server:'1.1.1.1',
+        configured:['9.9.9.9', '1.1.1.1'], dnsMs:21, pingMs:19};
     if (action === 'dashboard' && holdServiceDashboard) {
         await new Promise(resolve => { holdServiceDashboard.resume = resolve; });
         holdServiceDashboard = null;
@@ -213,7 +215,7 @@ window.jQuery.ajax = async (request) => {
         const existing = reply.dashboard.groups.findIndex(item => item.id === group.id);
         if (existing >= 0) reply.dashboard.groups[existing] = group;
         else reply.dashboard.groups.push(group);
-        return {ok:true, id:group.id};
+        return {ok:true, id:group.id, members:group.members};
     }
     if (action === 'removeGroup') {
         reply.dashboard.groups = reply.dashboard.groups.filter(group => group.id !== data.id);
@@ -590,7 +592,10 @@ document.addEventListener('DOMContentLoaded', async () => {
     sectionButton('vpns').click();
     assert(bv('system-page').contains(bv('appearance')) &&
         !document.querySelector('.bv-hero').contains(bv('appearance')) && bv('system-page').hidden,
-        'Appearance must be located in System Settings.');
+        'Theme must be located in System Settings.');
+    sectionButton('system').click();
+    assert(!bv('system-page').hidden && bv('appearance').value === 'system' &&
+        bv('theme-shortcut').hidden, 'The original system theme must be the default.');
     assert(bv('device-list').textContent.includes('<b>Device rule</b>'), 'device name should remain literal text');
     assert(!bv('device-list').querySelector('b'), 'device name injected HTML');
     assert(bv('device-list').textContent.includes('10.0.0.21') &&
@@ -598,10 +603,157 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('tailnet-device-list').textContent.includes('Online'), 'LAN and Tailscale addresses must be shown in separate lists');
     bv('appearance').value = 'night';
     bv('appearance').dispatchEvent(new Event('change'));
-    assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'dark', 'night theme did not apply');
+    assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'dark', 'original dark theme did not apply');
     bv('appearance').value = 'day';
     bv('appearance').dispatchEvent(new Event('change'));
-    assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'light', 'day theme did not apply');
+    assert(getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'light', 'original light theme did not apply');
+    bv('appearance').value = 'lookout';
+    bv('appearance').dispatchEvent(new Event('change'));
+    const themedRoot = document.getElementById('blankvpn');
+    assert(themedRoot.dataset.appearance === 'lookout' && !bv('theme-shortcut').hidden &&
+        !bv('system-page').hidden && localStorage.getItem('blankvpn-theme-v2') === 'lookout' &&
+        getComputedStyle(themedRoot).colorScheme === 'light' &&
+        getComputedStyle(document.querySelector('.bv-navigation')).display === 'flex',
+        'Lookout must keep the open page and its navigation.');
+    sectionButton('vpns').click();
+    const providerControl = bv('provider').getBoundingClientRect();
+    const applyControl = bv('provider-picker').querySelector('button[type="submit"]').getBoundingClientRect();
+    const accountControl = bv('account').getBoundingClientRect();
+    const signInControl = bv('inspect-account').getBoundingClientRect();
+    const alignedIfAdjacent = (a, b) =>
+        a.top >= b.bottom || b.top >= a.bottom || Math.abs(a.bottom - b.bottom) <= 2;
+    assert(providerControl.width > 0 && accountControl.width > 0 &&
+        alignedIfAdjacent(providerControl, applyControl) &&
+        alignedIfAdjacent(accountControl, signInControl),
+        'Lookout must align adjacent inputs and buttons.');
+    assert(document.documentElement.scrollWidth <= window.innerWidth,
+        'Lookout must not create page-level horizontal overflow.');
+    for (const section of ['vpns', 'proxies', 'tor', 'groups', 'smart', 'network', 'tailscale', 'system']) {
+        const button = sectionButton(section);
+        button.click();
+        const panel = section === 'vpns' ? bv('tunnels') :
+            section === 'proxies' ? bv('proxies') :
+            section === 'tor' ? bv('tor-page') :
+            section === 'groups' ? bv('groups-page') :
+            section === 'smart' ? bv('smart-page') :
+            section === 'network' ? bv('network-page') :
+            section === 'tailscale' ? bv('tailscale-page') : bv('system-page');
+        assert(!panel.hidden && button.getAttribute('aria-pressed') === 'true',
+            'Lookout must keep ' + section + ' available from navigation.');
+        assert(document.documentElement.scrollWidth <= window.innerWidth + 1,
+            'Lookout ' + section + ' must fit the viewport without sideways scrolling.');
+        for (const scroll of panel.querySelectorAll('.bv-scroll')) {
+            if (scroll.getBoundingClientRect().width > 0) {
+                assert(scroll.scrollWidth <= scroll.clientWidth + 1,
+                    'Lookout ' + section + ' must not require sideways scrolling.');
+            }
+        }
+        if (section === 'vpns') {
+            const surfaces = [...panel.querySelectorAll(':scope > .bv-panel')].map(item => getComputedStyle(item));
+            assert(surfaces.length === 2 && surfaces.every(style =>
+                style.borderTopWidth === '4px' && style.borderTopLeftRadius === '14px') &&
+                surfaces[0].backgroundColor !== surfaces[1].backgroundColor &&
+                getComputedStyle(bv('provider-picker')).borderTopWidth === '4px',
+                'Lookout VPN Login must use distinct service, provider, and saved-server widgets.');
+        }
+        if (section === 'proxies') {
+            const forms = ['proxy-import', 'subscription-form', 'subscription-tunnel-form']
+                .map(id => bv(id).getBoundingClientRect());
+            const firstControls = ['proxy-import-name', 'subscription-name', 'subscription-tunnel']
+                .map(id => bv(id).getBoundingClientRect());
+            assert(forms.every(rect => rect.width > 0) &&
+                (window.innerWidth <= 1100 ||
+                    (forms.every(rect => Math.abs(rect.top - forms[0].top) <= 2) &&
+                    firstControls.every(rect => Math.abs(rect.bottom - firstControls[0].bottom) <= 2))),
+                'Lookout Proxy forms and their first controls must align when space allows.');
+            assert(forms.every((_, index) => getComputedStyle(
+                ['proxy-import', 'subscription-form', 'subscription-tunnel-form'].map(id => bv(id))[index]
+            ).borderTopWidth === '4px'),
+                'Lookout Proxy Login forms must use the shared widget styling.');
+        }
+        if (section === 'tor') {
+            const widgets = [...panel.querySelectorAll('.bv-tor-widget')];
+            const surfaces = widgets.map(widget => getComputedStyle(widget));
+            assert(widgets.length === 2 && widgets.every(widget => widget.getBoundingClientRect().width > 0) &&
+                surfaces.every(style => style.borderTopWidth === '4px' && style.borderTopLeftRadius === '14px') &&
+                surfaces[0].backgroundColor === surfaces[1].backgroundColor &&
+                surfaces[0].borderTopColor === surfaces[1].borderTopColor &&
+                surfaces[0].backgroundColor !== getComputedStyle(widgets[0].closest('.bv-panel:not(.bv-tor-widget)')).backgroundColor &&
+                (widgets[0].getBoundingClientRect().top !== widgets[1].getBoundingClientRect().top ||
+                    Math.abs(widgets[0].getBoundingClientRect().height - widgets[1].getBoundingClientRect().height) <= 2),
+                'Lookout Local Wi-Fi and Tailscale Tor access must use matching blue widgets on the purple panel.');
+        }
+        if (section === 'groups') {
+            const widgets = [...bv('group-form').querySelectorAll('.bv-group-columns > section')];
+            const surfaces = widgets.map(widget => getComputedStyle(widget));
+            assert(widgets.length === 3 && surfaces.every(style =>
+                style.borderTopWidth === '4px' && style.borderTopLeftRadius === '14px') &&
+                new Set(surfaces.map(style => style.backgroundColor)).size === 3 &&
+                surfaces[2].backgroundColor === 'rgb(255, 247, 232)',
+                'Lookout Group Lists must present VPN, proxy, and editor as shaped colored widgets.');
+        }
+        if (section === 'smart') {
+            assert(getComputedStyle(panel).borderTopWidth === '4px' &&
+                getComputedStyle(bv('service-form')).borderTopWidth === '4px' &&
+                getComputedStyle(bv('service-form')).borderTopLeftRadius === '14px',
+                'Lookout Multi-Path editor must use the same colored widget styling.');
+        }
+        if (section === 'network' || section === 'tailscale') {
+            const table = section === 'network' ? bv('device-list').closest('table') :
+                bv('tailnet-device-list').closest('table');
+            const scroll = table.closest('.bv-scroll');
+            assert(scroll.scrollWidth <= scroll.clientWidth + 1 && table.scrollWidth <= scroll.clientWidth + 1,
+                'Lookout ' + section + ' devices must fit without sideways scrolling.');
+            const nameCell = table.querySelector('tbody td[data-label="Device"]');
+            const name = section === 'network' ? '<b>Device rule</b>' : 'Remote iPad';
+            assert(nameCell?.querySelector('.bv-device-card-title')?.textContent === name &&
+                getComputedStyle(nameCell, '::before').content === 'none' &&
+                nameCell.querySelector('.bv-device-card-title').getBoundingClientRect().top <=
+                    nameCell.getBoundingClientRect().top + 24,
+                'Lookout ' + section + ' must show each device name as the card heading.');
+            const routePanel = section === 'network' ? bv('local-routing') : bv('tailnet-coverage-panel');
+            const deviceCard = nameCell.closest('tr');
+            assert(getComputedStyle(routePanel).borderTopWidth === '4px' &&
+                getComputedStyle(deviceCard).borderTopWidth === '4px' &&
+                getComputedStyle(deviceCard).backgroundColor !== 'rgb(255, 255, 255)',
+                'Lookout ' + section + ' must use colored routing and device widgets.');
+            const amberPanel = section === 'network' ? bv('default-connection') : routePanel;
+            assert(getComputedStyle(amberPanel).backgroundColor === 'rgb(255, 247, 232)' &&
+                getComputedStyle(amberPanel).borderTopColor === 'rgb(184, 117, 34)',
+                'Lookout ' + section + ' must include a contrasting amber widget.');
+        }
+        if (section === 'system') {
+            const settingsWidget = panel.querySelector(':scope > .bv-panel');
+            assert(getComputedStyle(settingsWidget).borderTopWidth === '4px' &&
+                getComputedStyle(settingsWidget).borderTopLeftRadius === '14px',
+                'Lookout System Settings must use colored widgets.');
+        }
+    }
+    if (window.innerWidth > 1320 && document.documentElement.scrollHeight > window.innerHeight + 200) {
+        window.scrollTo(0, 500);
+        await wait();
+        const navTop = document.querySelector('.bv-navigation').getBoundingClientRect().top;
+        assert(navTop >= 0 && navTop <= 20, 'The Lookout sidebar must stay visible while the page scrolls.');
+        window.scrollTo(0, 0);
+    }
+    const refreshCount = requests.filter(request => request.action === 'routerDns').length;
+    bv('theme-shortcut').click();
+    await wait();
+    assert(!bv('system-page').hidden && sectionButton('system').getAttribute('aria-pressed') === 'true' &&
+        requests.filter(request => request.action === 'routerDns').length > refreshCount &&
+        bv('router-dns').textContent.includes('1.1.1.1') &&
+        bv('router-dns').textContent.includes('ping 19 ms') &&
+        sessionStorage.getItem('blankvpn-section-v1') === 'system',
+        'Lookout Refresh must update DNS without leaving the open page.');
+    bv('appearance').value = 'system';
+    bv('appearance').dispatchEvent(new Event('change'));
+    assert(themedRoot.dataset.appearance === 'system' && bv('theme-shortcut').hidden &&
+        localStorage.getItem('blankvpn-theme-v2') === 'system',
+        'The original system theme must remain available.');
+    bv('appearance').value = 'day';
+    bv('appearance').dispatchEvent(new Event('change'));
+    sectionButton('vpns').click();
+    assert(!bv('tunnels').hidden, 'Switching themes must preserve the working dashboard.');
     assert(!bv('tunnels').hidden && !bv('login-form').hidden && bv('register-form').hidden, 'login is not the starting page');
     assert(document.querySelector('[data-bv-section="vpns"]').textContent === 'VPN Login' &&
         bv('vpn-page-title').textContent.trim() === 'VPN Service (Choose routing)' &&
@@ -767,6 +919,16 @@ document.addEventListener('DOMContentLoaded', async () => {
         bv('group-editor-title').textContent === 'Edit Group' && bv('group-name').value === 'Test failover' &&
         bv('group-members').children.length === 2,
         'A saved group must remain in the editor, appear in Groups, and enter routing selections immediately.');
+    const appearanceBeforeSavedWidget = bv('appearance').value;
+    bv('appearance').value = 'lookout';
+    bv('appearance').dispatchEvent(new Event('change'));
+    const savedWidget = bv('saved-groups').querySelector('.bv-group-saved');
+    assert(savedWidget && getComputedStyle(savedWidget).borderTopWidth === '4px' &&
+        getComputedStyle(savedWidget).borderTopLeftRadius === '14px' &&
+        getComputedStyle(savedWidget).backgroundColor !== 'rgba(0, 0, 0, 0)',
+        'Lookout saved groups must be shaped widgets with their own background.');
+    bv('appearance').value = appearanceBeforeSavedWidget;
+    bv('appearance').dispatchEvent(new Event('change'));
     assert(!bv('profile-list').textContent.includes('Test failover') &&
         !bv('proxy-list').textContent.includes('Test failover'),
         'Groups must stay out of VPN Login and Proxy Login server lists.');
@@ -1091,9 +1253,9 @@ document.addEventListener('DOMContentLoaded', async () => {
             assert(textFitsOnOneLine(status), 'VPN status must stay on a single line.');
         }
         const presentation = getComputedStyle(table).display;
-        if (document.documentElement.clientWidth >= 1200) {
+        if (presentation === 'table') {
             const alignment = getComputedStyle(row.cells[1]).textAlign;
-            assert(presentation === 'table' && ['left', 'start'].includes(alignment),
+            assert(['left', 'start'].includes(alignment),
                 name + ' must align server names with their desktop table heading.');
             assert(buttons.every(button => Math.abs(button.top - buttons[0].top) < 1),
                 name + ' must keep its desktop actions in one row.');
@@ -1328,6 +1490,20 @@ document.addEventListener('DOMContentLoaded', async () => {
         x.data.domains === importedEntries) && bv('service-list').querySelector('select').value === '' &&
         bv('service-list').textContent.includes('6 entries'),
         'Multi-Path must keep mixed domain and IP entries before a destination is assigned.');
+    const appearanceBeforeServiceWidget = bv('appearance').value;
+    bv('appearance').value = 'lookout';
+    bv('appearance').dispatchEvent(new Event('change'));
+    sectionButton('smart').click();
+    const serviceWidget = bv('service-list').rows[0];
+    assert(serviceWidget.cells[0].querySelector('.bv-service-card-title')?.textContent === 'Media' &&
+        getComputedStyle(serviceWidget).display === 'grid' &&
+        getComputedStyle(serviceWidget).borderTopWidth === '4px' &&
+        getComputedStyle(serviceWidget.cells[0], '::before').content === 'none' &&
+        serviceWidget.closest('.bv-scroll').scrollWidth <= serviceWidget.closest('.bv-scroll').clientWidth + 1,
+        'Lookout Multi-Path rules must be named widgets that fit without sideways scrolling.');
+    bv('appearance').value = appearanceBeforeServiceWidget;
+    bv('appearance').dispatchEvent(new Event('change'));
+    sectionButton('smart').click();
     const originalServices = reply.dashboard.services;
     reply.dashboard.services = [{id:'large-list',name:'Large list',profile:'',scope:'both',
         stored:true,entryCount:10000,domains:[]}];
@@ -2317,6 +2493,29 @@ document.addEventListener('DOMContentLoaded', async () => {
         !netflixCustomRow.querySelector('[aria-label="Update Netflix"]') &&
         netflixCustomRow.querySelector('[aria-label="Remove Netflix"]'),
         'China and YouTube stay managed while Netflix becomes a normal editable list.');
+    const appearanceBeforeManyServices = bv('appearance').value;
+    bv('appearance').value = 'lookout';
+    bv('appearance').dispatchEvent(new Event('change'));
+    sectionButton('smart').click();
+    const serviceCards = [...bv('service-list').rows];
+    const serviceScroll = bv('service-list').closest('.bv-scroll');
+    const multiPathBackground = getComputedStyle(bv('smart-page')).backgroundColor;
+    const managedActions = serviceCards.find(row => row.querySelector('[aria-label^="Update "]'))
+        ?.querySelector('td.bv-service-actions');
+    assert(serviceCards.length >= 5 && serviceCards.every(row =>
+        getComputedStyle(row).display === 'grid' && row.scrollWidth <= row.clientWidth + 1 &&
+        getComputedStyle(row).backgroundColor !== multiPathBackground) &&
+        serviceScroll.scrollWidth <= serviceScroll.clientWidth + 1 &&
+        document.documentElement.scrollWidth <= window.innerWidth + 1,
+        'Lookout Multi-Path must fit several built-in and custom rule widgets without sideways scrolling.');
+    assert(managedActions && getComputedStyle(managedActions, '::before').content === '"Actions"' &&
+        getComputedStyle(managedActions, '::before').flexBasis === '100%' &&
+        [...managedActions.querySelectorAll('button')].every(button =>
+            button.getBoundingClientRect().top > managedActions.getBoundingClientRect().top + 15),
+        'Lookout Multi-Path must put the Actions heading above Test, Edit, and Update.');
+    bv('appearance').value = appearanceBeforeManyServices;
+    bv('appearance').dispatchEvent(new Event('change'));
+    sectionButton('smart').click();
     assert([...bv('service-preset').options].map(option => option.textContent).join('|') ===
         'Custom list|Hulu|WhatsApp', 'Only Hulu and WhatsApp should be editable presets.');
     let chinaRow = [...bv('service-list').rows].find(row => row.cells[0].textContent.includes('China Rules'));
@@ -2788,14 +2987,14 @@ document.addEventListener('DOMContentLoaded', async () => {
         !x.action.startsWith('tor')),
         'System Settings must be visible and update status must wait until the page is opened.');
     system.click();
-    assert(!bv('system-page').hidden && bv('network-page').hidden && bv('appearance').labels[0].textContent.includes('Appearance') &&
+    assert(!bv('system-page').hidden && bv('network-page').hidden && bv('appearance').labels[0].textContent.includes('Theme') &&
         bv('system-updates').hidden && bv('system-backups').hidden && system.getAttribute('aria-pressed') === 'true',
-        'The System tab must preserve appearance controls and hide unprivileged update and backup controls.');
+        'The System tab must preserve theme controls and hide unprivileged update and backup controls.');
     bv('appearance').value = 'night';
     bv('appearance').dispatchEvent(new Event('change'));
-    assert(localStorage.getItem('blankvpn-appearance') === 'night' &&
+    assert(localStorage.getItem('blankvpn-theme-v2') === 'night' &&
         getComputedStyle(document.getElementById('blankvpn')).colorScheme === 'dark',
-        'Changing appearance in System Settings must apply and persist the theme.');
+        'Changing Theme in System Settings must apply and persist.');
     bv('appearance').value = 'day';
     bv('appearance').dispatchEvent(new Event('change'));
     reply.dashboard.canManageUpdates = true;

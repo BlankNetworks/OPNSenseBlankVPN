@@ -60,15 +60,22 @@
         let savedProvider = 'mullvad';
         let savedMystType = 'hosting';
         let savedDevicePins = [];
+        let savedSection = 'vpns';
         let routerAddressCheckedAt = 0;
         let routerAddressRequest = null;
         let routerAddressPublic = false;
+        let routerDnsCheckedAt = 0;
+        let routerDnsRequest = null;
         try {
             savedProvider = localStorage.getItem('blankvpn-last-vpn-provider') || 'mullvad';
             const type = localStorage.getItem('blankvpn-mysterium-server-type');
             if (['hosting', 'residential'].includes(type)) savedMystType = type;
             const pins = JSON.parse(localStorage.getItem('blankvpn-device-pins') || '[]');
             if (Array.isArray(pins)) savedDevicePins = pins.filter((key) => typeof key === 'string' && key.length < 100);
+            const section = sessionStorage.getItem('blankvpn-section-v1');
+            if (['vpns', 'proxies', 'tor', 'groups', 'smart', 'network', 'tailscale', 'system'].includes(section)) {
+                savedSection = section;
+            }
         } catch {
             // Browser storage can be unavailable; the router remains the source of saved settings.
         }
@@ -130,7 +137,7 @@
             updateAction: '',
             backup: null,
             privateBackup: null,
-            section: 'vpns',
+            section: savedSection,
             provider: savedProvider,
             vpnProviders: {},
             providerAccounts: {},
@@ -810,6 +817,7 @@
                 state.bulkPing.stop = true;
             }
             state.section = section;
+            try { sessionStorage.setItem('blankvpn-section-v1', section); } catch { /* Browser storage is optional. */ }
             if (section === 'network' || section === 'tailscale') {
                 selectRoutingScope(section === 'tailscale' ? 'tailscale' : 'local', false);
             }
@@ -1272,6 +1280,10 @@
                 const identity = [assignment?.mac || device?.mac, assignment?.alternateMac || '',
                     device?.arpConfirmed === false ? 'DHCP lease' : ''];
                 const deviceCell = cell(row, name, 'Device', tailnet ? 'Tailscale' : identity.filter(Boolean).join(' · '));
+                const deviceTitle = document.createElement('span');
+                deviceTitle.className = 'bv-device-card-title';
+                deviceTitle.textContent = name;
+                deviceCell.firstChild.replaceWith(deviceTitle);
                 if (!tailnet) deviceCell.title = identity.filter(Boolean).join(' · ');
                 setOfflineBadge(deviceCell, offline, tailnet);
                 if (state.canManage) {
@@ -2431,6 +2443,10 @@
                         : entryCount + (entryCount === 1 ? ' entry' : ' entries');
                     cell(row, serviceName, 'Service', managedDetail);
                     const serviceCell = row.cells[0];
+                    const serviceTitle = document.createElement('span');
+                    serviceTitle.className = 'bv-service-card-title';
+                    serviceTitle.textContent = serviceName;
+                    serviceCell.firstChild.replaceWith(serviceTitle);
                     {
                         const download = document.createElement('a');
                         download.href = '#';
@@ -3095,13 +3111,44 @@
             routerAddressPublic = scope === 'public';
         }
 
-        function refreshRouterAddress() {
-            if (routerAddressRequest || Date.now() - routerAddressCheckedAt < 600000) return;
+        function refreshRouterAddress(force = false) {
+            if (routerAddressRequest) return routerAddressRequest;
+            if (!force && Date.now() - routerAddressCheckedAt < 600000) return Promise.resolve();
             routerAddressCheckedAt = Date.now();
             routerAddressRequest = api('routerAddress', undefined, '', 'service', 5000)
                 .then((result) => showRouterAddress(result.address, result.scope))
                 .catch(() => { /* The dashboard keeps its local address if WAN lookup is unavailable. */ })
                 .finally(() => { routerAddressRequest = null; });
+            return routerAddressRequest;
+        }
+
+        function showRouterDns(result) {
+            const label = byId('router-dns');
+            const servers = array(result?.configured).filter((server) => typeof server === 'string');
+            const valid = typeof result?.server === 'string' && /^[0-9a-fA-F:.]+$/.test(result.server);
+            if (valid && ['primary', 'fallback'].includes(result.status)) {
+                const ping = Number.isFinite(result.pingMs) ? result.pingMs + ' ms' : 'unavailable';
+                label.textContent = '(DNS ' + result.server + ' · ping ' + ping + ')';
+                label.title = (result.status === 'fallback' ? 'Using a DNS fallback. ' : '') +
+                    'DNS lookup ' + (Number.isFinite(result.dnsMs) ? result.dnsMs + ' ms' : 'succeeded') +
+                    '. Configured: ' + servers.join(', ');
+            } else {
+                label.textContent = result?.status === 'unconfigured' ? '(DNS not configured)' : '(DNS unavailable)';
+                label.title = servers.length ? 'Configured: ' + servers.join(', ') : 'No system DNS servers configured.';
+            }
+            label.dataset.status = result?.status || 'unavailable';
+            label.hidden = false;
+        }
+
+        function refreshRouterDns(force = false) {
+            if (routerDnsRequest) return routerDnsRequest;
+            if (!force && Date.now() - routerDnsCheckedAt < 30000) return Promise.resolve();
+            routerDnsCheckedAt = Date.now();
+            routerDnsRequest = api('routerDns', undefined, '', 'service', 19000)
+                .then(showRouterDns)
+                .catch(() => showRouterDns({status: 'unavailable', configured: []}))
+                .finally(() => { routerDnsRequest = null; });
+            return routerDnsRequest;
         }
 
         async function refreshSignInStatus() {
@@ -3129,6 +3176,7 @@
                     showRouterAddress(data.settings.dashboardAddresses?.lan, 'local');
                 }
                 refreshRouterAddress();
+                refreshRouterDns();
                 if (data.settings.devicePinsSaved) {
                     state.devicePins = new Set(array(data.settings.devicePins));
                 }
@@ -4884,7 +4932,7 @@
             status.textContent = 'Saving group…';
             let saved = false;
             void mutate(event.submitter || byId('group-save'), () => api('saveGroup', payload), 'Server group saved.', (result) => {
-                const group = {id: result.id, name: draft.name, members: [...draft.members]};
+                const group = {id: result.id, name: draft.name, members: array(result.members)};
                 const index = state.groups.findIndex((item) => item.id === group.id);
                 if (index < 0) state.groups.push(group);
                 else state.groups[index] = group;
@@ -5553,24 +5601,43 @@
         });
 
         const appearance = byId('appearance');
+        const themeShortcut = byId('theme-shortcut');
         try {
-            const saved = localStorage.getItem('blankvpn-appearance');
-            if (['system', 'day', 'night'].includes(saved)) {
+            const saved = localStorage.getItem('blankvpn-theme-v2');
+            if (['system', 'day', 'night', 'lookout'].includes(saved)) {
                 appearance.value = saved;
             }
         } catch {
             appearance.value = 'system';
         }
-        root.dataset.appearance = appearance.value;
-        appearance.addEventListener('change', () => {
+        const applyAppearance = () => {
             root.dataset.appearance = appearance.value;
+            themeShortcut.hidden = appearance.value !== 'lookout';
+        };
+        applyAppearance();
+        appearance.addEventListener('change', () => {
+            applyAppearance();
             try {
-                localStorage.setItem('blankvpn-appearance', appearance.value);
+                localStorage.setItem('blankvpn-theme-v2', appearance.value);
             } catch {
                 // The current theme still applies when browser storage is unavailable.
             }
         });
+        themeShortcut.addEventListener('click', async () => {
+            const section = state.section;
+            themeShortcut.disabled = true;
+            try {
+                await refreshDashboard();
+                await Promise.all([refreshRouterAddress(true), refreshRouterDns(true)]);
+                if (section === 'tor') await refreshTor();
+                if (['network', 'tailscale'].includes(section)) await refreshDeviceAvailability();
+                if (['proxies', 'groups'].includes(section)) await refreshProxyCatalog();
+            } finally {
+                themeShortcut.disabled = false;
+            }
+        });
         byId('dashboard-retry').addEventListener('click', () => void refreshDashboard());
+        showSection(state.section);
         void refreshDashboard().then(() => refreshUrStatus());
         window.setInterval(() => {
             if (document.hidden || state.busy) {
