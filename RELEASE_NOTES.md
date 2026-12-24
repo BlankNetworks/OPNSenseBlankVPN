@@ -1,3 +1,7 @@
+## 0.8.190
+
+- A destination-only Multi-Path server swap now leaves its saved entries out of overlap validation, including when a managed feed refreshes while the picker is open. Entry edits and changes between a routed server and Bypass continue to check for conflicts. British Streaming's existing domains are preserved when its server is changed.
+
 ## 0.8.189
 
 - Start each persistent FreeBSD proxy bridge with a TUN descriptor opened by a short-lived root launcher. The launcher drops to `_blankvpn` before executing tun2socks; the core receives only that descriptor. This fixes saved Mysterium routes that passed a temporary ping test but showed "Selected server unavailable" in Multi-Path after the unprivileged-worker change.

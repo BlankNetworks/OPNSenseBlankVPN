@@ -1,3 +1,7 @@
+## British Streaming destination overlap check, 0.8.190
+
+The current R86S configuration has British Streaming bound to its saved UK proxy with 169 entries and Google bound to Bypass. A read-only check of the live configuration confirmed that Google is excluded from routed-list overlap validation and that the existing same-class server swap needs no overlap scan. The user-reported error was not reproduced without changing the saved destination. The destination-only API now explicitly skips the scan for a same-class change even if a managed feed's entries changed since the picker opened. A PHP regression check covers a changed entry snapshot during a server swap and confirms that a move to Bypass still requires validation. British Streaming's server and domains remain as the user set them.
+
 ## Unprivileged FreeBSD proxy bridge, 0.8.189
 
 On the R86S after installing 0.8.188, the new San Juan Mysterium server passed a standalone temporary proxy check at 475.2 ms, but assigning it to YouTube Multi-Path produced Fail and a guarded, unavailable route. The router reported that its persistent FreeBSD proxy tunnel did not start. A direct diagnostic showed that `tun2socks --device tun://tun250` exited because the root-created interface already existed. A Python launcher opened the specific existing TUN as root, cleared supplemental groups, dropped to `_blankvpn`, and executed tun2socks with `fd://3`. The worker stayed running under `_blankvpn`. The FD path also required an explicit point to point peer address in the subsequent `ifconfig` call.

@@ -381,12 +381,20 @@ final class SmartRouting
     }
 
     /** Existing same-class destinations already passed overlap validation. */
-    public static function needsOverlapCheck(?array $previous, string $profile, array $destinations): bool
+    public static function needsOverlapCheck(?array $previous, string $profile, array $destinations,
+        bool $destinationOnly = false): bool
     {
         $old = $previous['profile'] ?? '';
-        return $previous === null || $old === '' ||
-            (($old === self::BYPASS) !== ($profile === self::BYPASS)) ||
-            ($previous['scope'] ?? 'both') !== 'both' ||
+        if ($previous === null || $old === '' ||
+            (($old === self::BYPASS) !== ($profile === self::BYPASS))) {
+            return true;
+        }
+        if ($destinationOnly) {
+            // A server swap does not edit the list, even if a managed feed changed
+            // while the destination picker was open.
+            return false;
+        }
+        return ($previous['scope'] ?? 'both') !== 'both' ||
             ($previous['domains'] ?? null) !== $destinations;
     }
 

@@ -2911,7 +2911,7 @@ class ServiceController extends ApiControllerBase
             if ($id === '') {
                 throw new \DomainException('Choose a saved Multi-Path list.');
             }
-            return $this->saveDomainList($id, $this->input('profile', 80));
+            return $this->saveDomainList($id, $this->input('profile', 80), destinationOnly: true);
         }), true, true);
     }
 
@@ -3140,10 +3140,11 @@ class ServiceController extends ApiControllerBase
         }), true, true);
     }
 
-    private function saveDomainList(string $id, string $profileId, ?string $name = null, ?array $domains = null
+    private function saveDomainList(string $id, string $profileId, ?string $name = null, ?array $domains = null,
+        bool $destinationOnly = false
     ): array
     {
-        return Operations::change(function (BlankVpn $model) use ($id, $name, $domains, $profileId) {
+        return Operations::change(function (BlankVpn $model) use ($id, $name, $domains, $profileId, $destinationOnly) {
             $services = SmartRouting::services($model);
             $previous = $services[$id] ?? null;
             if ($id !== '' && $previous === null) {
@@ -3173,7 +3174,7 @@ class ServiceController extends ApiControllerBase
                 $sameMode = array_filter(SmartRouting::boundServices($services), static fn (array $service): bool =>
                     ($service['profile'] === SmartRouting::BYPASS) === $bypass);
                 $previousProfile = $previous['profile'] ?? '';
-                if (SmartRouting::needsOverlapCheck($previous, $profileId, $domains)) {
+                if (SmartRouting::needsOverlapCheck($previous, $profileId, $domains, $destinationOnly)) {
                     SmartRouting::checkOverlap($sameMode, $id,
                         $previous !== null && $profileId === $previousProfile
                             ? array_values(array_diff($domains, $previous['domains'])) : $domains,

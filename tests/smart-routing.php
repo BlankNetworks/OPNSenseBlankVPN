@@ -902,7 +902,13 @@ namespace {
         SmartRouting::needsOverlapCheck(
             ['profile' => 'first', 'domains' => ['example.com'], 'scope' => 'both'], 'bypass', ['example.com']) &&
         SmartRouting::needsOverlapCheck(
-            ['profile' => 'first', 'domains' => ['example.com'], 'scope' => 'both'], 'second', ['other.example']),
+            ['profile' => 'first', 'domains' => ['example.com'], 'scope' => 'both'], 'second', ['other.example']) &&
+        !SmartRouting::needsOverlapCheck(
+            ['profile' => 'first', 'domains' => ['example.com'], 'scope' => 'both'], 'second',
+            ['other.example'], true) &&
+        SmartRouting::needsOverlapCheck(
+            ['profile' => 'first', 'domains' => ['example.com'], 'scope' => 'both'], 'bypass',
+            ['other.example'], true),
         'Changing only a bound Multi-Path server skips repeated overlap scans while changed routes or entries remain checked.');
     $groupHealth = ['jp' => ['reachable' => false]];
     $groupRoute = RouteGroups::aliases($groupModel, $backupProfiles, $groupHealth, false, false)[$groupId] ?? [];
