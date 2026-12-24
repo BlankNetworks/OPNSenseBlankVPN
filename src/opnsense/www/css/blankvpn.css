@@ -1134,7 +1134,7 @@
 }
 
 .blankvpn .bv-server-dns-column {
-    width: 10em;
+    width: 8em;
 }
 
 .blankvpn .bv-server-ping-column {
@@ -1143,6 +1143,10 @@
 
 .blankvpn .bv-server-actions-column {
     width: 18em;
+}
+
+.blankvpn .bv-proxy-actions-column {
+    width: 15em;
 }
 
 .blankvpn .bv-server-table :is(td, th) {

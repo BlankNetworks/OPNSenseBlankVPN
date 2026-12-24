@@ -530,7 +530,7 @@
                     <col class="bv-server-core-column">
                     <col class="bv-server-dns-column">
                     <col class="bv-server-ping-column">
-                    <col class="bv-server-actions-column">
+                    <col class="bv-server-actions-column bv-proxy-actions-column">
                 </colgroup>
                 <thead role="rowgroup">
                     <tr role="row">
