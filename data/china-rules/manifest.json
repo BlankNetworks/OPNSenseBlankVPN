@@ -2,45 +2,45 @@
     "format": 1,
     "available": true,
     "matcherMode": "shadow",
-    "updated": 1797864780,
-    "domains": 108537,
-    "ipv4": 4153,
-    "ipv6": 1305,
-    "geoDomains": 108167,
-    "geoNetworks": 5427,
-    "unsupportedGeoRules": 9,
-    "exactGeoDomains": 6,
+    "updated": 1798474439,
+    "domains": 108884,
+    "ipv4": 4116,
+    "ipv6": 1295,
+    "geoDomains": 108594,
+    "geoNetworks": 5404,
+    "unsupportedGeoRules": 46,
+    "exactGeoDomains": 43,
     "regexSuffixDomains": 0,
-    "bytes": 480658,
-    "sha256": "843c5a539d36e52b0daaffaa6a822f1adb14079319629d3a4555d64b49cc433f",
-    "artifactSha256": "75317429de32d3efdf618fec266c52d4dee8e6d1bf48e1faa2ec5527693b36c7",
+    "bytes": 482810,
+    "sha256": "77c09a7ec566bdda46431cbd7e520374aa83afdb3d7f7a62bb7c0445615befec",
+    "artifactSha256": "b20963814b2029a17d9d8cfea2397768cbb2d6649ec2f7a0551336c6bd141f6c",
     "sources": [
         {
             "url": "https://cdn.jsdelivr.net/gh/felixonmars/dnsmasq-china-list/accelerated-domains.china.conf",
-            "entries": 107715,
-            "sha256": "ee69687166dbfb7a489b736de9a9a8caecd90472e9fcacdf4616014ae05f8822"
+            "entries": 107605,
+            "sha256": "480cb73504d5de7fd02d697e7b861a2de1e566f098666d1b23f40e88fa9dc300"
         },
         {
             "url": "https://cdn.jsdelivr.net/gh/gaoyifan/china-operator-ip@ip-lists/china.txt",
-            "entries": 4110,
-            "sha256": "a033dfbed2af0380414f98c875b0e037c26dedfebd1bdd7f19478c8ed8d7488a"
+            "entries": 4109,
+            "sha256": "f88639e2f878bef619024f800bf4ab69e44a1a54e2cc600586a2ccc6d6b5327b"
         },
         {
             "url": "https://cdn.jsdelivr.net/gh/gaoyifan/china-operator-ip@ip-lists/china6.txt",
-            "entries": 1302,
-            "sha256": "e3e3e7e8edb5faea949af276f10bee521810dd4e9c47303b2e50db2113d20f92"
+            "entries": 1289,
+            "sha256": "14f9bbdf80f4ea6d18af119e588d25067d62cffaa824323a997fca75b3d99e2a"
         },
         {
             "url": "https://cdn.jsdelivr.net/gh/Loyalsoldier/v2ray-rules-dat@release/geosite.dat",
-            "entries": 108167,
-            "sha256": "31d02d843e26c8d2cd99ddd914211b1c78bf70ebfac88ff77d27134ac8685602"
+            "entries": 108594,
+            "sha256": "400682ef3f25b6ef6a5881e205409284f79ebd990436d3ebe97d40666e9f824c"
         },
         {
             "url": "https://cdn.jsdelivr.net/gh/Loyalsoldier/geoip@release/geoip.dat",
-            "entries": 5427,
-            "sha256": "ccffaf79d3d76e0474ebdf5c9abc33cd6912f68a22898abddf32c8c063f0eeef"
+            "entries": 5404,
+            "sha256": "ee2eef2e340ee28729eb2a81929e20fc4662a98151f893f1a04bf4b275606ffc"
         }
     ],
-    "nextUpdateAt": 1798437600,
+    "nextUpdateAt": 1799042400,
     "error": null
 }
