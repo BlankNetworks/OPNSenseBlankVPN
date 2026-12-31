@@ -1,3 +1,9 @@
+## Mysterium location recovery
+
+On OPNsense 26.7, the provider fixture passed under PHP 8.5. A live refresh saved more than 5,000 residential locations and the hosting list in the same account file. The combined file exceeded 1 MiB and both catalogs remained readable. The provider returned HTTP 500 with code 1337 during session setup, so catalog recovery alone could not verify a working exit.
+
+PHP 8.3 fixtures cover an empty response, all locations unavailable, stale data, a legacy empty cache, recovery, concurrent storage of both IP types, and redacted provider errors. The Chromium dashboard tests passed at 900, 1280 and 1440 pixels. At 320 and 390 pixels the existing Lookout overflow assertion also fails on the unchanged baseline. Logging that assertion instead of stopping confirmed the Mysterium checks at both widths.
+
 ## Proxy stability and automatic DNS, 0.8.193–0.8.194
 
 The 0.8.194 release passed PHP and FreeBSD CI checks, all six package builds, signed repository authentication, and the dashboard fixture at 320, 390, 900, 1280, and 1440 px. The R86S installed the signed package after verification of the pinned public key and detached installer signature. `pkg check -s os-blank-vpn` passed. Two assigned Mysterium proxy routes stayed active with no recorded errors or retries; their generated client DNS uses the resolver supplied by those proxies, and both loopback DNS listeners answered live A queries. Two Mihomo and two tun2socks workers ran as `_blankvpn`; Tailscale remained Running and online.

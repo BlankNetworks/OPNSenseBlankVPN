@@ -8,6 +8,7 @@ let proxyRequestError = false;
 let bulkProxyErrorId = '';
 let bulkRemoveError = null;
 let registerError = null;
+let mystCatalogOverride = null;
 let coreStatusError = false;
 let coreCheckError = false;
 let holdServiceSave = null;
@@ -273,6 +274,7 @@ window.jQuery.ajax = async (request) => {
         return {ok:true, ...reply.dashboard.mystAuth};
     }
     if (action === 'mystLocations') {
+        if (mystCatalogOverride) return mystCatalogOverride;
         return {ok:true, locations:data.ipType === 'residential'
             ? [{id:'myst-res', name:'Canada · Toronto Residential'}]
             : [{id:'myst-loc', name:'United States · New York Hosting'}]};
@@ -2749,9 +2751,33 @@ document.addEventListener('DOMContentLoaded', async () => {
     await wait();
     assert(requests.some(x => x.action === 'addMystExit' && x.data.server === 'myst-loc' && x.data.ipType === 'hosting') &&
         bv('profile-list').textContent.includes('Mysterium New York'), 'Mysterium location did not reach the saved tunnel list.');
+    mystCatalogOverride = {ok:true, stale:true, error:'Mysterium returned no available residential locations.', locations:[]};
     bv('myst-type').value = 'residential';
     bv('myst-type').dispatchEvent(new Event('change'));
     await wait();
+    assert(bv('provider-server-status').textContent.includes('no available residential locations') &&
+        bv('provider-server-status').textContent.includes('Load servers') &&
+        bv('provider-save').disabled && !bv('provider-reload').disabled &&
+        !bv('provider-server').textContent.includes('New York'), 'An empty catalog must offer retry without displaying another IP type.');
+    mystCatalogOverride.locations = [{id:'myst-res', name:'Canada · Toronto Residential'}];
+    bv('provider-reload').click();
+    await wait();
+    assert(bv('provider-server-status').textContent.includes('read-only') &&
+        [...bv('provider-server').options].some(x => x.value === 'myst-res' && x.disabled) &&
+        bv('provider-save').disabled, 'Saved locations must be read-only after a failed refresh.');
+    mystCatalogOverride = {ok:false, error:'Mysterium denied access.'};
+    bv('provider-reload').click();
+    await wait();
+    assert(!bv('provider-server').textContent.includes('Toronto') && bv('provider-save').disabled &&
+        bv('message-detail').textContent.includes('denied access'), 'An authorization error must clear the previous choices.');
+    bv('message-dismiss').click();
+    mystCatalogOverride = null;
+    bv('provider-reload').click();
+    await wait();
+    assert(requests.some(x => x.action === 'mystLocations' && x.data.ipType === 'residential' && x.data.refresh) &&
+        !bv('provider-server-status').textContent.includes('read-only') &&
+        [...bv('provider-server').options].some(x => x.value === 'myst-res' && !x.disabled),
+        'A successful manual refresh must restore selection.');
     assert(requests.some(x => x.action === 'mystLocations' && x.data.ipType === 'residential') &&
         [...bv('provider-server').options].some(x => x.value === 'myst-res') &&
         bv('myst-type').textContent.includes('Hosting servers') &&

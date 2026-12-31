@@ -16,6 +16,7 @@ final class MystFixture extends MystVpn
     public bool $unauthorized = true;
     public bool $refreshDenied = false;
     public bool $catalogOffline = false;
+    public ?array $catalogResponse = null;
     public bool $responseLost = false;
     public bool $limitExceeded = false;
     public int $limitResponses = 0;
@@ -89,7 +90,7 @@ final class MystFixture extends MystVpn
             if ($this->catalogOffline) {
                 throw new RuntimeException('Catalog offline.');
             }
-            return [
+            return $this->catalogResponse ?? [
                 ['country' => 'DE', 'translations' => ['en' => 'Germany'], 'cities' => [
                     ['city' => 'Berlin'],
                     ['city' => 'Hamburg'],
@@ -163,6 +164,12 @@ $other = new MystFixture('operator', $directory);
 
 try {
     check($client->authStatus()['status'] === 'signed_out', 'Fresh user should be signed out.');
+    $requestError = new ReflectionMethod(MystVpn::class, 'requestError');
+    $failure = $requestError->invoke(null, '/connection/connect', 500, '{"error":{"code":"1337","message":"private"}}');
+    check(str_contains($failure, 'WireGuard') && str_contains($failure, '1337') && !str_contains($failure, 'private'),
+        'Provider configuration failures must identify the code without exposing the response.');
+    check($requestError->invoke(null, '/connection/connect', 500, 'private') === 'Mysterium returned HTTP 500.',
+        'Unrecognized provider errors must stay generic.');
     expectError(fn () => $client->locations(), 'Sign in');
     $pending = $client->beginAuth();
     parse_str(parse_url($pending['approvalUrl'], PHP_URL_QUERY), $query);
@@ -188,9 +195,43 @@ try {
     $catalog = $client->locations('hosting');
     check(count($catalog['locations']) === 3 && !$catalog['stale'] && $client->refreshes === 1, 'Location retrieval should refresh a rejected token once.');
     check($catalog['locations'][1]['countryCode'] === 'DE' && $catalog['locations'][1]['region'] === 'Berlin', 'Expected an exact city/state identifier.');
+    $client->catalogResponse = [];
+    $empty = $client->locations('residential');
+    check($empty['stale'] && !$empty['locations'] && str_contains($empty['error'], 'residential'),
+        'An empty provider response must explain which catalog is unavailable without borrowing hosting rows.');
+    check($client->authStatus()['authenticated'], 'An empty list must not sign the user out.');
+    $unavailable = $client->locations('hosting', true);
+    check($unavailable['stale'] && $unavailable['locations'] === $catalog['locations'],
+        'A forced empty refresh must preserve the last good catalog.');
+    $client->catalogResponse = [['country' => 'DE', 'is_available' => false]];
+    $retry = $client->locations('hosting');
+    check($retry['stale'] && $retry['locations'] === $catalog['locations'],
+        'The saved list must remain stale even within the original cache lifetime when all locations are unavailable.');
+    expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'available location');
+    check($client->provisions === 0 && $client->keys === 0, 'An unavailable catalog must not create a session.');
+    $client->catalogResponse = null;
+    $statePath = $directory . '/mysterium-' . hash('sha256', 'root') . '.json';
+    $legacy = json_decode(file_get_contents($statePath), true, 24, JSON_THROW_ON_ERROR);
+    $legacy['catalog']['residential'] = ['locations' => [], 'fetchedAt' => $client->clock];
+    file_put_contents($statePath, json_encode($legacy, JSON_THROW_ON_ERROR));
+    $recovered = $client->locations('residential');
+    check(!$recovered['stale'] && count($recovered['locations']) === 3 && $recovered['locations'][0]['ipType'] === 'residential',
+        'An old cached empty response must not delay recovery for 15 minutes.');
+    check($client->locations('hosting') === $catalog, 'Recovery must replace the stale list with live results.');
+    $client->catalogResponse = [['country' => 'CA', 'translations' => ['en' => 'Canada'],
+        'cities' => array_map(fn ($id) => ['city' => 'residential_city_' . $id], range(1, 5600))]];
+    $large = $client->locations('residential', true);
+    clearstatcache(true, $statePath);
+    check(count($large['locations']) === 5601 && filesize($statePath) > 1048576,
+        'A residential catalog larger than 1 MiB must fit alongside the hosting catalog.');
+    $client->catalogResponse = null;
+    check($client->locations('hosting', true) === $catalog && $client->locations('residential') === $large,
+        'Refreshing hosting must retain the full residential catalog on disk.');
+    $client->locations('residential', true);
     $client->catalogOffline = true;
     $offline = $client->locations('hosting', true);
     check($offline['stale'] && $offline['locations'] === $catalog['locations'], 'An outage should preserve the last catalog.');
+    check($client->locations('hosting')['stale'], 'A failed manual request must invalidate the fresh cache.');
     $client->catalogOffline = false;
     expectError(fn () => $client->provision('DE', 'hosting', 'Unavailable'), 'available location');
 

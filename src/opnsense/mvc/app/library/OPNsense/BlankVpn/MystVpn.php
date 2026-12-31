@@ -18,8 +18,9 @@ class MystVpn
     private const POLL_INTERVAL = 10;
     private const CATALOG_TTL = 900;
     private const PROVISION_TTL = 300;
-    private const MAX_RESPONSE = 4194304;
-    private const MAX_STATE = 1048576;
+    // Raw location responses include translations. State stores both normalized IP types.
+    private const MAX_RESPONSE = 16777216;
+    private const MAX_STATE = 8388608;
     private readonly string $path;
 
     public function __construct(string $user, private readonly string $dataDirectory = '/var/db/blank-vpn')
@@ -120,15 +121,15 @@ class MystVpn
         return $this->locked(function (array $state) use ($country, $ipType, $region, $dnsOverride): array {
             $this->requireTokens($state);
             $target = self::locationId($country, $ipType, $region);
+            $catalog = $this->catalog($state, $ipType, false);
+            if ($catalog['stale'] || !in_array($target, array_column($catalog['locations'], 'id'), true)) {
+                throw new DomainException('Refresh the Mysterium location list and choose an available location.');
+            }
             $attempt = $state['attempt'] ?? [];
             if (($attempt['target'] ?? '') === $target && ($attempt['expiresAt'] ?? 0) > $this->now()) {
                 return $this->provisioned($state['privateKey'], $attempt, $dnsOverride);
             }
 
-            $catalog = $this->catalog($state, $ipType, false);
-            if ($catalog['stale'] || !in_array($target, array_column($catalog['locations'], 'id'), true)) {
-                throw new DomainException('Refresh the Mysterium location list and choose an available location.');
-            }
             $previous = $state['target'] ?? null;
             // A saved exit owns its WireGuard key. A new location must not reset a
             // different exit that is already in use on this router.
@@ -333,21 +334,33 @@ class MystVpn
     {
         $this->requireTokens($state);
         $cached = $state['catalog'][$ipType] ?? ['locations' => [], 'fetchedAt' => null];
-        if (!$refresh && $cached['fetchedAt'] !== null && $cached['fetchedAt'] + self::CATALOG_TTL > $this->now()) {
+        $fresh = $cached['locations'] !== [] && empty($cached['stale']) && $cached['fetchedAt'] !== null
+            && $cached['fetchedAt'] + self::CATALOG_TTL > $this->now();
+        if (!$refresh && $fresh) {
             return $cached + ['stale' => false, 'error' => null];
         }
         try {
             $response = $this->authorized($state, 'GET', '/connection/config/locations?ip_type=' . $ipType);
-            $entry = ['locations' => self::normalizeLocations($response, $ipType), 'fetchedAt' => $this->now()];
-            $state['catalog'][$ipType] = $entry;
-            $this->writeState($state);
-            return $entry + ['stale' => false, 'error' => null];
+            $locations = self::normalizeLocations($response, $ipType);
+            if ($locations === []) {
+                throw new RuntimeException("Mysterium returned no available {$ipType} locations.");
+            }
         } catch (RuntimeException $error) {
+            // A failed manual refresh invalidates even a recent list. Token renewal
+            // may already have cleared the account, so never recreate its catalog.
+            if ($fresh && isset($state['catalog'][$ipType])) {
+                $state['catalog'][$ipType]['stale'] = true;
+                $this->writeState($state);
+            }
             if (in_array($error->getCode(), [401, 403], true)) {
                 throw $error;
             }
-            return $cached + ['stale' => true, 'error' => $error->getMessage()];
+            return ['stale' => true, 'error' => $error->getMessage()] + $cached;
         }
+        $entry = ['locations' => $locations, 'fetchedAt' => $this->now()];
+        $state['catalog'][$ipType] = $entry;
+        $this->writeState($state);
+        return $entry + ['stale' => false, 'error' => null];
     }
 
     private static function normalizeLocations(array $response, string $ipType): array
@@ -534,7 +547,7 @@ class MystVpn
         }
         if (curl_exec($handle) === false) {
             if ($tooLarge) {
-                throw new RuntimeException('Mysterium returned a response larger than 4 MiB.');
+                throw new RuntimeException('Mysterium returned a response larger than 16 MiB.');
             }
             if ($path === '/connection/connect' && curl_errno($handle) === CURLE_OPERATION_TIMEDOUT) {
                 throw new RuntimeException('Mysterium did not finish preparing this VPN session within 45 seconds. Try again or choose another location.');
@@ -543,13 +556,7 @@ class MystVpn
         }
         $status = (int)curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
         if (!in_array($status, $accepted, true)) {
-            $message = match ($status) {
-                401 => 'Mysterium rejected account authorization.',
-                403 => 'Mysterium denied access. Check the account and subscription.',
-                429 => 'Mysterium is rate limiting requests. Try again shortly.',
-                default => 'Mysterium returned HTTP ' . $status . '.',
-            };
-            throw new RuntimeException($message, $status);
+            throw new RuntimeException(self::requestError($path, $status, $output), $status);
         }
         if (!$decode) {
             return [];
@@ -559,6 +566,23 @@ class MystVpn
             throw new RuntimeException('Mysterium returned an unreadable API response.');
         }
         return $data;
+    }
+
+    private static function requestError(string $path, int $status, string $output): string
+    {
+        // Only use recognized error codes. The provider body can contain private session data.
+        if ($path === '/connection/connect' && $status === 500) {
+            $code = json_decode($output, true, 24)['error']['code'] ?? null;
+            if ($code === '1337' || $code === 1337) {
+                return 'Mysterium could not supply a WireGuard configuration (HTTP 500, code 1337). Try again later.';
+            }
+        }
+        return match ($status) {
+            401 => 'Mysterium rejected account authorization.',
+            403 => 'Mysterium denied access. Check the account and subscription.',
+            429 => 'Mysterium is rate limiting requests. Try again shortly.',
+            default => 'Mysterium returned HTTP ' . $status . '.',
+        };
     }
 
     private function locked(callable $operation): mixed

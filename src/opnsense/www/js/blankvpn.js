@@ -278,7 +278,7 @@
                 throw new Error('The router did not return a readable result.');
             }
             const catalogWithCache = (['relays', 'refreshRelays'].includes(action) && Array.isArray(response?.relays))
-                || (action === 'mystLocations' && Array.isArray(response?.locations) && response.locations.length > 0);
+                || (action === 'mystLocations' && Array.isArray(response?.locations) && response.stale === true);
             if (response?.ok === false || (response?.error && !catalogWithCache)) {
                 const error = new Error(response.error || 'The operation failed.');
                 if (Array.isArray(response.overlap)) error.overlap = response.overlap;
@@ -645,8 +645,14 @@
             const choices = current?.country === country ? current.servers.map((server) => ({
                 value: server.id, label: server.name + (saved.has(server.id) ? ' (saved)' : '')
             })) : [];
-            options(byId('provider-server'), choices, choices.length ? 'Choose a server' : 'Load servers');
-            byId('provider-save').disabled = !byId('provider-server').value || saved.has(byId('provider-server').value);
+            const stale = browserLogin && current?.country === country && current.stale;
+            const select = byId('provider-server');
+            options(select, choices, stale && choices.length ? 'Last known locations' : choices.length ? 'Choose a server' : 'Load servers');
+            if (stale) {
+                select.value = '';
+                for (const option of select.options) option.disabled = Boolean(option.value);
+            }
+            byId('provider-save').disabled = !select.value || saved.has(select.value);
             options(byId('native-gateway'), state.nativeGateways.map((item) => ({
                 value: item.id, label: item.gateway + ' · ' + item.protocol
             })), 'Choose a tunnel gateway');
@@ -678,15 +684,26 @@
                     : provider === 'ivpn' ? await api('ivpnServers', {country})
                     : await api('providerServers', {provider, country});
                 const servers = array(myst ? result.locations : result.servers);
-                state.providerLocations.set(provider, {country, servers});
+                const stale = myst && (result.stale === true || servers.length === 0);
+                state.providerLocations.set(provider, {country, servers, stale});
                 if (provider === state.provider && (!myst || byId('myst-type').value === country)) {
-                    status.textContent = (myst ? (country === 'hosting' ? 'Hosting: ' : 'Residential: ') : '')
-                        + servers.length + (myst ? ' locations available.' : ' servers available.')
-                        + (result.stale ? ' Showing the last available list.' : '');
+                    if (stale) {
+                        status.textContent = (result.error || 'Mysterium returned no available ' + country + ' locations.')
+                            + (servers.length ? ' The last known list is read-only.' : '')
+                            + ' Select Load servers to retry.';
+                    } else {
+                        status.textContent = (myst ? (country === 'hosting' ? 'Hosting: ' : 'Residential: ') : '')
+                            + servers.length + (myst ? ' locations available.' : ' servers available.')
+                            + (result.stale ? ' Showing the last available list.' : '');
+                    }
                     renderProvider();
                 }
             } catch (error) {
                 if (provider === state.provider && (!myst || byId('myst-type').value === country)) {
+                    if (myst) {
+                        state.providerLocations.set(provider, {country, servers: [], stale: true});
+                        renderProvider();
+                    }
                     status.textContent = '';
                     notice(errorMessage(error, 'The server list could not be loaded.'), 'danger');
                 }
@@ -4312,7 +4329,7 @@
             renderProvider();
             if (provider === 'mullvad') {
                 restoreSavedLogin();
-            } else if (!state.providerLocations.has(provider)) {
+            } else if (!state.providerLocations.has(provider) || state.providerLocations.get(provider).stale) {
                 void loadProviderServers();
             }
         });
@@ -4573,6 +4590,7 @@
         byId('provider-server-form').addEventListener('submit', (event) => {
             event.preventDefault();
             const provider = state.provider;
+            if (provider === 'mysterium' && state.providerLocations.get(provider)?.stale) return;
             const payload = {
                 provider, server: byId('provider-server').value, name: byId('provider-name').value.trim(),
                 country: byId('provider-country').disabled ? '' : byId('provider-country').value.trim().toUpperCase()
