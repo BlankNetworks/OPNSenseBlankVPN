@@ -29,8 +29,22 @@ function youtubeEdits(BlankVpn $model, bool $shared, bool $save): array
             throw new DomainException('The shared-host option requires the Google list on Bypass.');
         }
         // Google can reuse an HTTP/3 connection for requests to YouTube.
-        $exclude = ['www.google.com', 'google.tt', 'google.ca'];
+        // A learned /32 for the font host can override the negated YouTube
+        // prefix in Bypass when a client still has a regional Google answer.
+        $exclude = ['www.google.com', 'google.tt', 'google.ca', 'fonts.gstatic.com'];
         array_push($add, 'www.google.com', 'www.google.tt', 'www.google.ca');
+        // Keep an explicit assignment in another tunnel list intact. Removing
+        // the duplicate Google Bypass entry lets that assignment work again.
+        $fontsAssigned = false;
+        foreach ($forward as $id => $list) {
+            if ($id !== YouTubeRules::ID && in_array('fonts.gstatic.com', $list['domains'], true)) {
+                $fontsAssigned = true;
+                break;
+            }
+        }
+        if (!$fontsAssigned) {
+            $add[] = 'fonts.gstatic.com';
+        }
         if (array_intersect($exclude, $google['include'] ?? [])) {
             throw new DomainException('An explicit Google inclusion conflicts with this change.');
         }
