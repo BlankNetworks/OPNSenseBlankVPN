@@ -1682,6 +1682,23 @@ namespace {
     ]];
     checkRouting($cacheTables->invoke(null, $bothScopes, $youtube) === [$youtubeTable],
         'Local and Tailscale share one persisted Multi-Path destination table.');
+    $managedVideo = ['id' => \OPNsense\BlankVpn\YouTubeRules::ID, 'managed' => true,
+        'profile' => 'jp', 'domains' => ['googlevideo.com', '198.51.100.0/24']];
+    $learnedVideo = SmartRouting::table($managedVideo);
+    $staticVideo = SmartRouting::addressTable($managedVideo);
+    $cachedVideo = $cacheTables->invoke(null, $bothScopes, [$managedVideo]);
+    checkRouting($cachedVideo === [$learnedVideo] &&
+        SmartRouting::restorableLearned(['version' => 1, 'savedAt' => 1600000000, 'tables' => [
+            $learnedVideo => ['142.185.8.140'], $staticVideo => ['8.8.8.8']
+        ]], $cachedVideo, 1600000001) === [$learnedVideo => ['142.185.8.140']],
+        'Managed YouTube restores only its DNS-learned addresses across both scopes.');
+    foreach ([
+        ['profile' => SmartRouting::BYPASS], ['profile' => ''], ['domains' => ['198.51.100.0/24']],
+        ['id' => \OPNsense\BlankVpn\GoogleRules::ID]
+    ] as $override) {
+        checkRouting($cacheTables->invoke(null, $bothScopes, [$override + $managedVideo]) === [],
+            'Bypass, unassigned, static-only and unrelated managed lists must stay out of the YouTube cache.');
+    }
     $saved = ['version' => 1, 'savedAt' => 1600000000,
         'tables' => [$youtubeTable => ['142.185.8.140'], 'bvs_' . str_repeat('f', 24) => ['8.8.8.8']]];
     checkRouting(SmartRouting::restorableLearned($saved, [$youtubeTable], 1600000001) ===

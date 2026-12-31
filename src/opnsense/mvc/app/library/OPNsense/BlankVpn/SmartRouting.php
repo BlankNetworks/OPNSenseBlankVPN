@@ -939,7 +939,10 @@ final class SmartRouting
     {
         $tables = [];
         foreach (self::forwardServices($settings, $services) as $service) {
-            if (empty($service['managed']) && self::hasDomains($service['domains'])) {
+            // YouTube clients can retain CDN answers across a router restart.
+            // Only the learned table is needed. PF reloads static ranges separately.
+            if ((empty($service['managed']) || $service['id'] === YouTubeRules::ID) &&
+                self::hasDomains($service['domains'])) {
                 $tables[self::table($service)] = true;
             }
         }

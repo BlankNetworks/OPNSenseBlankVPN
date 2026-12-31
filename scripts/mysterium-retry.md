@@ -24,3 +24,19 @@ tail "$job/retry.log"
 The worker skips changed assignments. It tests DNS and repeated HTTPS through a temporary loopback proxy before switching the existing route. After switching, it checks the assigned tunnel again before retiring the old catalog entry. It restores the prior binding if that test fails and requests release of the failed trial session. A provider error before session creation leaves the routing configuration untouched. An old entry removed from the local catalog may still count as a remote session until the provider releases it.
 
 Keep the job directory private. To stop further attempts, send TERM to the worker PID after confirming it belongs to the named shell script. Allow a transaction in progress to finish. Check the log before removing the job directory.
+
+## Test an assigned YouTube destination
+
+If a working internet connection still fails on YouTube, the operator can test one public watch page when choosing a replacement. Use a current plan for the slot assigned to the built-in YouTube list and the 11-character ID of a publicly playable video. This is a single run. The scheduled retry worker continues to use its standard checks.
+
+```sh
+php "$job/mysterium-replace.php" --apply-youtube "$job/target-$slot.json" 0 "$video_id"
+```
+
+The helper leaves the current route in place if the page reports that the video is playable. Otherwise it tests a candidate in the same country, drops failed candidates, and verifies the assigned tunnel before retiring the previous one. A redirect, error or missing player response fails the watch-page check. Verify playback from the intended client as well. A server response cannot confirm which connection a browser reused or whether an ad will appear.
+
+## Extend the local YouTube list
+
+Run `php scripts/youtube-routing.php --check` on OPNsense to inspect the proposed local edits. Use `--apply` to save them. This adds two DoubleClick hosts and the embedded player API to YouTube for every Multi-Path device. Other sites using the same advertising hosts will also use the YouTube destination. The script preserves existing lists and copies the prior YouTube table's bounded, validated DNS snapshot to the new table. Test with fresh connections after applying.
+
+The optional `--include-google` flag also routes `www.google.com` and `www.google.tt` with YouTube, and removes the conflicting `www.google.com` and `google.tt` Google Bypass entries. Use this only when ordinary searches on those hosts should use the YouTube exit. A browser can reuse the same HTTP/3 connection for Google and YouTube, and IP routing cannot split individual requests inside that connection. Review the reported additions and exclusions in the built-in lists to undo them.
