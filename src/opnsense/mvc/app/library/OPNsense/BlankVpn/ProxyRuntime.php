@@ -292,6 +292,11 @@ final class ProxyRuntime
 
     public static function ready(array $route): bool
     {
+        return self::checkReady($route);
+    }
+
+    private static function checkReady(array $route, ?string &$provider = null): bool
+    {
         $slot = $route['slot'];
         $state = self::marker($slot);
         $paths = self::binaries($route['core']);
@@ -301,6 +306,7 @@ final class ProxyRuntime
         ]);
         try {
             $currentNode = ProxyCatalog::read()['nodes'][$route['node']] ?? [];
+            $provider = $currentNode['provider'] ?? null;
         } catch (RuntimeException) {
             return false;
         }
@@ -616,13 +622,22 @@ final class ProxyRuntime
 
     public static function probe(array $route): array
     {
-        if (!self::ready($route)) {
+        if (!self::checkReady($route, $provider)) {
             return ['reachable' => false, 'detail' => 'The proxy tunnel is not running.'];
         }
-        if (!self::clientDnsReady((int)$route['proxyDns'])) {
+        $mysterium = $provider === 'mysterium';
+        $port = (int)$route['proxyDns'];
+        if (!($mysterium ? self::testDnsReady($port) : self::clientDnsReady($port))) {
             return ['reachable' => false, 'detail' => 'The proxy tunnel is running, but its client DNS could not resolve a public address.'];
         }
-        return self::probeSocks($route['socksPort']);
+        // The standard 2–3 second health deadlines can mark a working
+        // residential exit down. Keep one bounded HTTPS race for maintenance.
+        return $mysterium ? self::probeMysteriumSocks($route['socksPort']) : self::probeSocks($route['socksPort']);
+    }
+
+    private static function probeMysteriumSocks(int $port): array
+    {
+        return self::probeSocks($port, true, 9000, 9000);
     }
 
     private static function clientDnsReady(int $port): bool
@@ -687,17 +702,18 @@ final class ProxyRuntime
 
     private static function testSocksStable(int $port, array $node): array
     {
+        $mysterium = ($node['provider'] ?? '') === 'mysterium';
         $first = self::testSocks($port, $node, 3000, false);
         if (!$first['reachable']) {
             // A newly bound listener may precede the upstream TLS path.
             usleep(250000);
-            $first = self::testSocks($port, $node);
+            $first = $mysterium ? self::probeMysteriumSocks($port) : self::testSocks($port, $node);
         }
         if (!$first['reachable']) {
             return $first;
         }
-        $repeat = ($node['provider'] ?? '') === 'mysterium'
-            ? self::probeSocks($port, true, 9000, 9000)
+        $repeat = $mysterium
+            ? self::probeMysteriumSocks($port)
             : self::testSocks($port, $node, 6000, false);
         if (!$repeat['reachable']) {
             return ['reachable' => null, 'detail' => 'Unstable: one HTTPS check passed, but the repeat failed. ' .
