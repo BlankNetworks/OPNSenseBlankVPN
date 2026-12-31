@@ -29,8 +29,8 @@ function youtubeEdits(BlankVpn $model, bool $shared, bool $save): array
             throw new DomainException('The shared-host option requires the Google list on Bypass.');
         }
         // Google can reuse an HTTP/3 connection for requests to YouTube.
-        $exclude = ['www.google.com', 'google.tt'];
-        array_push($add, 'www.google.com', 'www.google.tt');
+        $exclude = ['www.google.com', 'google.tt', 'google.ca'];
+        array_push($add, 'www.google.com', 'www.google.tt', 'www.google.ca');
         if (array_intersect($exclude, $google['include'] ?? [])) {
             throw new DomainException('An explicit Google inclusion conflicts with this change.');
         }
