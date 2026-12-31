@@ -177,7 +177,7 @@ class MystVpn
             if (
                 (isset($response['country']) && (!is_string($response['country']) || strcasecmp($response['country'], $country) !== 0))
                 || (isset($response['ip_type']) && $response['ip_type'] !== $ipType)
-                || ($region !== '' && isset($response['city']) && $response['city'] !== $region)
+                || !self::regionMatches($country, $ipType, $region, $response)
             ) {
                 throw new RuntimeException('Mysterium returned a WireGuard session for a different location.');
             }
@@ -194,6 +194,23 @@ class MystVpn
             $this->writeState($state);
             return $config;
         });
+    }
+
+    private static function regionMatches(string $country, string $ipType, string $region, array $response): bool
+    {
+        if ($region === '') {
+            return true;
+        }
+        if ($country === 'US' && isset($response['state']) && $response['state'] !== $region) {
+            return false;
+        }
+        if (!isset($response['city']) || $response['city'] === $region) {
+            return true;
+        }
+        // The US catalog uses state IDs in "city", but connect replies with the
+        // exit city (e.g. rhode_island -> providence). Keep the catalog ID.
+        return $country === 'US' && strtoupper($response['country'] ?? '') === 'US'
+            && ($response['ip_type'] ?? null) === $ipType && self::region($response['city']) !== '';
     }
 
     public function completeProvision(string $receipt): void

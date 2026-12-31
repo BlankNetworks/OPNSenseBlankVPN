@@ -143,6 +143,10 @@ function replaceOne(array $plan, int $round, bool $apply): int
         $node = VpnProviders::mysteriumProxyNode($cfg, $location['id'], $location['name']);
         requireCondition(!isset($catalog['nodes'][$node['id']]), 'Candidate already saved.');
         $node += array_intersect_key($old, array_flip(['dnsMode', 'dnsCustom']));
+        if (ProxyRuntime::testMysteriumCandidate($node)['reachable'] !== true) {
+            echo "Candidate failed before saving.\n";
+            return 75;
+        }
         $savedNode = ProxyCatalog::saveManagedMysterium($node);
         requireCondition($savedNode['id'] === $node['id'], 'Location already in use.');
         $candidate = $node['id'];

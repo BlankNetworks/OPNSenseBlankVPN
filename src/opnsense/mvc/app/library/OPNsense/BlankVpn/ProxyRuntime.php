@@ -460,7 +460,24 @@ final class ProxyRuntime
             }
             return $result;
         }
+        return self::testTemporaryNode($id, $node);
+    }
 
+    /** Test the private node returned by VpnProviders::mysteriumProxyNode before saving it. */
+    public static function testMysteriumCandidate(array $node): array
+    {
+        $id = $node['id'] ?? null;
+        if (($node['provider'] ?? '') !== 'mysterium' || ($node['core'] ?? '') !== 'mihomo' ||
+            ($node['protocol'] ?? '') !== 'wireguard' || ($node['config']['type'] ?? '') !== 'wireguard' ||
+            !is_string($node['name'] ?? null) || !is_string($id) || !preg_match('/^[a-f0-9]{64}$/D', $id) ||
+            isset(ProxyCatalog::read()['nodes'][$id])) {
+            throw new DomainException('Choose a newly provisioned Mysterium WireGuard session to test.');
+        }
+        return self::testTemporaryNode($id, $node);
+    }
+
+    private static function testTemporaryNode(string $id, array $node): array
+    {
         // Use loopback listeners only, on a locked port set reserved for tests.
         // No tunnel interface, gateway, or client firewall rule is created.
         [$slot, $slotLock] = self::acquireTestSlot();
@@ -468,8 +485,8 @@ final class ProxyRuntime
             $test = self::testRoute($slot, $id, $node);
             self::stop($slot);
             self::start($test, $node, true);
-            // A loopback listener may bind before its upstream DNS and TLS path is warm.
-            // Retry only a failed cold start; successful checks still return immediately.
+            // start() already verifies the SOCKS listener. Test DNS only after the same core owns its UDP port.
+            self::waitForSocket($test['proxyDns'], $slot, 'mihomo', 'udp4');
             $result = self::testDnsAndSocks((int)$test['proxyDns'], $test['socksPort'], $node);
             if ($result['reachable'] !== true) {
                 syslog(LOG_NOTICE, 'Blank VPN temporary proxy test (' . substr($id, 0, 12) . ', ' .
@@ -636,15 +653,36 @@ final class ProxyRuntime
 
     private static function testDnsAndSocks(int $dnsPort, int $socksPort, array $node): array
     {
+        $start = microtime(true);
+        $mysterium = ($node['provider'] ?? '') === 'mysterium';
         $dnsReady = self::testDnsReady($dnsPort);
         $https = self::testSocksStable($socksPort, $node);
-        if ($dnsReady) {
-            return $https;
+        if ($mysterium && !$dnsReady && $https['reachable'] === false) {
+            // Some residential peers accept WireGuard immediately, but forward
+            // nothing for another 25–30 seconds. Keep the same session alive.
+            // Never turn a mixed HTTPS result into a pass by retrying it.
+            for ($attempt = 0; $attempt < 8 && microtime(true) - $start < 28; ++$attempt) {
+                usleep(750000);
+                if (self::clientDnsReady($dnsPort)) {
+                    $dnsReady = true;
+                    break;
+                }
+            }
+            $https = self::testSocksStable($socksPort, $node);
+            $https['retested'] = true;
+        }
+        // A residential session may warm up during the HTTPS checks.
+        if (!$dnsReady && $mysterium && $https['reachable'] === true) {
+            $dnsReady = self::clientDnsReady($dnsPort);
+        }
+        if ($dnsReady || $https['reachable'] === null) {
+            return $https + ['checkedAt' => time()];
         }
         $detail = $https['reachable'] === true
             ? 'HTTPS passed, but the proxy client DNS failed. Choose a working Client DNS resolver.'
             : 'Proxy client DNS and HTTPS both failed. ' . $https['detail'];
-        return ['reachable' => false, 'detail' => $detail, 'milliseconds' => null];
+        return ['reachable' => false, 'detail' => $detail, 'milliseconds' => null, 'checkedAt' => time()]
+            + array_intersect_key($https, ['retested' => true]);
     }
 
     private static function testSocksStable(int $port, array $node): array
@@ -658,7 +696,9 @@ final class ProxyRuntime
         if (!$first['reachable']) {
             return $first;
         }
-        $repeat = self::testSocks($port, $node, 6000, false);
+        $repeat = ($node['provider'] ?? '') === 'mysterium'
+            ? self::probeSocks($port, true, 9000, 9000)
+            : self::testSocks($port, $node, 6000, false);
         if (!$repeat['reachable']) {
             return ['reachable' => null, 'detail' => 'Unstable: one HTTPS check passed, but the repeat failed. ' .
                 $repeat['detail'], 'milliseconds' => null];
@@ -734,7 +774,12 @@ final class ProxyRuntime
         };
     }
 
-    private static function probeSocks(int $port, bool $manual = false, int $manualTimeoutMs = 6000): array
+    private static function probeSocks(
+        int $port,
+        bool $manual = false,
+        int $manualTimeoutMs = 6000,
+        int $manualConnectTimeoutMs = 5000
+    ): array
     {
         if (!function_exists('curl_init')) {
             throw new RuntimeException('The OPNsense PHP cURL extension is unavailable.');
@@ -761,7 +806,7 @@ final class ProxyRuntime
                     CURLOPT_NOPROXY => '', CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_FOLLOWLOCATION => false,
                     CURLOPT_SSL_VERIFYPEER => true, CURLOPT_SSL_VERIFYHOST => 2,
                     CURLOPT_HTTPHEADER => ['Accept: application/dns-json'],
-                    CURLOPT_CONNECTTIMEOUT_MS => $manual ? min(5000, $timeout) : $timeout,
+                    CURLOPT_CONNECTTIMEOUT_MS => $manual ? min($manualConnectTimeoutMs, $timeout) : $timeout,
                     CURLOPT_TIMEOUT_MS => $timeout,
                     CURLOPT_WRITEFUNCTION => static fn ($handle, string $body) => strlen($body)
                 ])) {

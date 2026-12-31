@@ -25,6 +25,9 @@ final class MystFixture extends MystVpn
     public string $templateOptions = '';
     public string $allowedIps = '0.0.0.0/0';
     public string $targetCity = 'Berlin';
+    public string $country = 'DE';
+    public string $ipType = 'hosting';
+    public array $replyFields = [];
     public bool $expectReset = false;
     public int $polls = 0;
     public int $refreshes = 0;
@@ -110,7 +113,7 @@ final class MystFixture extends MystVpn
         check($method === 'POST' && $path === '/connection/connect', 'Unexpected provisioning request.');
         check($body === [
             'public_key' => $this->publicKey(base64_encode(str_repeat(chr(106 + $this->keys), 32))),
-            'country' => 'DE', 'ip_type' => 'hosting', 'os_type' => 'linux-cli',
+            'country' => $this->country, 'ip_type' => $this->ipType, 'os_type' => 'linux-cli',
             'cli_version' => 'dev', 'os_version' => 'OPNsense/' . php_uname('r'),
             'reset_connection' => $this->expectReset, 'city' => $this->targetCity,
         ], 'Unexpected WireGuard provisioning fields or local private key leaked.');
@@ -128,16 +131,16 @@ final class MystFixture extends MystVpn
             throw new RuntimeException('Connection response lost.');
         }
         $peer = base64_encode(str_repeat('p', 32));
-        return [
+        return $this->replyFields + [
             'id' => 'fixture-session',
             'wg_config' => "[Interface]\nPrivateKey = %private_key%\nAddress = {$this->address}\n"
                 . $this->templateOptions . "\n[Peer]\nPublicKey = " . $peer
                 . "\nAllowedIPs = " . $this->allowedIps . "\nEndpoint = " . $this->endpoint . ":51820\n",
             'exit_ip' => '8.8.4.4',
             'limit_exceeded' => $this->limitExceeded,
-            'country' => 'DE',
+            'country' => $this->country,
             'city' => $this->targetCity,
-            'ip_type' => 'hosting',
+            'ip_type' => $this->ipType,
         ];
     }
 
@@ -326,6 +329,24 @@ try {
     check($client->provisions === $beforePersistentLimit + 2,
         'A persistent limit must stop after one bounded retry with the new identity.');
     $client->limitExceeded = false;
+    $client->replyFields = ['city' => 'Hamburg'];
+    expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'different location');
+    $client->country = 'US';
+    $client->ipType = 'residential';
+    $client->targetCity = 'rhode_island';
+    $client->catalogResponse = [['country' => 'US', 'cities' => [['city' => 'rhode_island']]]];
+    $client->locations('residential', true);
+    $client->expectReset = false;
+    foreach ([['state' => 'texas'], ['country' => 'GB'], ['ip_type' => 'hosting'], ['city' => []],
+        ['country' => null], ['ip_type' => null], ['city' => ''], ['city' => 'rhode_island', 'state' => 'texas']] as $mismatch) {
+        $client->replyFields = $mismatch + ['city' => 'providence'];
+        expectError(fn () => $client->provision('US', 'residential', 'rhode_island'), 'different location');
+        $client->expectReset = true;
+    }
+    $client->replyFields = ['city' => 'providence'];
+    $us = $client->provision('US', 'residential', 'rhode_island');
+    check($us['region'] === 'rhode_island', 'A US city response must preserve the requested state.');
+    $client->completeProvision($us['provisionReceipt']);
     $client->clock += 3600;
     $client->refreshDenied = true;
     expectError(fn () => $client->locations('hosting', true), 'sign-in has expired');

@@ -267,7 +267,8 @@ class ServiceController extends ApiControllerBase
                 $profiles[$id] = array_intersect_key($route, array_flip(['id', 'name', 'node', 'kind', 'core', 'protocol', 'interface'])) + [
                     'status' => $proxyStatus['errors'][$id] ?? ($running ? 'Local tunnel ready' : 'Proxy tunnel stopped'),
                     'reachability' => time() - ($checked['checkedAt'] ?? 0) > 300 ? 'unverified or stale'
-                        : (($checked['probeSucceeded'] ?? false) ? 'proxy probe succeeded' : 'proxy probe failed')
+                        : (($checked['probeSucceeded'] ?? false) ? 'proxy probe succeeded' : 'proxy probe failed'),
+                    'checkedAt' => $checked['checkedAt'] ?? null
                 ] + $managed;
             }
             $gatewayNames = array_column($profiles, 'name', 'interface');
@@ -1172,29 +1173,89 @@ class ServiceController extends ApiControllerBase
                 WireGuard::preflight();
             }
             $dns = trim($this->input('dns', 64));
-            $config = $myst->provision($location['countryCode'], $location['ipType'], $location['region'], $dns);
+            return $this->addTestedMystExit($myst, $location, $name, $dns, $useIsolated);
+        }), true, true, true);
+    }
+
+    /** Called under the operations lock after checking for duplicate locations. */
+    private function addTestedMystExit(MystVpn $myst, array $location, string $name, string $dns, bool $useIsolated): array
+    {
+        $id = $location['id'];
+        $config = $myst->provision($location['countryCode'], $location['ipType'], $location['region'], $dns);
+        $receipt = $config['provisionReceipt'];
+        $savedId = null;
+        $pre = null;
+        try {
             if (!SmartRouting::canResolve($config)) {
                 throw new \DomainException('This Mysterium configuration did not provide IPv4 DNS. Enter an IPv4 DNS resolver and try again.');
             }
-            if ($useIsolated) {
-                WireGuard::preflight($config['ipv4']);
+            WireGuard::preflight($config['ipv4']);
+            $tools = ProxyRuntime::capabilities();
+            // Keep the first native WireGuard profile available on installations
+            // without the optional proxy cores. Never invent a pass in that case.
+            if ($useIsolated || (!empty($tools['mihomo']) && !empty($tools['tun2socks']))) {
                 $node = VpnProviders::mysteriumProxyNode($config, $id, $name);
+                $pre = ProxyRuntime::testMysteriumCandidate($node);
+                self::requireMystPass($pre, 'before saving');
+            }
+            if ($useIsolated) {
                 $saved = ProxyCatalog::saveManagedMysterium($node);
-                $myst->completeProvision($config['provisionReceipt']);
-                return ['profile' => 'proxy-' . $saved['id']];
+                if ($saved['id'] !== $node['id']) {
+                    throw new \DomainException('This Mysterium location is already saved.');
+                }
+                $savedId = $saved['id'];
+                // Re-read the saved configuration and start a different process.
+                $post = ProxyRuntime::testNode($savedId);
+                self::requireMystPass($post, 'after saving');
+                $result = ['profile' => 'proxy-' . $savedId, 'postTest' => $post];
+            } else {
+                $dnsPort = Resolver::freePort(Policy::routes(new BlankVpn()));
+                $identity = $config;
+                $identity['publicKey'] = $config['identityPublicKey'];
+                $config['name'] = $location['name'];
+                $result = $this->addProfile($name, '', $identity, $config, $dnsPort, 'mysterium', $id);
             }
-            $dnsPort = Resolver::freePort(Policy::routes($model));
-            $identity = $config;
-            $identity['publicKey'] = $config['identityPublicKey'];
-            $config['name'] = $location['name'];
-            $result = $this->addProfile($name, '', $identity, $config, $dnsPort, 'mysterium', $id);
+        } catch (\Throwable $failure) {
+            $removalFailed = false;
+            if ($savedId !== null) {
+                // Only the node created while we held this lock can be removed.
+                try {
+                    ProxyCatalog::removeManagedMysterium($savedId);
+                } catch (\Throwable) {
+                    $removalFailed = true;
+                }
+            }
             try {
-                $myst->completeProvision($config['provisionReceipt']);
-            } catch (\RuntimeException) {
-                $result['warning'] = 'The tunnel was added. Blank VPN & Proxy could not clear the temporary Mysterium setup record.';
+                $myst->cancelProvision($receipt);
+            } catch (\Throwable) {
+                syslog(LOG_WARNING, 'Blank VPN could not release a failed Mysterium trial.');
             }
-            return $result;
-        }), true, true, true);
+            if ($removalFailed) {
+                throw new \DomainException('Mysterium failed its saved test and Blank VPN could not remove the failed entry. Remove it before retrying.');
+            }
+            throw $failure;
+        }
+        $result['preTest'] = $pre;
+        $result['message'] = $pre === null ? 'Mysterium passed the saved tunnel test.'
+            : sprintf('Mysterium passed both tests. Before saving %d ms, after saving %d ms.',
+                $pre['milliseconds'], $result['postTest']['milliseconds']);
+        if ($pre === null) {
+            $result['warning'] = 'Install Mihomo and tun2socks to also test before saving.';
+        }
+        try {
+            $myst->completeProvision($receipt);
+        } catch (\Throwable) {
+            $result['warning'] = trim(($result['warning'] ?? '') . ' Could not clear the temporary Mysterium setup record.');
+        }
+        return $result;
+    }
+
+    private static function requireMystPass(array $probe, string $stage): void
+    {
+        if (($probe['reachable'] ?? null) !== true) {
+            throw new \DomainException('Mysterium did not pass the test ' . $stage . '. '
+                . ($probe['detail'] ?? 'The connection could not be verified.'));
+        }
     }
 
     public function protonServersAction()
@@ -1471,6 +1532,12 @@ class ServiceController extends ApiControllerBase
         string $provider = '',
         string $location = ''
     ): array {
+        $verify = $provider !== 'mysterium' ? null : function (BlankVpn $model, array $result): array {
+            $route = Policy::routes($model)[$result['id']];
+            $probe = $this->probeExit($model, $route);
+            self::requireMystPass($probe, 'after saving');
+            return $probe;
+        };
         $result = Operations::change(function (BlankVpn $model) use ($name, $relayId, $identity, $relay, $dnsPort, $provider, $location) {
             if ($provider === 'proton') {
                 $identity = $this->allocateProton($model, $identity);
@@ -1503,8 +1570,8 @@ class ServiceController extends ApiControllerBase
             $node->relay = $relayId;
             $node->ownership = json_encode($ownership, JSON_THROW_ON_ERROR | JSON_UNESCAPED_SLASHES);
             return ['id' => $id, 'added' => $ownership, 'reload' => true];
-        });
-        return ['profile' => $result['id']];
+        }, $verify);
+        return ['profile' => $result['id']] + array_intersect_key($result, ['postTest' => true]);
     }
 
     public function addNativeExitAction()
@@ -2912,8 +2979,47 @@ class ServiceController extends ApiControllerBase
             if ($id === '') {
                 throw new \DomainException('Choose a saved Multi-Path list.');
             }
-            return $this->saveDomainList($id, $this->input('profile', 80), destinationOnly: true);
+            $result = $this->saveDomainList($id, $this->input('profile', 80), destinationOnly: true);
+            // The catalog test stopped its temporary process. Verify the actual
+            // assigned tunnel after applying the rule, never a substitute route.
+            if (!empty($result['reload'])) {
+                try {
+                    $result += $this->checkMystDestination($id);
+                } catch (\Throwable) {
+                    $result['warning'] = 'The destination was saved, but its live connection could not be verified.';
+                }
+            }
+            return $result;
         }), true, true);
+    }
+
+    private function checkMystDestination(string $id): array
+    {
+        $model = new BlankVpn();
+        $profile = SmartRouting::services($model)[$id]['profile'] ?? '';
+        if ($profile === '' || $profile === SmartRouting::BYPASS) {
+            return [];
+        }
+        $route = Policy::routes($model)[$profile] ?? [];
+        if (($route['kind'] ?? '') === 'proxy') {
+            if (!isset(ProxyCatalog::managedMysterium()[$route['node']])) {
+                return [];
+            }
+            if (!isset(ProxyRuntime::assignedRoutes($model)[$profile])) {
+                return ['warning' => 'The Mysterium destination is saved but inactive. No live test ran.'];
+            }
+        } elseif (($route['provider'] ?? '') !== 'mysterium') {
+            return [];
+        }
+        $probe = $this->probeExit($model, $route);
+        $live = ['assignedProfile' => $profile, 'liveTest' => $probe];
+        if (($probe['reachable'] ?? null) !== true) {
+            return $live + ['warning' => 'The assigned Mysterium tunnel did not pass its live test. '
+                . ($probe['detail'] ?? 'Try testing the server again.')];
+        }
+        Operations::recordSuccessfulProbe($model, $route);
+        return $live + ['message' => sprintf('Destination saved. The assigned Mysterium tunnel passed in %d ms. Open a new connection to use it.',
+            $probe['milliseconds'])];
     }
 
     public function updateChinaRulesAction()

@@ -246,7 +246,8 @@
                 cache: false,
                 timeout: timeoutMs ?? (controller === 'core' ? 240000 : controller === 'backup' ? 180000
                     : ['assign', 'setNetworkDevice', 'saveService', 'setServiceDestination'].includes(action)
-                    ? 120000 : controller === 'update' || action === 'addMystExit' ? 90000 : 45000
+                    ? 120000 : action === 'addMystExit' ? 180000 : controller === 'update' ? 90000
+                    : ['testProxyNode', 'testExit', 'testDeviceRoute', 'testTailnetBase'].includes(action) ? 65000 : 45000
                 )
             };
             if (payload instanceof FormData) {
@@ -1718,16 +1719,51 @@
             return state.deviceAvailabilityRequest;
         }
 
+        function profileTestKey(profile) {
+            return profile.node ? 'proxy:' + profile.node : 'exit:' + profile.id;
+        }
+
+        function updateProfileTests(profiles) {
+            // A saved Mysterium node keeps its node ID when moving from a temporary
+            // test listener to an assigned tunnel. Results belong to the old path.
+            const currentById = new Map(profiles.map((profile) => [profile.id, profile]));
+            for (const previous of state.profiles) {
+                if (previous.provider !== 'mysterium') continue;
+                const current = currentById.get(previous.id);
+                if (!current || current.node !== previous.node || current.disabled || previous.disabled) {
+                    state.tests.delete(profileTestKey(previous));
+                }
+            }
+            for (const profile of profiles) {
+                if (!['mullvad', 'mysterium'].includes(profile.provider) || profile.disabled) continue;
+                const key = profileTestKey(profile);
+                const test = state.tests.get(key);
+                if (!test || test.kind === 'pending' || !(Number(profile.checkedAt) > Number(test.checkedAt || 0))) continue;
+                const recovered = ['router probe succeeded', 'proxy probe succeeded'].includes(profile.reachability);
+                const failed = ['router probe failed', 'proxy probe failed'].includes(profile.reachability);
+                if ((recovered && test.kind !== 'pass') ||
+                    (profile.provider === 'mysterium' && failed && test.kind === 'pass')) {
+                    state.tests.delete(key);
+                }
+            }
+        }
+
         function vpnStatus(profile) {
             if (profile.disabled) {
                 return 'Disabled';
             }
-            const test = state.tests.get(profile.node ? 'proxy:' + profile.node : 'exit:' + profile.id);
+            const test = state.tests.get(profileTestKey(profile));
             if (test?.kind === 'fail') {
                 return 'Error';
             }
+            if (test?.kind === 'unverified') {
+                return test.unstable ? 'Unstable' : 'Standby';
+            }
             if (test?.kind === 'pass' || ['router probe succeeded', 'proxy probe succeeded'].includes(profile.reachability)) {
                 return 'Ready';
+            }
+            if (profile.provider === 'mysterium' && ['router probe failed', 'proxy probe failed'].includes(profile.reachability)) {
+                return 'Error';
             }
             return 'Standby';
         }
@@ -2269,21 +2305,34 @@
             }
         }
 
+        function serviceProbeResult(name, reply) {
+            const checkedAt = reply.checkedAt || Math.floor(Date.now() / 1000);
+            if (reply.reachable === true && Number.isFinite(reply.milliseconds)) {
+                return {kind: 'pass', text: name + ' · ' + reply.milliseconds + ' ms' + (reply.retested ? ' (retry)' : ''), checkedAt};
+            }
+            return {kind: reply.reachable === null ? 'unverified' : 'fail',
+                text: reply.reachable === null ? 'Unstable' : 'Fail', detail: reply.detail, checkedAt};
+        }
+
         async function testServerSequence(ids) {
+            let failure;
             for (const id of ids) {
                 const profile = state.profiles.find((item) => item.id === id);
                 const node = state.proxyNodes.find((item) => 'proxy-' + item.id === id);
                 if (!profile && !node) continue;
                 try {
-                    const reply = profile ? await api('testExit', {id}) : await api('testProxyNode', {id: node.id});
-                    if (reply.reachable === true && Number.isFinite(Number(reply.milliseconds))) {
-                        return {kind: 'pass', text: profileName(id) + ' · ' + reply.milliseconds + ' ms'};
-                    }
+                    // A managed catalog entry is also listed in profiles. Its
+                    // proxy- ID is not a route UUID, even during a dashboard refresh.
+                    const nodeId = id.startsWith('proxy-') ? profile?.node || node?.id : null;
+                    const reply = nodeId ? await api('testProxyNode', {id: nodeId}) : await api('testExit', {id});
+                    const result = serviceProbeResult(profileName(id), reply);
+                    if (result.kind === 'pass') return result;
+                    if (!failure || result.kind === 'unverified') failure = result;
                 } catch (_) {
                     // A failed member does not stop a saved group's ordered test.
                 }
             }
-            return {kind: 'fail', text: 'Fail'};
+            return failure || {kind: 'fail', text: 'Fail', checkedAt: Math.floor(Date.now() / 1000)};
         }
 
         function updateCoverage(tailnet = false) {
@@ -2568,6 +2617,7 @@
                     const previousTest = state.serviceTests.get(service.id);
                     const testMatches = previousTest?.profile === saved && previousTest.target === pingSignature;
                     pingResult.textContent = testMatches ? previousTest.text : '';
+                    pingResult.title = testMatches ? previousTest.detail || '' : '';
                     pingResult.dataset.result = testMatches ? previousTest.kind : '';
                     const destination = row.insertCell();
                     destination.dataset.label = 'Server';
@@ -2597,9 +2647,14 @@
                             event.preventDefault();
                             if (select.value !== saved) {
                                 const profile = select.value;
-                                const showSaved = () => {
-                                    service.profile = profile;
+                                const showSaved = (result = {}) => {
+                                    service.profile = result.assignedProfile || profile;
                                     service.pendingRefresh = true;
+                                    state.serviceTests.delete(service.id);
+                                    if (result.liveTest && result.assignedProfile) {
+                                        state.serviceTests.set(service.id, {profile: service.profile, target: service.profile,
+                                            ...serviceProbeResult(profileName(profile), result.liveTest)});
+                                    }
                                     state.serviceDestinations.delete(service.id);
                                     renderServices();
                                 };
@@ -2662,11 +2717,12 @@
                             } finally {
                                 const result = state.serviceTests.get(service.id);
                                 pingResult.textContent = result.text;
+                                pingResult.title = result.detail || '';
                                 pingResult.dataset.result = result.kind;
                                 test.disabled = false;
                             }
                         }, 'Test ' + (group ? 'group for ' : 'server for ') + serviceName);
-                        test.disabled = !saved || isBypass || !pingTargets.length;
+                        test.disabled = service.pendingRefresh || !saved || isBypass || !pingTargets.length;
                         actions.append(test);
                         actions.append(button('Edit', () => service.managed
                             ? editManagedService(service) : editService(service), 'Edit ' + serviceName));
@@ -2780,6 +2836,10 @@
                 const catalog = await api('proxyCatalog');
                 state.proxyNodes = array(catalog.nodes);
                 const active = new Set(state.proxyNodes.map((node) => 'proxy:' + node.id));
+                // Managed VPN nodes are listed on the dashboard, outside Proxy Login.
+                for (const profile of state.profiles) {
+                    if (profile.node) active.add(profileTestKey(profile));
+                }
                 for (const key of state.tests.keys()) {
                     if (key.startsWith('proxy:') && !active.has(key)) {
                         state.tests.delete(key);
@@ -3213,18 +3273,9 @@
                     state.devicePins = new Set(array(data.settings.devicePins));
                 }
                 applyLanguage(data.language);
+                updateProfileTests(array(data.profiles));
                 state.profiles = array(data.profiles);
                 state.groups = array(data.groups);
-                for (const profile of state.profiles) {
-                    if (profile.provider !== 'mullvad' || profile.reachability !== 'router probe succeeded') {
-                        continue;
-                    }
-                    const key = 'exit:' + profile.id;
-                    const test = state.tests.get(key);
-                    if (test?.kind === 'fail' && Number(profile.checkedAt) > Number(test.checkedAt || 0)) {
-                        state.tests.delete(key);
-                    }
-                }
                 state.assignments = array(data.assignments);
                 state.devices = array(data.devices);
                 state.tailnetDevices = array(data.tailnetDevices);
@@ -3238,7 +3289,12 @@
                 state.netflixRules = data.netflixRules || {available: false};
                 const serviceIds = new Set(state.services.map((service) => service.id));
                 for (const id of state.serviceTests.keys()) {
-                    if (!serviceIds.has(id)) {
+                    const test = state.serviceTests.get(id);
+                    const route = state.profiles.find((item) => item.id === test.profile && item.provider === 'mysterium');
+                    const recovered = ['router probe succeeded', 'proxy probe succeeded'].includes(route?.reachability);
+                    const failed = ['router probe failed', 'proxy probe failed'].includes(route?.reachability);
+                    if (!serviceIds.has(id) || (Number(route?.checkedAt) > Number(test.checkedAt) &&
+                        ((recovered && test.kind !== 'pass') || (failed && test.kind === 'pass')))) {
                         state.serviceTests.delete(id);
                     }
                 }
@@ -3818,6 +3874,7 @@
                     const dialog = byId('ping-dialog');
                     const result = state.tests.get(key);
                     byId('ping-dialog-title').textContent = name + (result?.apiError ? ' · Test unavailable'
+                        : result?.unstable ? ' · Unstable'
                         : result?.kind === 'fail' ? ' · Test failed' : ' · Route test');
                     byId('ping-dialog-detail').textContent = result?.text || '';
                     dialog.showModal();
@@ -3841,10 +3898,10 @@
             control.disabled = control.dataset.disabled === 'true' || result?.kind === 'pending' ||
                 Boolean(state.bulkPing.kind) || (control.dataset.proxyTest === 'true' && state.proxyTestRunning);
             const failed = result?.kind === 'fail' && result.dismissed !== true;
-            const unavailable = result?.kind === 'unverified' && result.apiError === true;
+            const unavailable = result?.kind === 'unverified' && (result.apiError || result.unstable);
             if (error) {
                 const routeTest = result?.routeTest === true && !result.dismissed && Boolean(result.latency);
-                const label = routeTest ? result.latency : failed ? 'Fail' : unavailable ? 'Error'
+                const label = routeTest ? result.latency : failed ? 'Fail' : result?.unstable ? 'Unstable' : unavailable ? 'Error'
                     : result?.kind === 'pass' ? result.latency
                     : result?.kind === 'pending' ? 'Testing…' : '';
                 detail.textContent = routeTest ? result.text : label;
@@ -3852,7 +3909,7 @@
                 error.hidden = !failed && !routeTest && !unavailable;
                 error.textContent = label;
                 error.title = failed || routeTest || unavailable ? result.text : '';
-                if (routeTest) {
+                if (routeTest || result?.unstable) {
                     error.setAttribute('aria-label', result.text);
                 } else {
                     error.setAttribute('aria-label', 'Show test error for ' + name);
@@ -3873,12 +3930,27 @@
             }
         }
 
+        function connectionResult(result, proxy) {
+            const checkedAt = result.checkedAt || Math.floor(Date.now() / 1000);
+            if (result.reachable === true) {
+                const latency = result.milliseconds + ' ms' + (result.retested ? ' (retry)' : '');
+                return {kind: 'pass', text: latency, latency,
+                    milliseconds: Number(result.milliseconds), checkedAt};
+            }
+            if (result.reachable === null) {
+                // Proxy probes return null when a repeat fails after a first HTTPS pass.
+                return {kind: 'unverified', unstable: proxy, text: result.detail || 'The test route could not be verified.', checkedAt};
+            }
+            return {kind: 'fail', text: result.detail || 'The HTTPS test did not complete.', checkedAt};
+        }
+
         async function testConnection(action, id, key, proxy, retryBusy = false) {
             if (state.tests.get(key)?.kind === 'pending') {
                 return;
             }
             const relay = action === 'testRelay';
-            state.tests.set(key, {kind: 'pending', text: 'Testing…'});
+            const pending = {kind: 'pending', text: 'Testing…'};
+            state.tests.set(key, pending);
             if (relay) renderRelayChoice();
             else refreshConnectionTests(key, proxy);
             while (proxy && state.proxyTestsInFlight >= bulkProxyPingConcurrency) {
@@ -3900,6 +3972,8 @@
                         await new Promise((resolve) => setTimeout(resolve, 300 * (attempt + 1)));
                     }
                 }
+                // A dashboard reload may have reassigned or removed this node mid-test.
+                if (state.tests.get(key) !== pending) return;
                 if (action === 'testDeviceRoute' || action === 'testTailnetBase') {
                     const target = action === 'testTailnetBase' ? 'Base server'
                         : result.usingBackup ? 'Backup server' : 'Assigned server';
@@ -3930,14 +4004,9 @@
                 state.tests.set(key, relay ? (result.replied
                     ? {kind: 'pass', text: result.milliseconds + ' ms', latency: result.milliseconds + ' ms'}
                     : {kind: 'fail', text: 'No ICMP reply. The WireGuard service may still be available.'})
-                    : result.reachable === true
-                    ? {kind: 'pass', text: result.milliseconds + ' ms',
-                        latency: result.milliseconds + ' ms', milliseconds: Number(result.milliseconds)}
-                    : result.reachable === null
-                    ? {kind: 'unverified', text: result.detail || 'The test route could not be verified.'}
-                    : {kind: 'fail', text: result.detail || 'The HTTPS test did not complete.',
-                        checkedAt: result.checkedAt || Math.floor(Date.now() / 1000)});
+                    : connectionResult(result, proxy));
             } catch (error) {
+                if (state.tests.get(key) !== pending) return;
                 state.tests.set(key, {kind: proxy ? 'unverified' : 'fail', apiError: proxy,
                     text: errorMessage(error, 'The connection test could not be completed.'),
                     checkedAt: Math.floor(Date.now() / 1000)});
@@ -4599,10 +4668,15 @@
                 server: payload.server, name: payload.name, ipType: byId('myst-type').value, dns: byId('myst-dns').value.trim()
             }) : provider === 'ivpn' ? () => api('addIvpnExit', {server: payload.server, name: payload.name, country: payload.country})
                 : () => api('addProviderExit', payload);
-            void mutate(event.submitter, operation, 'VPN server added.', () => {
+            void mutate(event.submitter, operation, 'VPN server added.', (result) => {
+                if (provider === 'mysterium' && result.profile && result.postTest) {
+                    const proxy = result.profile.startsWith('proxy-');
+                    const key = proxy ? 'proxy:' + result.profile.slice(6) : 'exit:' + result.profile;
+                    state.tests.set(key, connectionResult(result.postTest, proxy));
+                }
                 byId('provider-name').value = '';
                 byId('provider-server').value = '';
-            }).then(renderProvider);
+            }, null, false, provider === 'mysterium' ? 'Testing Mysterium before and after saving…' : undefined).then(renderProvider);
         });
         async function readConfigFile(inputId, configId) {
             const file = byId(inputId).files[0];

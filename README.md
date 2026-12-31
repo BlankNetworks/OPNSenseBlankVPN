@@ -270,6 +270,12 @@ VPN and proxy servers appear in both **Local Network** and **Tailscale Network**
 
 ### Mysterium sign-in walkthrough
 
+When you add a US state, Blank VPN sends the state from Mysterium's catalog and keeps that selection if the provider replies with a city. A conflicting country, IP type or explicit state still fails validation. When Mysterium supplies only a city, the state label describes the request. It is not an independent check of IP geolocation.
+
+With Mihomo and tun2socks installed, **Add server** tests a temporary tunnel before saving. It then starts the saved tunnel separately and shows both timings. The first native WireGuard profile can still be added without those optional cores. In that case the router reports that only the saved tunnel was tested. A failed or unstable test cancels the trial. Multi-Path checks an active Mysterium destination again after a routing change.
+
+**Ping** measures the time to receive a verified HTTPS response through the tunnel. Isolated tests also require working client DNS and a second successful HTTPS response. **Unstable** means the second request failed. A result marked **(retry)** means the first DNS and HTTPS checks failed and the same session subsequently passed. A pass describes connectivity at test time. Residential exits can change availability later.
+
 1. In a browser that displays [Mysterium's account website](https://app.mysteriumvpn.com/login), such as Chrome, sign in to your Mysterium account. If you use email, request one magic link and open the **newest** email link in that same browser on the same device. Confirm the Mysterium account page opens. Opening the email link in a different browser may leave the original browser signed out. [Mysterium login help](https://help.mysteriumvpn.com/en/articles/12647414-how-to-log-in-to-mysteriumvpn)
 2. Open **VPN → Blank VPN & Proxy → VPN Login** in the OPNsense HTTPS WebGUI. Choose **Mysterium VPN**, select **Apply**, then select **Start router approval**. The router approval request lasts five minutes. Complete the website login first so the request does not expire while you wait for email.
 3. Open **Approve router access** in the browser where your Mysterium account is signed in. If the OPNsense page is in a different browser, right-click the approval link, copy its address, and paste it into the signed-in browser. Use the current link from Blank VPN; an older request cannot approve a newer one.

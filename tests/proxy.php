@@ -291,6 +291,15 @@ $publicMyst = $managedMyst->invoke(null, $mystData, null);
 assertProxy(count($publicMyst) === 1 && $publicMyst[$mystNode['id']]['provider'] === 'mysterium' &&
     !str_contains(json_encode($publicMyst, JSON_THROW_ON_ERROR), $mystConfig['privateKey']),
     'Show additional Mysterium VPN servers without exposing their keys.');
+foreach ([$publicMyst[$mystNode['id']], $chicago, ['id' => 'invalid'] + $mystNode] as $invalidCandidate) {
+    try {
+        ProxyRuntime::testMysteriumCandidate($invalidCandidate);
+        throw new RuntimeException('The candidate test accepted a public, foreign, or malformed node.');
+    } catch (DomainException $error) {
+        assertProxy(str_contains($error->getMessage(), 'newly provisioned Mysterium'),
+            'Reject invalid Mysterium candidates before acquiring a temporary slot.');
+    }
+}
 $dropManagedVpn = new ReflectionMethod(ProxyCatalog::class, 'dropManagedVpn');
 $dropManagedVpn->invokeArgs(null, [&$mystData, $mystNode['id']]);
 assertProxy($mystData['nodes'] === [], 'Removing a managed Mysterium server must remove its isolated session.');
@@ -377,6 +386,12 @@ assertProxy(is_string($routeSchema) &&
     'The OPNsense route model must allow the dedicated Tor slot before saving an assignment.');
 $testSlots = (new ReflectionClassConstant(ProxyRuntime::class, 'TEST_SLOTS'))->getValue();
 $testRoute = new ReflectionMethod(ProxyRuntime::class, 'testRoute');
+$mystTest = $testRoute->invoke(null, 20, $mystNode['id'], $mystNode);
+$mystTestConfig = ProxyRuntime::configuration($mystTest, $mystNode)['mihomo'];
+assertProxy($mystTestConfig['bind-address'] === '127.0.0.1' && $mystTestConfig['socks-port'] === 47820 &&
+    $mystTestConfig['dns']['listen'] === '127.0.0.1:47800' && !$mystTestConfig['tun']['enable'] &&
+    $mystTestConfig['dns']['nameserver'] === ['tcp://9.9.9.9#blankvpn-upstream'],
+    'An unsaved Mysterium candidate must use isolated loopback listeners and DNS through its own session.');
 $testRoutes = array_map(static fn (int $slot): array => $testRoute->invoke(null,
     $slot, str_repeat('a', 64), ['name' => 'test', 'core' => 'mihomo', 'protocol' => 'ss']
 ), $testSlots);

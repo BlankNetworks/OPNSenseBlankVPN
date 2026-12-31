@@ -59,7 +59,7 @@ final class Operations
         }
     }
 
-    public static function change(callable $edit): array
+    public static function change(callable $edit, ?callable $verify = null): array
     {
         $config = Config::getInstance();
         $config->lock();
@@ -92,6 +92,10 @@ final class Operations
             }
             if (!empty($result['reload'])) {
                 self::sync($model, $result['killSwitchReset'] ?? []);
+            }
+            // Verify the new tunnel inside the same rollback boundary as apply.
+            if ($verify !== null) {
+                $result['postTest'] = $verify($model, $result);
             }
             if (isset($result['networkProxy'])) {
                 self::verifyNetworkProxy($result['networkProxy'], $result['networkProxyScope']);

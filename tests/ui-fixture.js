@@ -111,7 +111,7 @@ window.jQuery = (ready) => document.addEventListener('DOMContentLoaded', ready);
 window.jQuery.ajax = async (request) => {
     const [, , , controller, action] = request.url.split('/');
     const data = request.data ? JSON.parse(request.data) : null;
-    requests.push({controller, action, method:request.method, data});
+    requests.push({controller, action, method:request.method, data, timeout:request.timeout});
     if (action === 'dashboard' && dashboardFailure) return dashboardFailure;
     if (action === 'routerAddress') return {ok:true, address:'198.51.100.42', scope:'public'};
     if (action === 'routerDns') return {ok:true, status:'fallback', server:'1.1.1.1',
@@ -321,10 +321,16 @@ window.jQuery.ajax = async (request) => {
     if (action === 'addMystExit' || action === 'addIvpnExit') {
         const provider = action === 'addMystExit' ? 'mysterium' : 'ivpn';
         const additionalMyst = provider === 'mysterium' && reply.dashboard.profiles.some(x => x.provider === 'mysterium');
-        reply.dashboard.profiles.push({id:additionalMyst ? 'proxy-myst-2' : provider + '1', name:data.name,
+        const profile = additionalMyst ? 'proxy-myst-node-2' : provider + '1';
+        reply.dashboard.profiles.push({id:profile, name:data.name,
             provider, providerLocation:data.server, interface:additionalMyst ? 'tun202' : 'wg4',
             kind:additionalMyst ? 'proxy' : 'wireguard', node:additionalMyst ? 'myst-node-2' : undefined,
             dns:['9.9.9.9']});
+        if (provider === 'mysterium') {
+            return {ok:true, profile, message:'Mysterium verified and saved.',
+                preTest:{reachable:true, milliseconds:10.1},
+                postTest:{reachable:true, milliseconds:additionalMyst ? 40.5 : 30.4}};
+        }
     }
     if (action === 'addProviderExit') {
         reply.dashboard.profiles.push({id:'pia1',name:data.name,provider:data.provider,providerLocation:data.server,
@@ -352,6 +358,11 @@ window.jQuery.ajax = async (request) => {
         reply.dashboard.profiles = reply.dashboard.profiles.filter(profile => profile.id !== data.id);
     }
     if (action === 'setServiceDestination') {
+        if (data.id === 'test-myst-service' && data.profile === 'proxy-managed-test') {
+            reply.dashboard.profiles.find(x => x.id === data.profile).id = 'assigned-myst-route';
+            reply.dashboard.services.find(x => x.id === data.id).profile = 'assigned-myst-route';
+            return {ok:true, assignedProfile:'assigned-myst-route', liveTest:{reachable:true, milliseconds:43.2, retested:true}};
+        }
         if (serviceOverlapError) {
             serviceOverlapError = false;
             return {ok:false, error:'A Multi-Path entry overlaps another routed list. Open Details to see the conflict.',
@@ -439,6 +450,8 @@ window.jQuery.ajax = async (request) => {
         activeProxyPingRequests--;
         if (data.id === bulkProxyErrorId) return {ok:false, error:'Temporary test failure for this server.'};
         if (proxyRequestError) return {ok:false, error:'A Blank VPN & Proxy change is running. Try again shortly.'};
+        if (data.id === 'managed-node') return {ok:true, reachable:null,
+            detail:'Unstable: one HTTPS check passed, but the repeat failed. TLS timed out.'};
         return data.id === 'sort-fast' ? {ok:true, reachable:true, milliseconds:8.4}
             : data.id === 'proxy-1' && proxyTestSuccess ? {ok:true, reachable:true, milliseconds:18.6}
             : {ok:true, reachable:false, detail:'The proxy connection timed out.'};
@@ -1409,7 +1422,7 @@ document.addEventListener('DOMContentLoaded', async () => {
             name:'Extra VPN ' + id, interface:'wg' + id});
     }
     reply.dashboard.profiles.push({id:'proxy-managed-test', node:'managed-node', kind:'proxy',
-        name:'Managed VPN proxy', provider:'mysterium', status:'Ready'});
+        name:'Managed VPN proxy', provider:'mysterium', reachability:'proxy probe succeeded', checkedAt:1});
     bv('refresh').click();
     await wait();
     peakBulkPingRequests = 0;
@@ -1420,8 +1433,37 @@ document.addEventListener('DOMContentLoaded', async () => {
         requests.some(x => x.action === 'testProxyNode' && x.data.id === 'managed-node'),
         'A mixed VPN list must test six native tunnels concurrently before its managed proxy lane: ' +
             bv('vpn-ping-status').textContent + ' peak=' + peakBulkPingRequests);
+    const unstable = bv('profile-list').querySelector('[data-test-result="proxy:managed-node"] .bv-ping-error');
+    assert(vpnStatus('proxy-managed-test') === 'Unstable' && !unstable.hidden && unstable.textContent === 'Unstable',
+        'A failed HTTPS repeat must be visible and supersede a previous Ready status.');
+    unstable.click();
+    assert(bv('ping-dialog').open && bv('ping-dialog-title').textContent.includes('Unstable') &&
+        bv('ping-dialog-detail').textContent.includes('TLS timed out.'), 'Unstable must open the full probe detail.');
+    bv('close-ping-dialog').click();
+    reply.dashboard.services.push({id:'test-myst-service', name:'Trial list', domains:['trial.example'], profile:'proxy-managed-test'});
+    bv('refresh').click();
+    await wait();
+    sectionButton('smart').click();
+    const trialRow = () => bv('service-list').querySelector('[aria-label="Destination for Trial list"]').closest('tr');
+    const trialStart = requests.length;
+    trialRow().querySelector('[aria-label="Test server for Trial list"]').click();
+    await wait();
+    assert(requests.slice(trialStart).some(item => item.action === 'testProxyNode' && item.data.id === 'managed-node') &&
+        trialRow().querySelector('.bv-service-ping').textContent === 'Unstable',
+        'A managed catalog ID must be tested as a node and report mixed results in Multi-Path.');
+    for (const target of ['vpn1','proxy-managed-test']) {
+        const select = trialRow().querySelector('select');
+        select.value = target;
+        select.dispatchEvent(new Event('change'));
+        select.form.querySelector('button').click();
+        await wait();
+    }
+    assert(trialRow().querySelector('.bv-service-ping').textContent.includes('43.2 ms (retry)'),
+        'Multi-Path must show the test of the assigned route, including a recovery retry.');
+    reply.dashboard.services = reply.dashboard.services.filter(item => item.id !== 'test-myst-service');
+    sectionButton('vpns').click();
     reply.dashboard.profiles = reply.dashboard.profiles.filter(profile =>
-        !['vpn3', 'vpn4', 'vpn5', 'vpn6', 'proxy-managed-test'].includes(profile.id));
+        !['vpn3', 'vpn4', 'vpn5', 'vpn6', 'assigned-myst-route'].includes(profile.id));
     bv('refresh').click();
     await wait();
     bv('vpn-ping-sort').click();
@@ -2748,9 +2790,14 @@ document.addEventListener('DOMContentLoaded', async () => {
     bv('provider-server').dispatchEvent(new Event('change'));
     bv('provider-name').value = 'Mysterium New York';
     bv('provider-save').click();
+    assert(bv('message-detail').textContent === 'Testing Mysterium before and after saving…' && bv('provider-save').disabled,
+        'Adding a Mysterium node must show that verification is pending.');
     await wait();
-    assert(requests.some(x => x.action === 'addMystExit' && x.data.server === 'myst-loc' && x.data.ipType === 'hosting') &&
-        bv('profile-list').textContent.includes('Mysterium New York'), 'Mysterium location did not reach the saved tunnel list.');
+    assert(requests.some(x => x.action === 'addMystExit' && x.data.server === 'myst-loc' && x.data.ipType === 'hosting' &&
+        x.timeout === 180000) && bv('profile-list').textContent.includes('Mysterium New York') &&
+        bv('message-detail').textContent === 'Mysterium verified and saved.' && vpnStatus('mysterium1') === 'Ready' &&
+        bv('profile-list').querySelector('[data-test-result="exit:mysterium1"]').textContent.includes('30.4 ms'),
+        'A native Mysterium exit must show the measured post-save result.');
     mystCatalogOverride = {ok:true, stale:true, error:'Mysterium returned no available residential locations.', locations:[]};
     bv('myst-type').value = 'residential';
     bv('myst-type').dispatchEvent(new Event('change'));
@@ -2791,6 +2838,43 @@ document.addEventListener('DOMContentLoaded', async () => {
     assert(requests.some(x => x.action === 'addMystExit' && x.data.server === 'myst-res' && x.data.ipType === 'residential') &&
         bv('profile-list').textContent.includes('Mysterium Toronto'),
         'An additional Mysterium Residential location must appear among saved VPN servers.');
+    const mystPing = () => bv('profile-list').querySelector('[data-test-result="proxy:myst-node-2"]');
+    const savedMyst = reply.dashboard.profiles.find(profile => profile.node === 'myst-node-2');
+    assert(vpnStatus(savedMyst.id) === 'Ready' && mystPing().textContent.includes('40.5 ms'),
+        'A managed residential node must show its own post-save time.');
+    sectionButton('proxies').click();
+    const catalogRefreshStart = requests.length;
+    bv('theme-shortcut').click();
+    await wait();
+    sectionButton('vpns').click();
+    assert(requests.slice(catalogRefreshStart).some(x => x.action === 'proxyCatalog') &&
+        mystPing().textContent.includes('40.5 ms'), 'Refreshing Proxy Login must keep managed VPN test results.');
+    savedMyst.id = 'assigned-myst';
+    savedMyst.reachability = 'proxy probe failed';
+    savedMyst.checkedAt = 1;
+    bv('refresh').click();
+    await wait();
+    assert(vpnStatus(savedMyst.id) === 'Error' && !mystPing().textContent.includes('40.5 ms'),
+        'A temporary test pass must not mask failure on the assigned route.');
+    exitTestError = 'The assigned Mysterium session timed out.';
+    bv('profile-list').querySelector('[data-test-key="proxy:myst-node-2"]').click();
+    await wait();
+    exitTestError = null;
+    savedMyst.reachability = 'proxy probe succeeded';
+    bv('refresh').click();
+    await wait();
+    assert(vpnStatus(savedMyst.id) === 'Error' && mystPing().dataset.result === 'fail',
+        'An older background success must not clear a failed Mysterium check.');
+    savedMyst.checkedAt = Math.floor(Date.now() / 1000) + 10;
+    window.blankvpnAvailabilityTick();
+    await wait();
+    assert(vpnStatus(savedMyst.id) === 'Ready' && !mystPing().dataset.result,
+        'A newer background success must clear the failed Mysterium check.');
+    savedMyst.disabled = true;
+    bv('refresh').click();
+    await wait();
+    assert(vpnStatus(savedMyst.id) === 'Disabled', 'A successful probe cannot enable a disabled Mysterium node.');
+    savedMyst.disabled = false;
     bv('provider').value = 'urnetwork';
     bv('provider-picker').requestSubmit();
     assert(!bv('urnetwork-walkthrough').hidden && bv('provider-login').hidden &&
