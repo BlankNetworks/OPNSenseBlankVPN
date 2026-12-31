@@ -29,6 +29,7 @@ final class MystFixture extends MystVpn
     public int $polls = 0;
     public int $refreshes = 0;
     public int $provisions = 0;
+    public int $disconnects = 0;
     public int $keys = 0;
     public array $publishedKeys = [];
 
@@ -98,6 +99,13 @@ final class MystFixture extends MystVpn
                 ]],
                 ['country' => 'US', 'is_available' => false],
             ];
+        }
+        if (str_starts_with($path, '/connection/disconnect?')) {
+            check($method === 'GET' && !$decode && $body === null &&
+                $path === '/connection/disconnect?public_key=' . rawurlencode(end($this->publishedKeys)),
+                'Only the pending test key may be released.');
+            ++$this->disconnects;
+            return [];
         }
         check($method === 'POST' && $path === '/connection/connect', 'Unexpected provisioning request.');
         check($body === [
@@ -307,6 +315,11 @@ try {
     $client->completeProvision($moved['provisionReceipt']);
     $client->targetCity = 'Berlin';
     $client->expectReset = false;
+    $trial = $client->provision('DE', 'hosting', 'Berlin');
+    expectError(fn () => $client->cancelProvision($moved['provisionReceipt']), 'session changed');
+    $client->cancelProvision($trial['provisionReceipt']);
+    expectError(fn () => $client->cancelProvision($trial['provisionReceipt']), 'session changed');
+    check($client->disconnects === 1, 'A failed trial should be disconnected exactly once.');
     $client->limitExceeded = true;
     $beforePersistentLimit = $client->provisions;
     expectError(fn () => $client->provision('DE', 'hosting', 'Berlin'), 'simultaneous connection limit');

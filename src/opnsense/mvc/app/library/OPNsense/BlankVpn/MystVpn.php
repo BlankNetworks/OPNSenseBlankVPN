@@ -211,6 +211,26 @@ class MystVpn
         });
     }
 
+    /** Only a pending setup receipt can release its own failed test session. */
+    public function cancelProvision(string $receipt): void
+    {
+        $this->locked(function (array $state) use ($receipt): void {
+            if (!isset($state['attempt']['receipt'], $state['privateKey']) ||
+                !hash_equals($state['attempt']['receipt'], $receipt)) {
+                throw new DomainException('The Mysterium test session changed.');
+            }
+            $key = $this->publicKey($state['privateKey']);
+            $token = $this->requireTokens($state)['accessToken'];
+            try {
+                $this->request('GET', '/connection/disconnect?public_key=' . rawurlencode($key),
+                    $token, null, [200, 204, 404], false);
+            } finally {
+                unset($state['attempt'], $state['target'], $state['privateKey']);
+                $this->writeState($state);
+            }
+        });
+    }
+
     private function provisioned(string $privateKey, array $attempt, string $dnsOverride): array
     {
         $template = $attempt['template'];
