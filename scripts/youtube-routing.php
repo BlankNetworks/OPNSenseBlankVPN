@@ -21,7 +21,8 @@ function youtubeEdits(BlankVpn $model, bool $shared, bool $save): array
     if (empty($youtube['managed']) || empty($youtube['domains'])) {
         throw new DomainException('Assign the built-in YouTube list to a working tunnel first.');
     }
-    $add = ['googleads.g.doubleclick.net', 'static.doubleclick.net', 'youtubeembeddedplayer.googleapis.com'];
+    $add = ['googleads.g.doubleclick.net', 'static.doubleclick.net', 'youtubeembeddedplayer.googleapis.com',
+        'ade.googlesyndication.com', 'pagead2.googlesyndication.com'];
     $google = $services[GoogleRules::ID] ?? [];
     $exclude = [];
     if ($shared) {
@@ -32,7 +33,8 @@ function youtubeEdits(BlankVpn $model, bool $shared, bool $save): array
         // A learned /32 for the font host can override the negated YouTube
         // prefix in Bypass when a client still has a regional Google answer.
         $exclude = ['www.google.com', 'google.tt', 'google.ca', 'fonts.gstatic.com'];
-        array_push($add, 'www.google.com', 'www.google.tt', 'www.google.ca');
+        array_push($add, 'www.google.com', 'www.google.tt', 'www.google.ca',
+            'suggestqueries.google.com', 'suggestqueries.l.google.com');
         // Keep an explicit assignment in another tunnel list intact. Removing
         // the duplicate Google Bypass entry lets that assignment work again.
         $fontsAssigned = false;

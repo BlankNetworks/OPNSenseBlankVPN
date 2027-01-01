@@ -72,28 +72,52 @@ function changeBinding(array $plan, string $expected, string $replacement, strin
     Config::getInstance()->forceReload();
 }
 
-/** A generic HTTPS success can coexist with a blocked YouTube watch page. */
-function watchPage(int $port, string $video): bool
+/** Keep the exit check and the watch request on the same proxy, including DNS. */
+function proxyHttps(int $port, string $url, int $limit): array
 {
-    requireCondition(preg_match('/^[a-zA-Z0-9_-]{11}$/D', $video) === 1, 'Invalid public video ID.');
+    requireCondition($port > 0 && $port <= 65535, 'Invalid SOCKS port.');
     $body = '';
-    $handle = curl_init('https://www.youtube.com/watch?v=' . $video);
-    curl_setopt_array($handle, [
+    $handle = curl_init($url);
+    if (!$handle || !curl_setopt_array($handle, [
         CURLOPT_PROXY => 'socks5h://127.0.0.1:' . $port, CURLOPT_NOPROXY => '',
         CURLOPT_PROTOCOLS_STR => 'https', CURLOPT_FOLLOWLOCATION => false,
         CURLOPT_SSL_VERIFYHOST => 2, CURLOPT_SSL_VERIFYPEER => true, CURLOPT_ENCODING => '',
         CURLOPT_CONNECTTIMEOUT => 10, CURLOPT_TIMEOUT => 24,
-        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body): int {
-            if (strlen($body) + strlen($chunk) > 4194304) {
+        CURLOPT_WRITEFUNCTION => static function ($handle, string $chunk) use (&$body, $limit): int {
+            if (strlen($body) + strlen($chunk) > $limit) {
                 return 0;
             }
             $body .= $chunk;
             return strlen($chunk);
         },
-    ]);
+    ])) {
+        return [0, ''];
+    }
     $sent = curl_exec($handle);
     $status = curl_getinfo($handle, CURLINFO_RESPONSE_CODE);
-    $ok = $sent && $status === 200 && str_contains($body, 'ytInitialPlayerResponse') &&
+    return [$status, $sent && $status === 200 ? $body : ''];
+}
+
+/** Never print the trace response, which includes the exit IP. */
+function countryMatches(int $port, string $expected): ?bool
+{
+    [, $trace] = proxyHttps($port, 'https://www.cloudflare.com/cdn-cgi/trace', 8192);
+    if (preg_match_all('/^loc=([^\r\n]*)\r?$/m', $trace, $matches) !== 1 ||
+        !preg_match('/^[A-Z]{2}$/D', $matches[1][0]) || $matches[1][0] === 'XX') {
+        echo "Exit country unverified.\n";
+        return null;
+    }
+    $match = $matches[1][0] === $expected;
+    echo $match ? "Exit country confirmed.\n" : "Exit country mismatch.\n";
+    return $match;
+}
+
+/** A generic HTTPS success can coexist with a blocked YouTube watch page. */
+function watchPage(int $port, string $video): bool
+{
+    requireCondition(preg_match('/^[a-zA-Z0-9_-]{11}$/D', $video) === 1, 'Invalid public video ID.');
+    [$status, $body] = proxyHttps($port, 'https://www.youtube.com/watch?v=' . $video, 4194304);
+    $ok = $status === 200 && str_contains($body, 'ytInitialPlayerResponse') &&
         preg_match('/"playabilityStatus"\s*:\s*\{\s*"status"\s*:\s*"OK"/', $body) === 1;
     echo 'YouTube watch page HTTP ', $status, $ok ? " playable.\n" : " unverified.\n";
     return $ok;
@@ -115,14 +139,23 @@ function replaceOne(array $plan, int $round, bool $apply, ?string $video = null)
     requireCondition($myst->authStatus()['authenticated'], 'Mysterium login required.');
     $health = Firewall::health()[$route['id']] ?? [];
     if ($video !== null) {
+        requireCondition(preg_match('/^[A-Z]{2}$/D', $plan['country']) === 1 && $plan['country'] !== 'XX',
+            'Missing or invalid target country.');
         $services = SmartRouting::forwardServices(Policy::effectiveRouting($model), SmartRouting::services($model));
         $youtube = $services[\OPNsense\BlankVpn\YouTubeRules::ID] ?? [];
         requireCondition(($youtube['profile'] ?? '') === $route['id'] && !empty($youtube['managed']),
             'This is not the assigned YouTube route.');
         requireCondition(ProxyRuntime::ready($route), 'The YouTube route is not running.');
-        if (watchPage($route['socksPort'], $video)) {
+        $playable = watchPage($route['socksPort'], $video);
+        $country = countryMatches($route['socksPort'], $plan['country']);
+        if ($playable && $country === true) {
             echo "Existing YouTube route passed.\n";
             return 0;
+        }
+        if ($country === null && ($playable ||
+            ProxyRuntime::testNode($route['node'], $route)['reachable'] !== false)) {
+            echo "Existing route may still work. Leaving it unchanged.\n";
+            return 75;
         }
     } elseif (($health['reachable'] ?? null) !== false) {
         if (ProxyRuntime::ready($route) && ProxyRuntime::testNode($route['node'], $route)['reachable'] === true) {
@@ -194,7 +227,8 @@ function replaceOne(array $plan, int $round, bool $apply, ?string $video = null)
         echo "Candidate passed DNS and repeated HTTPS.\n";
         if ($video !== null) {
             $check = ProxyRuntime::withSubscriptionSocks($candidate,
-                static fn (int $port): array => ['ok' => watchPage($port, $video)]);
+                static fn (int $port): array => ['ok' => countryMatches($port, $plan['country']) === true &&
+                    watchPage($port, $video)]);
             if (!$check['ok']) {
                 return 75;
             }
@@ -206,7 +240,8 @@ function replaceOne(array $plan, int $round, bool $apply, ?string $video = null)
         $live = routeFor($plan, $candidate, $updated);
         if (!ProxyRuntime::ready($live) || !in_array($live['id'], ProxyRuntime::lastStatus()['active'], true) ||
             ProxyRuntime::testNode($candidate, $live)['reachable'] !== true ||
-            ($video !== null && !watchPage($live['socksPort'], $video))) {
+            ($video !== null && (countryMatches($live['socksPort'], $plan['country']) !== true ||
+                !watchPage($live['socksPort'], $video)))) {
             echo "Assigned test failed. Restoring the previous binding.\n";
             return 75;
         }

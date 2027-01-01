@@ -475,6 +475,14 @@ final class Firewall
         }
     }
 
+    private static function prefersYouTube(array $forward): bool
+    {
+        $youtube = $forward[YouTubeRules::ID] ?? [];
+        return !empty($youtube['managed']) && !in_array($youtube['profile'] ?? '', ['', SmartRouting::BYPASS], true) &&
+            in_array('www.google.com', $youtube['include'] ?? [], true) &&
+            in_array('www.google.com', $youtube['domains'], true);
+    }
+
     private static function registerBypass(
         Plugin $firewall,
         array $settings,
@@ -502,10 +510,13 @@ final class Firewall
             $tables['static'] = SmartRouting::bypassAddressTable($bypass, $excluded);
             self::registerDestinationTable($firewall, $tables['static'], [...$addresses, ...$negated], $registered);
         }
+        $preferYouTube = isset($tables['learned']) && self::prefersYouTube($forward);
         foreach (self::bypassScopes($settings, $assignments, $diagnostics) as $interface => $families) {
             if (empty($interfaces[$interface]['if'])) {
                 continue;
             }
+            $shared = $preferYouTube && in_array($interface, $settings['smartInterfaces'], true);
+            $sourcePriority = Policy::PRIORITY + ($shared ? 5 : 7);
             foreach ($families as $family => $scope) {
                 $id = $interface . ':' . $family;
                 $tag = Policy::marker('bypass_source', $id);
@@ -516,7 +527,7 @@ final class Firewall
                 ];
                 if ($scope['sources'] !== []) {
                     $sources = self::registerSmartSources($firewall, $id, 'bi', $scope['sources']);
-                    $firewall->registerFilterRule(Policy::PRIORITY + 7, [
+                    $firewall->registerFilterRule($sourcePriority, [
                         'from' => '<' . $sources . '>', 'label' => Policy::marker('bypass_include', $id)
                     ] + $match);
                 }
@@ -527,8 +538,18 @@ final class Firewall
                         $table = self::registerSmartSources($firewall, $id, 'be', $scope['excluded']);
                         $exclude = ['from' => '<' . $table . '>', 'from_not' => true];
                     }
-                    $firewall->registerFilterRule(Policy::PRIORITY + 7,
+                    $firewall->registerFilterRule($sourcePriority,
                         ['label' => Policy::marker('bypass_default', $id)] + $exclude + $match);
+                }
+                // registerSmartScope temporarily removes the Bypass tag at +6.
+                // An explicit static Bypass destination still wins at +7.
+                if ($shared && isset($tables['static'])) {
+                    $firewall->registerFilterRule(Policy::PRIORITY + 7, [
+                        'type' => 'match', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => $family,
+                        'tagged' => Policy::marker('youtube_shared', $id), 'tag' => $tag,
+                        'to' => '<' . $tables['static'] . '>', 'quick' => false,
+                        'label' => Policy::marker('bypass_static', $id)
+                    ]);
                 }
                 foreach ($tables as $kind => $table) {
                     $destination = '<' . $table . '>';
@@ -1095,6 +1116,8 @@ final class Firewall
         $connectedOnlyNetwork = ($network && $settings['networkMode'] === 'full_multi') || $protectedMultiNetwork;
         $routes = [];
         $hasDomains = $bypassDomains;
+        $preferYouTube = $bypassDomains && self::prefersYouTube($services);
+        $youtubeTable = null;
         foreach (array_values($services) as $index => $service) {
             $profile = self::selectProfile($firewall, $profiles[$service['profile']] ?? [], [], $health);
             $addresses = SmartRouting::addressEntries($service['domains']);
@@ -1107,6 +1130,9 @@ final class Firewall
                 $hasDomains = true;
                 $table = SmartRouting::table($service);
                 self::registerDestinationTable($firewall, $table, [], $registered);
+                if ($preferYouTube && $service['id'] === YouTubeRules::ID) {
+                    $youtubeTable = $table;
+                }
                 $routes[] = [$service['id'], $table, $profile, self::LEARNED_DESTINATIONS + $index * 2,
                     $addresses === [] ? 'service' : 'service_dns'];
             }
@@ -1177,11 +1203,12 @@ final class Firewall
                 self::registerSmartScope($firewall, $interface, $tag,
                     $tailnet || $defaultCombined ? Policy::COMBINED_LOCAL_TABLE : Policy::LOCAL_TABLE,
                     $tailnet && $network ? [Policy::TAILSCALE_V4, Policy::TAILSCALE_V6] : $sources, !$assignedOnly && !$tailnet,
-                    false);
+                    false, $youtubeTable);
             }
             if ($routes !== [] && ($connectedOnlyNetwork || $connectedOnlySources !== [])) {
                 self::registerSmartScope($firewall, $interface, $tag, Policy::COMBINED_LOCAL_TABLE,
-                    $tailnet && $network ? [Policy::TAILSCALE_V4, Policy::TAILSCALE_V6] : $connectedOnlySources, false, true);
+                    $tailnet && $network ? [Policy::TAILSCALE_V4, Policy::TAILSCALE_V6] : $connectedOnlySources,
+                    false, true, $youtubeTable);
             }
             foreach ($routes as [$id, $table, $profile, $priority, $marker]) {
                 $id .= ':' . $interface;
@@ -1230,12 +1257,27 @@ final class Firewall
         string $local,
         array $sources,
         bool $exclude,
-        bool $combined
+        bool $combined,
+        ?string $youtubeTable
     ): void {
         $scope = [];
         if ($sources !== []) {
             $table = self::registerSmartSources($firewall, $interface, $combined ? 'cs' : 'src', $sources);
             $scope = ['from' => '<' . $table . '>', 'from_not' => $exclude];
+        }
+        // Shared Google addresses can be learned by both lists. Restrict this
+        // exception to the same Multi-Path sources as the regular +12 rule.
+        // The temporary tag grants no pass, even if the YouTube exit is down.
+        if ($youtubeTable !== null) {
+            foreach (['inet', 'inet6'] as $family) {
+                $id = $interface . ':' . $family;
+                $firewall->registerFilterRule(Policy::PRIORITY + 6, [
+                    'type' => 'match', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => $family,
+                    'tagged' => Policy::marker('bypass_source', $id), 'tag' => Policy::marker('youtube_shared', $id),
+                    'to' => '<' . $youtubeTable . '>', 'quick' => false,
+                    'label' => Policy::marker($combined ? 'youtube_combined' : 'youtube_smart', $id)
+                ] + $scope);
+            }
         }
         $firewall->registerFilterRule(Policy::PRIORITY + 12, [
             'type' => 'match', 'direction' => 'in', 'interface' => $interface, 'ipprotocol' => 'inet46', 'quick' => false,

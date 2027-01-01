@@ -1467,6 +1467,81 @@ namespace {
         $tailnetMultiPlan->nat[0]['from'] === Policy::TAILSCALE_V4 &&
         count($localMultiPlan->dns) === 2 && count($tailnetMultiPlan->dns) === 2,
         'The same Multi-Path list serves every assigned Local and Tailscale device without including unassigned devices.');
+    $videoId = \OPNsense\BlankVpn\YouTubeRules::ID;
+    $sharedVideo = ['id' => $videoId, 'managed' => true, 'profile' => 'jp', 'include' => ['www.google.com'],
+        'domains' => ['youtube.com', 'www.google.com', '203.0.113.0/24'], 'exclude' => []];
+    $compileVideo = static function (array $settings, array $rows = [], array $changes = [], array $health = [],
+        bool $bypass = true) use ($sharedVideo, $videoId, $mixedBypass, $compileSmart, $compileBypass,
+            $compileDevice, $multiInterfaces, $combinedProfiles, $diag, $wan): array {
+        $plan = new Plugin();
+        $forward = SmartRouting::forwardServices($settings, [$videoId => $changes + $sharedVideo]);
+        if ($bypass) {
+            $compileBypass->invoke(null, $plan, $settings, $multiInterfaces, $mixedBypass, $forward, $wan, $rows, $diag);
+        }
+        if ($rows !== []) {
+            $compileDevice->invoke(null, $plan, $settings, $multiInterfaces, $rows, $combinedProfiles, $health, $diag, $bypass, $wan);
+        }
+        $compileSmart->invoke(null, $plan, $settings, $multiInterfaces, $forward, $combinedProfiles, $health, $rows, $diag, $bypass);
+        return $plan->rules;
+    };
+    $videoRules = $compileVideo($wholeMulti);
+    $videoPass = Policy::marker('service_dns', $videoId . ':lan');
+    $videoGuard = Policy::marker('service_dns_guard', $videoId . ':lan');
+    $videoCombined = Policy::marker('youtube_combined', 'lan:inet');
+    foreach (['inet', 'inet6'] as $family) {
+        $key = 'lan:' . $family;
+        $sourceRule = $videoRules[Policy::marker('bypass_default', $key)];
+        $sharedRule = $videoRules[Policy::marker('youtube_combined', $key)];
+        $restoreRule = $videoRules[Policy::marker('bypass_static', $key)];
+        $wanRule = $videoRules[Policy::marker('bypass', $key . ':learned')];
+        checkRouting($sourceRule['priority'] < $sharedRule['priority'] &&
+            $sharedRule['priority'] < $restoreRule['priority'] && $restoreRule['priority'] < $wanRule['priority'] &&
+            $sharedRule['type'] === 'match' && !$sharedRule['quick'] && $sharedRule['tagged'] === $sourceRule['tag'] &&
+            $sharedRule['tag'] !== $wanRule['tagged'] && $sharedRule['to'] === '<' . SmartRouting::table($sharedVideo) . '>' &&
+            $restoreRule['type'] === 'match' && !$restoreRule['quick'] && $restoreRule['tagged'] === $sharedRule['tag'] &&
+            $restoreRule['tag'] === $wanRule['tagged'] &&
+            $restoreRule['to'] === $videoRules[Policy::marker('bypass', $key . ':static')]['to'],
+            'Only learned YouTube addresses skip learned WAN Bypass. Explicit static Bypass keeps its original tag.');
+    }
+    $videoDown = $compileVideo($wholeMulti, health: ['jp' => ['reachable' => false]]);
+    checkRouting($videoRules[$combinedScope]['priority'] > $videoRules[$directGuard]['priority'] &&
+        $videoRules[$videoPass]['tagged'] === $videoRules[$combinedScope]['tag'] &&
+        $videoRules[$videoPass]['gateway'] === 'VPN' && !isset($videoDown[$videoPass]) &&
+        $videoDown[$videoCombined] === $videoRules[$videoCombined] &&
+        $videoDown[$videoGuard]['tagged'] === $videoDown[$combinedScope]['tag'] &&
+        $videoDown[$videoGuard]['to'] === $videoDown[$videoCombined]['to'] &&
+        $videoDown[$videoGuard]['type'] === 'block' && $videoDown[$videoGuard]['quick'],
+        'Shared addresses follow normal Multi-Path policy and remain guarded when the YouTube tunnel fails.');
+    $baseOnly = ['base-only' => array_replace($assignment, ['mode' => 'full', 'ip' => '192.0.2.29'])];
+    $videoDevices = $compileVideo($combinedDeviceSettings + ['coverage' => 'device'], $combinedAssignments + $baseOnly);
+    foreach (['youtube_smart' => $smartScope, 'youtube_combined' => $combinedScope] as $kind => $key) {
+        $match = $videoDevices[Policy::marker($kind, 'lan:inet')];
+        checkRouting($match['from'] === $videoDevices[$key]['from'] && !$match['from_not'] &&
+            !str_contains($GLOBALS['policyFiles'][trim($match['from'], '<>')], '192.0.2.29'),
+            'Base-only devices must not inherit the YouTube exception of another device.');
+    }
+    $videoStun = $videoDevices[Policy::marker('stun', 'device-a:19302:19309')];
+    $videoDnsGuard = $videoDevices[Policy::marker('kill_dns', 'device-a')];
+    checkRouting($videoStun['quick'] && !isset($videoStun['tagged']) && $videoStun['gateway'] === 'NORD' &&
+        $videoDnsGuard['quick'] && !isset($videoDnsGuard['tagged']) && $videoDnsGuard['type'] === 'block' &&
+        $videoDnsGuard['priority'] < $videoDevices[$directMarker]['priority'],
+        'The selected base STUN route and protected DNS guard must work independently of shared address tags.');
+    $videoDefault = $compileVideo($defaultMultiScope, $baseOnly);
+    $defaultMatch = $videoDefault[Policy::marker('youtube_smart', 'lan:inet')];
+    checkRouting($defaultMatch['from_not'] && $defaultMatch['from'] === $videoDefault[$smartScope]['from'] &&
+        str_contains($GLOBALS['policyFiles'][trim($defaultMatch['from'], '<>')], '192.0.2.29'),
+        'Default Multi-Path must honor source exclusions for explicit base-only routes.');
+    $videoTailnet = $compileVideo($tailnetMultiScope, Policy::scopedAssignments($tailnetMultiScope, $sharedMultiRows));
+    checkRouting($videoTailnet[Policy::marker('youtube_smart', Policy::TAILSCALE_DEVICE . ':inet')]['from'] === $tailnetSource,
+        'Tailscale learned YouTube precedence must be confined to the selected peers.');
+    foreach ([['managed' => false], ['include' => []], ['domains' => ['youtube.com']], ['profile' => '']] as $change) {
+        $ordinaryRules = $compileVideo($wholeMulti, changes: $change);
+        checkRouting(!isset($ordinaryRules[$videoCombined]) &&
+            $ordinaryRules[Policy::marker('bypass_default', 'lan:inet')]['priority'] === Policy::PRIORITY + 7,
+            'Only an active managed YouTube list explicitly including www.google.com changes Bypass priority.');
+    }
+    checkRouting(!isset($compileVideo($wholeMulti, bypass: false)[$videoCombined]),
+        'YouTube alone needs no Bypass tag changes.');
     $direct = new Plugin();
     $directId = 'network:tailscale0';
     (new ReflectionMethod(Firewall::class, 'registerTailnetInternet'))->invoke(null, $direct, $directId,
